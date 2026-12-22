@@ -1,0 +1,126 @@
+function renderer(canvas, e, shaders) {
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: true })
+    if (!gl) throw Error("Apogee needs WebGL 2. Try a browser with hardware acceleration enabled.")
+
+    function program(name) {
+        const handle = gl.createProgram()
+        for (const [suffix, type] of [["vert", gl.VERTEX_SHADER], ["frag", gl.FRAGMENT_SHADER]]) {
+            const shader = gl.createShader(type)
+            gl.shaderSource(shader, shaders[`${name}.${suffix}`])
+            gl.compileShader(shader)
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader))
+            gl.attachShader(handle, shader)
+            gl.deleteShader(shader)
+        }
+        gl.linkProgram(handle)
+        if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(handle))
+        const get = key => gl.getUniformLocation(handle, key)
+        return { handle, eye: get("eye"), lens: get("lens"), model: get("model"), plane: get("plane"), time: get("time") }
+    }
+
+    const sky = program("cloud"), scene = program("range"), sun = program("shadow")
+    const shadow = gl.createTexture(), map = gl.createFramebuffer()
+    const size = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 3072)
+    gl.bindTexture(gl.TEXTURE_2D, shadow)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT16, size, size)
+    for (const setting of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, setting, gl.LINEAR)
+    for (const setting of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, setting, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, map)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadow, 0)
+    gl.drawBuffers([gl.NONE])
+    gl.readBuffer(gl.NONE)
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error("Shadow buffer unavailable")
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+
+    const camera = e.blood_alloc(60 * 4, 8)
+    const capacity = Math.max(e.landscape_words(), e.forest_words(), e.settlement_words(),
+        e.cloud_words(), e.courier_words(), e.mark_words())
+    const scratch = e.blood_alloc(capacity * 4, 8)
+    const rig = new Float32Array(e.memory.buffer, camera, 60)
+    const identity = new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])
+
+    function mesh() {
+        const vao = gl.createVertexArray()
+        const buffer = gl.createBuffer()
+        gl.bindVertexArray(vao)
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+        for (let i = 0; i < 2; i++) {
+            gl.enableVertexAttribArray(i)
+            gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12)
+        }
+        gl.bindVertexArray(null)
+        return { vao, buffer, count: 0 }
+    }
+
+    const range = mesh(), villages = mesh(), woods = mesh(), cloud = mesh(), marks = mesh(), craft = mesh()
+    function upload(obj, n, dynamic = false) {
+        if (!n || n > capacity || n % 18) throw Error("Incomplete triangle data")
+        obj.count = n / 6
+        gl.bindBuffer(gl.ARRAY_BUFFER, obj.buffer)
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(e.memory.buffer, scratch, n),
+            dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW)
+    }
+
+    function draw(obj) {
+        gl.bindVertexArray(obj.vao)
+        gl.drawArrays(gl.TRIANGLES, 0, obj.count)
+    }
+
+    let chart = -1
+    function prepare(seed) {
+        if (seed === chart) return
+        upload(range, e.landscape(seed, scratch, capacity))
+        upload(villages, e.settlements(seed, scratch, capacity))
+        upload(woods, e.forest(seed, scratch, capacity))
+        upload(cloud, e.clouds(seed, scratch, capacity))
+        gl.bindFramebuffer(gl.FRAMEBUFFER, map)
+        gl.viewport(0, 0, size, size)
+        gl.enable(gl.DEPTH_TEST)
+        gl.clear(gl.DEPTH_BUFFER_BIT)
+        gl.useProgram(sun.handle)
+        draw(villages)
+        draw(woods)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+        chart = seed
+    }
+
+    function paint(frame, seed, time, { mode, yaw, tilt, zoom, path }) {
+        prepare(seed)
+        const ratio = Math.min(6, Math.max(.2, canvas.width / canvas.height))
+        const error = mode === 4 ? e.postcard(seed, time, ratio, camera, 60)
+            : e.camera_rig(frame, 80, mode, ratio, yaw, tilt, zoom, camera, 60)
+        if (error) throw Error("Cannot place camera")
+        const n = mode < 3 ? e.waymarks(frame, 80, time, +path, scratch, capacity) : 0
+        if (n) upload(marks, n, true)
+        const visible = mode !== 1 && mode !== 3
+        if (visible) upload(craft, e.courier(frame, 80, time, scratch, capacity), true)
+        gl.viewport(0, 0, canvas.width, canvas.height)
+        gl.clear(gl.DEPTH_BUFFER_BIT)
+        gl.disable(gl.DEPTH_TEST)
+        gl.useProgram(sky.handle)
+        gl.uniformMatrix4fv(sky.eye, false, rig, 0, 16)
+        gl.uniform4fv(sky.lens, rig, 32, 4)
+        gl.bindVertexArray(null)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        gl.enable(gl.DEPTH_TEST)
+        gl.useProgram(scene.handle)
+        gl.uniformMatrix4fv(scene.eye, false, rig, 0, 16)
+        gl.uniform4fv(scene.lens, rig, 32, 4)
+        gl.uniform1f(scene.time, time)
+        gl.uniformMatrix4fv(scene.plane, false, rig, 16, 16)
+        gl.uniformMatrix4fv(scene.model, false, identity)
+        draw(range)
+        draw(villages)
+        draw(woods)
+        if (mode !== 3) draw(cloud)
+        if (n) draw(marks)
+        if (visible) {
+            gl.uniformMatrix4fv(scene.model, false, rig, 16, 16)
+            draw(craft)
+        }
+        gl.bindVertexArray(null)
+        return rig
+    }
+    return paint
+}

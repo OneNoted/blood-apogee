@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:">
+<title>Apogee · Kitefall Mountain Post</title>
+<link rel="icon" href="data:,">
+<style>@@CSS@@</style>
+</head>
+<body data-view="home">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="wing" viewBox="0 0 64 40">
+    <path d="M1 7h22l-5 7H7zm9 10h7l-4 5zm53-10H41l5 7h11zm-9 10h-7l4 5zM10 34 32 1l22 33H41l-9-14-9 14z" fill="currentColor" stroke="none"/>
+    <path d="m27 34 5-8 5 8z" fill="#ffae37" stroke="none"/>
+  </symbol>
+  <symbol id="map-icon" viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2Zm6-2v15m6-12v15"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></symbol>
+  <symbol id="load-icon" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v11Zm9-8v6m-3-3 3 3 3-3"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="pause-icon" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+  <symbol id="auto" viewBox="0 0 24 24"><path d="m12 2 9 19-9-5-9 5Z"/></symbol>
+  <symbol id="battery" viewBox="0 0 24 24"><path d="M2 6h17v12H2Zm20 4v4M6 9v6m4-6v6m4-6v6"/></symbol>
+  <symbol id="route" viewBox="0 0 24 24"><path d="M8 18h10c5 0 5-6 0-6H6C1 12 1 6 6 6h10m-3-3 3 3-3 3"/><circle cx="5" cy="18" r="2.5"/></symbol>
+</svg>
+<canvas id="sky" aria-label="Three-dimensional flight over the Kitefall Range"></canvas>
+<section id="home" aria-label="Job board">
+  <header class="mast">
+    <div class="brand"><svg><use href="#wing"/></svg><strong>Kitefall<span>Mountain Post</span></strong></div>
+    <nav>
+      <button id="chart" title="Choose chart"><svg><use href="#pin"/></svg><span>Chart </span><b id="chart-number"></b> <span aria-hidden="true">▾</span></button>
+      <button id="board-map" aria-label="Route map" title="Route map (M)"><svg><use href="#map-icon"/></svg><span>Route map</span></button>
+      <button id="guide-book" aria-label="How to fly" title="How to fly (?)"><svg><use href="#book"/></svg><span>How to fly</span></button>
+      <button id="import" aria-label="Open log" title="Open a saved flight"><svg><use href="#load-icon"/></svg><span>Open log</span></button>
+    </nav>
+  </header>
+  <h1>
+    <svg viewBox="0 0 430 101" role="img" aria-label="Apogee" class="wordmark">
+      <g transform="translate(22 3) skewX(-11)" fill="currentColor" fill-rule="evenodd">
+        <path d="M-5 90 18 2h34l18 88H46l-3-17H22l-4 17zm31-35h14l-6-36h-1z"/>
+        <path d="M73 90V2h43q23 0 23 23v12q0 23-22 23H96v30zm23-49h14q6 0 6-7v-8q0-6-6-6H96z"/>
+        <path d="M144 27Q144 0 177 0h3q33 0 33 27v38q0 27-33 27h-3q-33 0-33-27zm23 35q0 11 11 11h1q11 0 11-11V30q0-11-11-11h-1q-11 0-11 11Z"/>
+        <path d="M220 27Q220 0 253 0h4q31 0 31 27v6h-23v-4q0-10-10-10h-1q-11 0-11 11v32q0 11 11 11h1q11 0 11-10v-6h-13V40h35v44q-14 8-33 8-35 0-35-27Z"/>
+        <path id="letter-e" d="M296 2h56v19h-33v15h30v18h-30v17h34v19h-57z"/>
+        <use href="#letter-e" x="63"/>
+      </g>
+    </svg>
+    <span>Alpine air courier</span>
+  </h1>
+  <article class="ticket">
+    <div class="stub">
+      <span class="kicker" id="rank"></span>
+      <div class="pairs"><button id="previous" class="square" title="Previous contract" aria-label="Previous contract"><svg class="mirror"><use href="#chevron"/></svg></button><button id="next" class="square" title="Next contract" aria-label="Next contract"><svg><use href="#chevron"/></svg></button></div>
+    </div>
+    <div class="bill" aria-live="polite">
+      <h2 id="job-name"></h2>
+      <p id="notice"></p>
+      <div class="spec"><span><svg><use href="#route"/></svg><b id="stops"></b></span><span><svg><use href="#time"/></svg><b id="deadline"></b></span><span id="best"></span></div>
+    </div>
+    <div class="actions">
+      <button id="start" class="primary">Start flight <svg><use href="#arrow"/></svg></button>
+      <button id="demo" title="Watch the flight director fly the route"><svg><use href="#auto"/></svg>Fly along</button>
+    </div>
+  </article>
+  <button id="continue" hidden>Continue flight</button>
+  <span class="caption"><i></i> Bracken <span>·</span> Twin-fan courier</span>
+</section>
+<section id="instruments" hidden aria-label="Cockpit">
+  <div class="flight-top">
+    <div id="target" class="panel"><div class="kicker" id="leg"></div><strong id="next-field"></strong><small id="range"></small></div>
+    <div class="compass panel">
+      <div id="rose"></div><span id="needle">◆</span><strong id="course"></strong>
+    </div>
+    <div class="top-tools">
+      <div class="time panel">
+        <span><svg><use href="#time"/></svg><strong id="clock"></strong></span>
+        <span><svg><use href="#battery"/></svg><strong id="charge"></strong></span>
+      </div>
+      <button class="square panel" id="pause" aria-label="Pause" title="Pause (Esc)"><svg><use href="#pause-icon"/></svg></button>
+    </div>
+  </div>
+  <div class="beacon" id="beacon" aria-hidden="true"></div>
+  <div id="landing" class="panel" hidden>
+    <span class="kicker">Touchdown</span>
+    <svg viewBox="-80 -80 160 160" aria-label="Landing circle with aircraft and projected stop">
+      <circle r="71" stroke-dasharray="2 7"/><path d="M0-61V61M-61 0H61"/>
+      <circle class="boundary" r="50"/><circle id="stop-dot" r="6"/>
+      <path id="plane-dot" d="M0-9 7 7 0 4-7 7z"/>
+    </svg>
+    <b id="brake-info"></b><small id="limits"></small>
+  </div>
+  <div class="edge-tools">
+    <button id="flight-map" title="Route map (M)" aria-label="Route map" class="square panel"><svg><use href="#map-icon"/></svg></button>
+    <button id="view" title="Change camera (C)" aria-label="Change camera" class="square panel"><svg><use href="#camera"/></svg></button>
+    <button id="path" title="Toggle route marks (Q)" aria-label="Route marks" class="square panel" aria-pressed="true"><svg><use href="#route"/></svg></button>
+  </div>
+  <div class="flight-bottom">
+    <div id="coach" class="panel"><span id="callout"></span><strong id="suggest"></strong></div>
+    <div id="gauges" class="panel">
+      <span>Speed<b id="speed"></b></span><span>Clearance<b id="clearance"></b></span><span>Altitude<b id="elevation"></b></span><span>Vertical<b id="vertical"></b></span>
+    </div>
+    <div id="buttons">
+      <div class="steer">
+        <button data-key="4"><kbd>A</kbd>Left</button><button data-key="1"><kbd>W</kbd>Thrust</button><button data-key="8"><kbd>D</kbd>Right</button>
+        <button data-key="64"><kbd>X</kbd>Back</button><button data-key="2"><kbd>S</kbd>Brake</button>
+      </div>
+      <div class="assist">
+        <button id="pilot" aria-pressed="false"><svg><use href="#auto"/></svg><span>Assist</span><kbd>E</kbd></button>
+        <button id="rate" hidden title="Cycle playback speed (T)">1×</button>
+      </div>
+      <div class="lift"><button data-key="16"><kbd>R</kbd>Rise</button><button data-key="32"><kbd>F</kbd>Lower</button></div>
+    </div>
+    <div id="replay" class="panel" hidden>
+      <button id="playback">Hold</button>
+      <span id="stamp"></span>
+      <input id="seek" type="range" min="0" max="1" value="0" aria-label="Replay position">
+      <button id="replay-rate">1×</button>
+      <button id="takeover">Take over</button>
+      <button id="exit-replay" aria-label="End replay"><svg><use href="#close"/></svg></button>
+    </div>
+  </div>
+</section>
+<section id="atlas" hidden aria-label="Route map">
+  <div class="map-header panel"><svg><use href="#map-icon"/></svg><div><span class="kicker" id="map-id"></span><strong id="map-name"></strong></div></div>
+  <button id="back-map" class="panel" aria-label="Close map"><svg><use href="#close"/></svg>Back</button>
+  <svg id="map-line" aria-hidden="true"></svg>
+  <div id="pins"></div>
+  <div class="panel map-legend"><span>▲ North</span><span>ϟ Charger</span><span id="map-hint"></span></div>
+</section>
+<dialog id="chart-popup" class="sheet">
+  <form id="chart-form">
+    <button type="button" class="square close" aria-label="Close"><svg><use href="#close"/></svg></button>
+    <span class="kicker">Pilot’s atlas</span><h2>Choose a chart</h2>
+    <p>Each number gives you a different range. The first lake crossing stays the same.</p>
+    <label for="seed">Chart number · 0 to 65535</label>
+    <div class="pair"><input id="seed" type="number" min="0" max="65535" step="1" required><button type="button" id="shuffle">Random</button></div>
+    <button class="primary">Use chart</button>
+  </form>
+</dialog>
+<dialog id="instructions" class="sheet">
+  <button class="square close" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <span class="kicker">Kitefall Mountain Post</span><h2>How to fly</h2>
+  <p>Press R to start the clock. Use the same buttons on screen with a mouse or your thumbs.</p>
+  <p>Touch down in each gold circle before time runs out. The first crossing is due north. Watch the orange beacon and the pale green route marks.</p>
+  <dl>
+    <dt><kbd>R</kbd> <kbd>F</kbd></dt><dd>Rise and lower. For your first trip rise about 30 m, then release to hover.</dd>
+    <dt><kbd>W</kbd> <kbd>X</kbd></dt><dd>Thrust and reverse. Release to coast.</dd>
+    <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Turn left or right. Use short taps as you line up.</dd>
+    <dt><kbd>S</kbd></dt><dd>Brake. Hold on a pad marked ϟ to recharge.</dd>
+    <dt><kbd>E</kbd> <kbd>T</kbd></dt><dd>Assist flies one leg. Change speed with T. Any flight control takes over.</dd>
+    <dt><kbd>M</kbd> <kbd>Q</kbd></dt><dd>Open the map or toggle route marks.</dd>
+    <dt><kbd>C</kbd></dt><dd>Cycle chase, nose and orbit. Drag to look around. Scroll to zoom.</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Pause, save, rewind or return here.</dd>
+  </dl>
+  <h3>Come in gently</h3>
+  <p>The white arrow is your courier. The ring marks where braking now would stop you. When it turns green inside the circle, hold S. Add F to lower once you’re lined up.</p>
+  <p>Land within 46 m of the centre at up to 10 m/s ground speed, 4.5 m/s sink and 24° of bank. The ceiling is 1,100 m. Leaving the chart or landing off a pad ends your flight.</p>
+  <p>Only uninterrupted manual flights set a local best. The last active flight is kept in this browser when storage is available. Use Save log to keep a permanent copy.</p>
+  <button class="primary close">Understood</button>
+</dialog>
+<dialog id="log" class="sheet">
+  <span class="kicker" id="log-label"></span><h2 id="log-title"></h2>
+  <p id="summary"></p>
+  <div class="summary-metrics" id="summary-metrics"></div>
+  <div id="receipts"></div>
+  <div id="log-buttons">
+    <button id="resume" class="primary">Resume flight</button>
+    <button id="again" class="primary">Try again</button>
+    <button id="replay-start">Replay</button>
+    <button id="back">Rewind 5 s</button>
+    <button id="download">Save log</button>
+    <button id="help">How to fly</button>
+    <button id="return">Job board</button>
+  </div>
+</dialog>
+<input id="file" type="file" accept=".apg,application/octet-stream" hidden>
+<div id="toast" hidden role="status"></div>
+<div id="failure" hidden role="alert"></div>
+<noscript>Enable JavaScript and WebGL 2 to fly.</noscript>
+<script>@@GAME@@</script>
+</body>
+</html>

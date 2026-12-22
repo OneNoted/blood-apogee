@@ -2,6 +2,29 @@
 
 Fly a twin-rotor courier for the mountain post in the Kitefall Range. A sheltered lake lies between the mail sheds at Spar Quay and the weather bell at Old Chime. Six landing grounds serve the basin. Apogee is a three-dimensional flight engine and pilot’s atlas written in Blood.
 
+## Play offline
+
+Open **apogee.html** in a browser with WebGL 2. To make the file yourself, install the pinned toolchain below and Node.js 22 or newer, run `mise run game`, then open `build/apogee.html`. The whole game travels with that file. No web server or installation on the playing machine is necessary.
+
+Pick **First ferry** and press **Start flight**. Hold R to rise 30 metres, then W to accelerate north. At around 110 metres from Lark Island the brake forecast should be inside the circle. Hold S until nearly stationary, then keep it down and add F to lower. For a demonstration, choose **Fly along** from the job board. Take over with any flight control.
+
+| Input | Action |
+| --- | --- |
+| W / X | Thrust / reverse |
+| A / D | Turn left / right |
+| R / F | Rise / lower |
+| S | Brake or charge |
+| E / T | Assist for one leg / change the speed of assistance or replay |
+| C | Cycle cameras. Drag to look around, scroll to zoom |
+| M / Q | Pause for a map / toggle the route marks |
+| H / Esc | Read the flight guide / pause |
+
+On touch screens hold multiple controls with separate fingers. Release to coast and hold altitude. The clock starts on takeoff and keeps running during deliveries. The white arrow on the landing display shows your position relative to the pad. The hollow dot forecasts your stopping point. Green indicates a good brake or a steady approach. Cross the circle with care. The battery, bank and sink limits still apply.
+
+Paused and finished flights have a replay timeline, a five-second rewind and **Save log**. To branch from replay, scrub to the moment you want and choose **Take over**. The built-in log keeps the last active flight if local storage is available. Another flight can replace it. Save a separate `.apg` file before switching. **Open log** reads the same files as the command line. Assisted, imported and practice flights leave manual records intact.
+
+Run `mise run test-game` with Chromium available as `chromium` or set `CHROMIUM` to its executable. Add `-- --shots` to capture selected screens in `build/screens`. The checks use a disposable profile, local files, a controlled frame clock and real keyboard and pointer events.
+
 ## Open a chart
 
 Install [mise](https://mise.jdx.dev/) and review [mise.toml](mise.toml). The first install builds the pinned [Transfusion](https://github.com/AfkaraLP/transfusion) interpreter.

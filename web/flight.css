@@ -1,0 +1,283 @@
+#instruments, #atlas {
+    --pad: clamp(12px, 2.4vmin, 32px);
+    --hud: #092731eb;
+    color: #fff7df;
+    font-variant-numeric: tabular-nums;
+}
+.panel, #buttons button {
+    background: var(--hud);
+    border-radius: 7px;
+    box-shadow: 0 2px 6px #03262d26;
+    border: 1px solid #e8fffe45;
+}
+.flight-top, .flight-bottom, .edge-tools, .map-header, #back-map, .map-legend, #landing {
+    position: absolute;
+    z-index: 1;
+}
+.flight-top {
+    inset: max(var(--pad), env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right)) auto max(var(--pad),env(safe-area-inset-left));
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+#target { padding: 11px 16px; border-left: 4px solid var(--gold); min-width: 196px }
+#target strong, #target small, .map-header strong { display: block }
+#target strong { font-size: 1.42rem; letter-spacing: -.025em; margin: 3px 0 }
+#target small, #landing small { font: bold .78rem var(--mono) }
+#instruments .kicker, .map-header .kicker { color: var(--gold); font-size: .71rem }
+.top-tools, .time, .time span, .map-header, .map-legend, .edge-tools, #buttons, #buttons>div, #replay, #gauges, #coach {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.time { font: bold 1.04rem/1 var(--mono); min-height: 42px; padding: 8px 13px; gap: 20px }
+.time span:first-child svg { color: var(--gold) }
+.time span:last-child svg { color: var(--mint) }
+.warn { color: #ff9a79 }
+.compass { width: min(28vw, 320px); position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 56px; overflow: hidden }
+#rose { position: absolute; inset: 9px 0 auto; height: 23px }
+#rose i {
+    width: 28px;
+    position: absolute;
+    top: 0;
+    height: 100%;
+    font: bold .72rem/1 var(--mono);
+    text-align: center;
+    transform: translateX(-50%);
+}
+#rose i::after { position: absolute; bottom: 1px; left: 50%; width: 1px; height: 7px; background: #e9eee2c2; content: "" }
+#course { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); font: bold 1.02rem var(--mono) }
+#needle { position: absolute; font-size: 15px; color: var(--gold); bottom: 12px; transform: translateX(-50%) }
+.beacon {
+    position: absolute;
+    white-space: nowrap;
+    text-align: center;
+    color: var(--ink);
+    background: var(--gold);
+    border: 2px solid #fff9d6;
+    border-radius: 5px;
+    padding: 3px 7px;
+    transform: translate(-50%,-100%);
+    font: bold .76rem/1.25 var(--mono);
+    box-shadow: 0 1px 5px #0036438a;
+}
+.beacon::after { position: absolute; top: 100%; left: calc(50% - 5px); content: ""; border: solid transparent 5px; border-top: 6px solid #fff9d6 }
+.beacon.out::after { display: none }
+.edge-tools { top: max(86px, 35%); right: max(var(--pad),env(safe-area-inset-right)); flex-direction: column }
+button[aria-pressed=true], #buttons button[aria-pressed=true] { border-color: var(--gold); color: var(--gold) }
+#landing {
+    left: max(var(--pad),env(safe-area-inset-left));
+    top: 46%;
+    transform: translateY(-50%);
+    text-align: center;
+    padding: 10px 12px;
+}
+#landing svg { width: clamp(100px, 17vh, 154px); height: auto; margin: auto; stroke: #fff5d966; stroke-width: 1.2 }
+#landing .boundary { stroke: var(--gold); stroke-width: 3; fill: #00364247 }
+#landing #stop-dot { stroke: var(--gold); stroke-width: 3 }
+#landing #plane-dot { fill: white; stroke: var(--ink); stroke-width: 1.4 }
+#landing.capture #stop-dot, #landing.safe .boundary { stroke: var(--mint) }
+#landing b, #landing small { display: block; font-size: .79rem }
+#landing.safe b, #landing.capture small { color: var(--mint) }
+#landing small { margin-top: 3px; font-size: .7rem }
+.flight-bottom {
+    inset: auto max(var(--pad),env(safe-area-inset-right)) max(var(--pad),env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 8px;
+}
+#coach { font-size: .96rem; font-weight: bold; padding: 8px 14px; gap: 9px; text-align: center; min-height: 40px }
+#coach strong { color: var(--gold); font: bold .9rem var(--mono); white-space: nowrap }
+#coach.danger { background: #972e10 }
+#coach.okay { background: #075645 }
+#coach.okay strong { color: var(--mint) }
+#gauges { padding: 10px 5px; gap: 0 }
+#gauges span {
+    display: flex;
+    min-width: 105px;
+    align-items: center;
+    flex-direction: column;
+    text-transform: uppercase;
+    color: #cedfdc;
+    font: bold .68rem var(--mono);
+    letter-spacing: .095em;
+    border-right: 1px solid #fff4e851;
+}
+#gauges span:last-child { border-right: none }
+#gauges b { color: var(--paper); text-transform: none; font-size: 1.03rem; letter-spacing: -.04em; margin-top: 4px }
+#buttons { justify-content: center; gap: 17px }
+#buttons button { padding: 8px 11px; font-size: .88rem; box-shadow: inset 0 -3px #011b25; touch-action: none; min-height: 47px }
+#buttons kbd { background: #ffffff10; font-size: .83rem; border-color: #fff2d990; min-width: 24px; padding: 4px; box-shadow: none }
+#buttons button.active { background: #fcbd55; color: var(--ink); box-shadow: inset 0 -3px #bb7926 }
+#buttons button.active kbd { border-color: #183c48 }
+#buttons #pilot { color: var(--mint) }
+#buttons #pilot[aria-pressed=true] { background: var(--mint); color: var(--ink); border-color: #6bcaac }
+#buttons #rate { color: var(--gold); width: 50px }
+#replay { padding: 5px; width: min(100%, 750px) }
+#replay button { background: #f7fffe16; min-height: 36px; padding: 5px 12px; font-size: .83rem }
+#stamp { font: bold .8rem var(--mono) }
+#seek { flex: 1; min-width: 2px; accent-color: var(--gold) }
+.map-header { top: var(--pad); left: var(--pad); gap: 15px; padding: 12px 17px }
+.map-header svg { width: 30px; height: 30px }
+.map-header strong { font-size: 1.22rem }
+#back-map { top: var(--pad); right: var(--pad) }
+#map-line, #pins { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden }
+#pins .pin, #location { display: block; position: absolute; transform: translate(-50%,-50%); pointer-events: none }
+.pin {
+    background: #11363ded;
+    color: var(--paper);
+    border-radius: 3px;
+    padding: 5px 9px;
+    text-align: center;
+    font: 700 .88rem/1.1 Arial, sans-serif;
+    border: 1.5px solid #fff1d080;
+}
+.pin.current { background: #ffbb53; color: var(--night); border-color: var(--paper) }
+.pin small { font: .74rem var(--mono); display: block; margin-top: 3px }
+#location { height: 25px; width: 25px; color: white; fill: #ed4622; filter: drop-shadow(0 1px 3px #183741) }
+.map-legend { bottom: var(--pad); left: 50%; transform: translateX(-50%); padding: 12px 17px; font: bold .83rem var(--mono); gap: 23px; white-space: nowrap }
+.map-legend span:last-child { color: var(--gold) }
+@media (max-width: 990px), (pointer: coarse), (max-height: 550px) {
+    #buttons { width: 100%; justify-content: space-between; gap: 8px }
+    #buttons .steer, #buttons .lift { display: grid; grid-template-columns: repeat(3, 60px); grid-auto-rows: 48px; gap: 5px }
+    #buttons .lift { grid-template-columns: 67px }
+    #buttons .steer [data-key="4"] { grid-row: 2; grid-column: 1 }
+    #buttons .steer [data-key="2"] { grid-row: 2; grid-column: 2 }
+    #buttons .steer [data-key="8"] { grid-row: 2; grid-column: 3 }
+    #buttons .steer [data-key="1"] { grid-row: 1; grid-column: 2 }
+    #buttons button { height: 100%; min-height: 0; padding: 5px 7px; font-size: .78rem; flex-direction: column; gap: 2px }
+    #buttons kbd { border: 0; padding: 0; background: none; color: var(--gold) }
+    #buttons .active kbd, #buttons #pilot[aria-pressed=true] kbd { color: var(--ink) }
+    #buttons .assist { align-self: flex-end; justify-content: center; gap: 5px; height: 48px; margin-right: auto }
+    #buttons #pilot { flex-direction: row; padding-inline: 9px; gap: 5px }
+    #buttons #pilot kbd { display: none }
+    .compass { width: min(27vw, 240px) }
+    #gauges { width: min(92vw, 430px) }
+    #gauges span { flex: 1; min-width: 0 }
+    .map-legend { white-space: normal; gap: 10px; text-align: center; width: max-content; max-width: 92vw }
+}
+@media (max-width: 720px) {
+    #target { min-width: 0; padding: 8px 10px }
+    #target strong { font-size: 1.04rem }
+    #target small, #instruments .kicker { font-size: .64rem; letter-spacing: .03em }
+    .time { font-size: .82rem; padding: 5px 9px; gap: 3px; flex-direction: column; align-items: flex-start }
+    .time svg { width: 17px; height: 17px }
+    .compass { top: 81px; width: 175px; height: 44px }
+    #rose { top: 4px; height: 18px }
+    #rose i { font-size: .66rem }
+    #rose i::after { height: 3px }
+    #course { font-size: .8rem; bottom: 3px }
+    #needle { bottom: 7px }
+    #buttons button { font-size: .77rem }
+    #buttons .assist { flex-direction: column; height: auto; margin-right: 0; align-self: center }
+    #buttons #pilot, #buttons #rate { min-height: 44px }
+    #buttons #pilot svg { display: none }
+    #gauges, #coach { padding: 6px 5px }
+    #gauges span { font-size: .57rem; letter-spacing: .01em }
+    #gauges b { font-size: .84rem }
+    #coach, #coach strong { font-size: .81rem }
+    #coach { min-height: 34px; padding-inline: 10px }
+    .flight-bottom { gap: 6px }
+    #landing { padding: 7px; top: 38% }
+    #landing svg { width: 86px }
+    #landing b, #landing small { font-size: .66rem }
+    .edge-tools { top: 34% }
+    #replay { flex-wrap: wrap; justify-content: space-between; gap: 5px }
+    #seek { order: -1; flex-basis: 100% }
+    #stamp { display: none }
+    #replay button { font-size: .77rem; padding: 4px 9px }
+    .pin { padding: 3px 5px; font-size: .72rem }
+    .pin small { font-size: .65rem }
+    .map-legend { font-size: .72rem }
+}
+@media (max-width: 440px) {
+    #buttons { gap: 4px }
+    #buttons .steer { grid-template-columns: repeat(3, clamp(46px, 14vw, 56px)); gap: 4px }
+    #buttons .lift { grid-template-columns: 58px }
+    #toast { top: 24%; font-size: .78rem }
+    #gauges { width: 100% }
+    #location { width: 19px; height: 19px }
+    .beacon { font-size: .71rem }
+}
+@media (max-height: 640px) {
+    #instruments, #atlas { --pad: 9px }
+    #target { padding: 7px 10px; min-width: 0 }
+    #target strong { font-size: 1rem; margin: 1px 0 }
+    #target .kicker, #target small { font-size: .66rem }
+    .compass { height: 40px; width: 155px; top: 0 }
+    #course { font-size: .75rem; bottom: 2px }
+    #rose { top: 4px; height: 16px }
+    #rose i { font-size: .65rem }
+    #rose i::after { height: 3px }
+    #needle { bottom: 6px }
+    #gauges, #coach { padding: 5px 10px }
+    #gauges { width: min(100%, 366px) }
+    #gauges span { font-size: .55rem; min-width: 0; flex: 1 }
+    #gauges b { font-size: .8rem; margin-top: 2px }
+    #coach { min-height: 30px; font-size: .86rem }
+    #landing { padding: 6px 8px; top: 40% }
+    #landing svg { width: 80px }
+    #landing b, #landing small, #landing .kicker { font-size: .62rem }
+    .edge-tools { top: 28% }
+}
+@media (max-height: 640px) and (max-width: 500px) {
+    .compass { display: none }
+    #buttons .steer, #buttons .lift { grid-auto-rows: 42px }
+    #landing { top: 34% }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+    #gauges, #coach { order: 1 }
+    #buttons { position: absolute; inset: auto 0 0 }
+    #buttons .steer, #buttons .lift { grid-auto-rows: 40px }
+    #buttons .steer { grid-template-columns: repeat(3,52px) }
+    #buttons .lift { grid-template-columns: 61px }
+    #buttons #pilot, #buttons #rate { padding: 6px 10px; height: 37px; min-height: 0 }
+    #buttons .assist { position: absolute; right: 68px; bottom: 0; flex-direction: column; height: auto }
+    #buttons .assist button { width: 63px }
+    #buttons #pilot svg { display: none }
+    #gauges { width: min(40vw,345px); padding: 4px }
+    #gauges b { font-size: .7rem }
+    #gauges span { font-size: .53rem }
+    #coach, #coach strong { font-size: .77rem }
+    #coach { max-width: 39vw }
+    #landing { top: 43% }
+    #landing svg { width: 78px }
+    .edge-tools { top: 25% }
+    .edge-tools .square { width: 38px; height: 38px }
+    #replay { order: 2; flex-wrap: nowrap; gap: 3px }
+    #seek { order: 0; flex: 1 }
+    .time { font-size: .78rem; gap: 8px; padding-inline: 7px }
+    .time svg { width: 16px }
+    .map-header { padding: 6px 10px }
+    .map-header strong { font-size: .93rem }
+    .map-header svg { display: none }
+    .map-legend { padding: 5px 10px }
+    #toast { top: 16%; font-size: .78rem; padding: 6px 9px }
+}
+
+@media (max-height: 550px) and (orientation: landscape) and (max-width: 670px) {
+    #buttons .steer { grid-template-columns: repeat(3, 42px); gap: 3px }
+    #buttons .lift { grid-template-columns: 54px }
+    #buttons .assist { right: 59px }
+    #buttons .assist button { width: 55px }
+    #buttons button { font-size: .71rem; padding: 3px }
+    #gauges { width: min(239px, calc(100vw - 290px)) }
+    #gauges b { font-size: .66rem }
+    #gauges span { font-size: .46rem }
+    #coach { max-width: 41vw }
+    #coach strong, #coach span { font-size: .7rem }
+}
+@media (max-height: 550px) and (orientation: landscape) and (max-width: 545px) {
+    .compass { display: none }
+    #gauges { display: grid; width: min(149px, calc(100vw - 288px)); grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px }
+    #gauges span { border: 0 }
+    #coach { max-width: 34vw }
+}
+@media (max-height: 383px) {
+    #landing svg { width: 70px }
+    #landing { top: 44%; padding: 5px 7px }
+    #landing .kicker { display: none }
+    .edge-tools { gap: 4px }
+    .edge-tools .square { width: 34px; height: 34px }
+}

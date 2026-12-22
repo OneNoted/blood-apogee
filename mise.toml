@@ -53,3 +53,11 @@ run = "node tools/deck_checks.mjs"
 [tasks.test-scene]
 depends = ["wasm"]
 run = "node tools/scene_checks.mjs"
+
+[tasks.game]
+depends = ["wasm"]
+run = "node tools/game.mjs"
+
+[tasks.test-game]
+depends = ["game"]
+run = "node tools/game_checks.mjs"

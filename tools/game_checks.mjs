@@ -1,0 +1,207 @@
+import { strict as assert } from "node:assert"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { inGame } from "./browser.mjs"
+import { native } from "./engine.mjs"
+
+const saveShots = process.argv.includes("--shots")
+const group = process.argv.find(arg => arg.startsWith("--group="))?.slice(8)
+const cases = { layout, flight, archive }
+
+for (const [name, run] of Object.entries(cases)) {
+    if (group && name !== group) continue
+    await inGame(async actions => {
+        const { key, click, size, shot, command, evaluate } = actions
+        const pulse = (ms = 0) => evaluate(`pulse(${ms})`)
+        const draw = async (width, height) => {
+            await size(width,height)
+            await evaluate("window.dispatchEvent(new Event('resize')); pulse()")
+        }
+        const read = id => evaluate(`document.getElementById("${id}").innerText`)
+        const open = async id => { await click("#"+id); await pulse() }
+        const press = async letter => { await key(letter); await pulse() }
+        const snap = async name => { if (saveShots) await shot(name) }
+        const event = (key,type) => command("Input.dispatchKeyEvent", {
+            type, key, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0),
+        })
+        const ticks = async count => {
+            const value = await evaluate(`(() => {
+                let ms = ${count*20}
+                while (ms > 0) {
+                    const d = Math.min(250, ms)
+                    if (pulse(d) !== 1) return false
+                    ms -= d
+                }
+                return true
+            })()`)
+            assert(value)
+        }
+        const hold = async (keys,n) => {
+            for (const k of keys) await event(k,"keyDown")
+            await ticks(n)
+            for (const k of keys) await event(k,"keyUp")
+        }
+        await run({ ...actions, pulse, draw, read, open, press, snap, event, ticks, hold })
+        assert.equal(await evaluate("document.getElementById('sky').getContext('webgl2').getError()"), 0)
+        assert.equal(await read("failure"), "")
+    }, { manualClock: true })
+}
+if (group && !(group in cases)) throw Error("Unknown browser test group")
+
+async function layout({ draw, read, open, press, snap, evaluate }) {
+    const sizes = [[1440,900],[320,568],[360,640],[390,844],[768,1024],[1024,768],[1120,680],
+        [1366,768],[480,380],[568,320],[640,360],[740,360],[844,390],[960,540],[1920,850]]
+    const fit = async (label, selector) => {
+        const problems = await evaluate(`(() => {
+            const boxes = [], errors = []
+            for (const node of document.querySelectorAll(${JSON.stringify(selector)})) {
+                const b = node.getBoundingClientRect()
+                if (!b.width || !b.height) continue
+                const name = node.id || node.dataset.key || node.className
+                if (b.bottom > innerHeight + 1 || b.right > innerWidth + 1 || b.x < -1 || b.y < -1) errors.push([name,"outside"])
+                for (const [id,p] of boxes) {
+                    if (Math.min(b.right,p.right) > Math.max(b.x,p.x)+1 && Math.min(b.bottom,p.bottom) > Math.max(b.y,p.y)+1) {
+                        errors.push([id,name])
+                    }
+                }
+                boxes.push([name,b])
+            }
+            return errors
+        })()`)
+        assert.deepEqual(problems, [], label)
+    }
+    await snap("dispatch")
+    await press("ArrowLeft")
+    assert.equal(await read("job-name"), "The bell circuit")
+    for (const [w,h] of sizes) {
+        await draw(w,h)
+        await fit("Dispatch "+w, ".mast, h1, .ticket, #continue")
+        if (w === 390 || w === 568) await snap("dispatch-"+w)
+    }
+    await open("chart")
+    await evaluate("document.getElementById('seed').value = '65535'")
+    await open("chart-form .primary")
+    assert.equal(await read("chart-number"),"65535")
+    await open("board-map")
+    assert.equal(await evaluate("document.querySelectorAll('.pin').length"),6)
+    await snap("map")
+    await press("Escape")
+    await open("guide-book")
+    assert(await evaluate("document.getElementById('instructions').open"))
+    await press("Escape")
+    await open("start")
+    for (const [w,h] of sizes) {
+        await draw(w,h)
+        await fit("Flight "+w, "#target,.top-tools,.compass,#coach,#gauges,#buttons button,.edge-tools,#beacon")
+        if ([1440,390,568].includes(w)) await snap("flight-"+w)
+    }
+    await press("c")
+    await snap("nose")
+    await open("view")
+    await snap("orbit")
+    await press("q")
+    assert.equal(await evaluate("document.getElementById('path').getAttribute('aria-pressed')"),"false")
+    await press("m")
+    await draw(390,844)
+    await snap("map-390")
+    await fit("Portrait map",".pin, #back-map, .map-header, .map-legend")
+    console.log(`Job board and cockpit at ${sizes.length} sizes, chart selection, guide, cameras and route map.`)
+}
+
+async function flight({ draw, read, open, press, snap, hold, ticks, evaluate }) {
+    await draw(568,360)
+    await press("Enter")
+    assert.equal(await read("next-field"),"Lark Island")
+    await ticks(35)
+    assert.equal(await read("clock"),"1:10")
+    await hold("r",50)
+    await hold("w",780)
+    assert.equal(await read("callout"),"Brake for the pad")
+    assert.equal(await read("limits"),"Miss 2 m")
+    await snap("braking")
+    await hold("s",170)
+    assert.equal(await read("brake-info"),"Lined up")
+    await hold("f",260)
+    assert.equal(await read("log-title"),"Delivered")
+    assert.match(await read("summary"),/^526 points/)
+    assert.match(await read("summary-metrics"),/24\.64 s/)
+    await snap("delivered")
+    await open("replay-start")
+    await open("replay-rate")
+    await ticks(25)
+    assert.equal(await evaluate("Number(document.getElementById('seek').value)"),100)
+    await evaluate("const slider=document.getElementById('seek'); slider.value=830; slider.dispatchEvent(new Event('input')); pulse()")
+    assert.equal(await read("limits"),"Miss 2 m")
+    await snap("replay")
+    await open("takeover")
+    await press("Escape")
+    assert.match(await read("summary-metrics"),/16\.60 s/)
+    await open("back")
+    await open("pause")
+    assert.match(await read("summary-metrics"),/11\.60 s/)
+    await open("return")
+    assert.equal(await read("best"),"Best 526")
+    await open("start")
+    await hold("wr",10)
+    await hold("wf",160)
+    assert.equal(await read("log-title"),"Hard landing")
+    await snap("hard-landing")
+    await open("again")
+    assert.equal(await read("charge"),"100%")
+    console.log("Manual ferry in 24.64 s, 526 points, instant replay, branch, rewind, hard landing and restart.")
+}
+
+async function archive({ draw, read, open, press, snap, command, evaluate, folder, ticks, navigate, pulse }) {
+    await draw(540,370)
+    await open("start")
+    const point = await evaluate("document.querySelector('[data-key=\"16\"]').getBoundingClientRect().toJSON()")
+    const pos = { x: point.x + point.width*.5, y: point.y + point.height*.5 }
+    await command("Input.dispatchMouseEvent", { type:"mousePressed", ...pos, button:"left", clickCount:1 })
+    await ticks(50)
+    await command("Input.dispatchMouseEvent", { type:"mouseReleased", ...pos, button:"left", clickCount:1 })
+    await press("Escape")
+    assert.match(await read("summary-metrics"),/1\.00 s/)
+    await snap("pause")
+    await command("Browser.setDownloadBehavior",{ behavior:"allow", downloadPath:folder })
+    await open("download")
+    const file = join(folder,"apogee-27-0-50.apg")
+    for (let i=0; i<60 && !existsSync(file); i++) await new Promise(resolve=>setTimeout(resolve,25))
+    assert(existsSync(file))
+    assert.equal(native("load",file,"--tape").trim(),"r50")
+    await navigate()
+    await open("continue")
+    assert.equal(await read("log-title"),"Flight paused")
+    assert.match(await read("summary-metrics"),/1\.00 s/)
+    await open("return")
+    const load = async path => {
+        const {root} = await command("DOM.getDocument")
+        const {nodeId} = await command("DOM.querySelector",{nodeId:root.nodeId,selector:"#file"})
+        await command("DOM.setFileInputFiles",{nodeId,files:[path]})
+        for (let i=0; i<50; i++) {
+            if (await evaluate("document.querySelector('dialog[open]')!==null || !document.getElementById('toast').hidden")) break
+            await new Promise(resolve => setTimeout(resolve,20))
+        }
+        await pulse()
+    }
+    const invalid = join(folder,"broken.apg")
+    writeFileSync(invalid,readFileSync(file).subarray(1))
+    await load(invalid)
+    assert.match(await read("toast"),/valid Apogee/)
+    await evaluate("document.getElementById('toast').hidden=true")
+    const win = join(folder,"signed.apg")
+    native("save",win,27,1,"r50w780s170f260rd50d51s40w780s170f260")
+    await load(win)
+    assert.match(await read("summary"),/^891 points/)
+    await open("return")
+    await open("previous")
+    await open("demo")
+    await open("rate")
+    await press("t")
+    assert.equal(await read("rate"),"12×")
+    await ticks(140)
+    assert.equal(await read("log-title"),"Delivered")
+    await snap("guided")
+    await open("return")
+    assert.doesNotMatch(await read("best"),/Best/)
+    console.log("Mouse flight, native log interchange, corrupt log rejection, reload and guided delivery.")
+}
