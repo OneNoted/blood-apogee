@@ -1,0 +1,132 @@
+namespace apogee
+
+const CORAL: u64 = 0xF04C24
+const SAFFRON: u64 = 0xFFAB26
+const PARCHMENT: u64 = 0xFFF0C3
+const INK: u64 = 0x172C3C
+const PETROL: u64 = 0x1B5261
+const BRASS: u64 = 0xC08842
+const METAL: u64 = 0x98ADB2
+
+copy struct Section {
+    z: f64,
+    width: f64,
+    base: f64,
+    belt: f64,
+    roof: f64,
+}
+
+fn fuselage(index: u64) -> Section {
+    match index {
+        0 => Section { z: -4.18, width: 0.40, base: 1.15, belt: 1.48, roof: 1.78 },
+        1 => Section { z: -3.58, width: 0.91, base: 0.87, belt: 1.96, roof: 2.23 },
+        2 => Section { z: -2.35, width: 1.22, base: 0.65, belt: 1.95, roof: 3.24 },
+        3 => Section { z: -0.55, width: 1.34, base: 0.58, belt: 1.91, roof: 3.54 },
+        4 => Section { z: 0.33, width: 1.31, base: 0.61, belt: 1.95, roof: 3.43 },
+        5 => Section { z: 2.36, width: 1.03, base: 0.89, belt: 1.93, roof: 2.74 },
+        _ => Section { z: 3.12, width: 0.65, base: 1.33, belt: 1.87, roof: 2.39 },
+    }
+}
+
+fn hull_point(s: Section, side: f64, k: u64) -> Point {
+    let w = s.width * side
+    match k {
+        0 => xyz(0.0, s.base, s.z),
+        1 => xyz(0.71 * w, s.base + 0.07, s.z),
+        2 => xyz(0.98 * w, mix(s.base, s.belt, 0.72), s.z),
+        3 => xyz(w, s.belt, s.z),
+        4 => xyz(0.85 * w, mix(s.belt, s.roof, 0.72), s.z),
+        5 => xyz(0.55 * w, s.roof - 0.03, s.z),
+        _ => xyz(0.0, s.roof, s.z),
+    }
+}
+
+fn hull_paint(section: u64, band: u64) -> u64 {
+    if band == 0 { return PETROL }
+    if band == 2 { return PARCHMENT }
+    if band == 1 { return CORAL }
+    if section == 0 { return SAFFRON }
+    if section == 1 || (section == 2 && band < 5) { return 0x20556E }
+    if section == 3 && band == 3 { return 0x215469 }
+    if section == 4 && band == 5 { return SAFFRON }
+    if section == 5 { return PETROL }
+    CORAL
+}
+
+fn half_shell(mut v: Batch, mut out: [f32], side: f64) {
+    for s in 0..6 {
+        let fore = fuselage(s)
+        let aft = fuselage(s + 1)
+        for k in 0..6 {
+            let paint = hull_paint(s, k)
+            let window = paint == 0x20556E || paint == 0x215469
+            v.material = if window { WINDOW } else { ENAMEL }
+            let a = hull_point(fore, side, k)
+            let b = hull_point(aft, side, k)
+            let c = hull_point(aft, side, k + 1)
+            let d = hull_point(fore, side, k + 1)
+            quad(mut v, mut out, a, b, c, d, paint)
+            v.material = ENAMEL
+            if window {
+                if k == 3 || k == 5 { strut(mut v, mut out, a, b, 0.045, INK) }
+                if s == 1 || s == 3 { strut(mut v, mut out, b, c, 0.057, INK) }
+            }
+        }
+    }
+    for end in [0u64, 6u64] {
+        let s = fuselage(end)
+        let center = xyz(0.0, s.belt, s.z)
+        for k in 0..6 {
+            let colour = if end == 0 { CORAL } else { INK }
+            facet(mut v, mut out, center, hull_point(s, side, k), hull_point(s, side, k + 1), colour)
+        }
+    }
+}
+
+fn landing_gear(mut v: Batch, mut out: [f32], side: f64) {
+    let x = side * 0.99
+    box(mut v, mut out, xyz(x, 0.07, -0.03), xyz(0.17, 0.14, 4.25), INK)
+    strut(mut v, mut out, xyz(x, 0.09, -2.09), xyz(x, 0.42, -2.64), 0.09, INK)
+    for end in [-1.0, 1.0] {
+        let p = xyz(x, 0.14, end * 1.56)
+        let q = xyz(x * 0.57, 0.92, end * 1.25)
+        strut(mut v, mut out, p, q, 0.097, METAL)
+        strut(mut v, mut out, between(p, q, 0.6), q, 0.13, INK)
+    }
+}
+
+fn basket(mut v: Batch, mut out: [f32], side: f64, load: f64) {
+    let p = xyz(side * 1.28, 1.02, 1.30)
+    box(mut v, mut out, p, xyz(0.86, 0.13, 1.91), INK)
+    let h = 0.49 + 0.47 * load
+    let color = if load > 0.8 { 0x729886u64 } else { 0xF1A83Bu64 }
+    box(mut v, mut out, above(p, h * 0.5 + 0.08), xyz(0.75, h, 1.75), color)
+    for end in [-1.0, 1.0] {
+        let band = xyz(p.x, p.y + h * 0.5 + 0.07, p.z + end * 0.56)
+        box(mut v, mut out, band, xyz(0.78, h + 0.055, 0.095), PETROL)
+    }
+    box(mut v, mut out, xyz(side * 1.67, p.y + 0.32, p.z), xyz(0.02, 0.20, 0.32), PARCHMENT)
+}
+
+fn crest_point(side: f64, u: f64, v: f64) -> Point {
+    let a = hull_point(fuselage(4), side, 3)
+    let b = hull_point(fuselage(5), side, 3)
+    let c = hull_point(fuselage(5), side, 4)
+    let d = hull_point(fuselage(4), side, 4)
+    let p = if u > v {
+        plus(times(a, 1.0 - u), plus(times(b, u - v), times(c, v)))
+    } else {
+        plus(times(a, 1.0 - v), plus(times(c, u), times(d, v - u)))
+    }
+    p.x += side * 0.021
+    p
+}
+
+fn postmark(mut v: Batch, mut out: [f32], side: f64) {
+    let tip = crest_point(side, 0.12, 0.49)
+    let wing = crest_point(side, 0.84, 0.88)
+    let notch = crest_point(side, 0.57, 0.46)
+    let low = crest_point(side, 0.72, 0.14)
+    facet(mut v, mut out, tip, wing, notch, PARCHMENT)
+    facet(mut v, mut out, tip, notch, low, SAFFRON)
+}

@@ -1,0 +1,64 @@
+namespace apogee
+
+pub fn radial(p: Point, radius: f64, angle: f64) -> Point {
+    xyz(p.x + radius * angle.cos(), p.y, p.z + radius * angle.sin())
+}
+
+pub fn box(mut v: Batch, mut out: [f32], center: Point, size: Point, colour: u64) {
+    let low = minus(center, times(size, 0.5))
+    let high = plus(center, times(size, 0.5))
+    let a = low
+    let b = xyz(high.x, low.y, low.z)
+    let c = xyz(high.x, low.y, high.z)
+    let d = xyz(low.x, low.y, high.z)
+    let e = above(a, size.y)
+    let f = above(b, size.y)
+    let g = high
+    let h = above(d, size.y)
+    quad(mut v, mut out, a, b, c, d, colour)
+    quad(mut v, mut out, e, h, g, f, colour)
+    quad(mut v, mut out, a, e, f, b, colour)
+    quad(mut v, mut out, b, f, g, c, colour)
+    quad(mut v, mut out, c, g, h, d, colour)
+    quad(mut v, mut out, d, h, e, a, colour)
+}
+
+pub fn spar(mut v: Batch, mut out: [f32], p: Point, q: Point, low: f64, high: f64, sides: u64, colour: u64) {
+    let axis = unit(minus(q, p))
+    let guide = if axis.y.abs() < 0.85 { xyz(0.0, 1.0, 0.0) } else { xyz(1.0, 0.0, 0.0) }
+    let right = unit(cross(axis, guide))
+    let top = cross(axis, right)
+    let a = plus(p, times(right, low))
+    let b = plus(q, times(right, high))
+    for i in 1..(sides + 1) {
+        let angle = 2.0 * PI * i.to_f64() / sides.to_f64()
+        let offset = plus(times(right, angle.cos()), times(top, angle.sin()))
+        let c = plus(q, times(offset, high))
+        let d = plus(p, times(offset, low))
+        facet(mut v, mut out, p, a, d, colour)
+        facet(mut v, mut out, a, d, c, colour)
+        if high > 0.0 {
+            facet(mut v, mut out, a, c, b, colour)
+            facet(mut v, mut out, q, c, b, colour)
+        }
+        a = d
+        b = c
+    }
+}
+
+fn strut(mut v: Batch, mut out: [f32], a: Point, b: Point, radius: f64, colour: u64) {
+    spar(mut v, mut out, a, b, radius, radius, 5, colour)
+}
+
+fn hoop(mut v: Batch, mut out: [f32], p: Point, inner: f64, outer: f64, sides: u64, colour: u64) {
+    let a = radial(p, inner, 0.0)
+    let b = radial(p, outer, 0.0)
+    for i in 1..(sides + 1) {
+        let theta = 2.0 * PI * i.to_f64() / sides.to_f64()
+        let c = radial(p, outer, theta)
+        let d = radial(p, inner, theta)
+        quad(mut v, mut out, a, d, c, b, colour)
+        a = d
+        b = c
+    }
+}

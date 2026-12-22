@@ -1,0 +1,65 @@
+namespace apogee
+
+test "a box and a tapered spar produce bounded triangles" {
+    let v = Batch {}
+    let out = [0.0f32; 1100]
+    box(mut v, mut out, xyz(1.0, 2.0, 3.0), xyz(2.0, 2.0, 2.0), 0xFFFFFF)
+    assert v.used == 216
+    spar(mut v, mut out, xyz(1.0, 0.0, 0.0), xyz(1.0, 2.0, 0.0), 0.5, 0.25, 8, 0x157C81)
+    assert v.used == 792
+    for i in 0..(v.used / 6) {
+        assert out[i * 6 + 1] >= 0.0f32 && out[i * 6 + 1] <= 3.0f32
+    }
+}
+
+test "the cabin is symmetric about the keel and its roof clears the glazing" {
+    for s in 0..7 {
+        let section = fuselage(s)
+        for k in 0..7 {
+            let left = hull_point(section, -1.0, k)
+            let right = hull_point(section, 1.0, k)
+            assert left.x == -right.x && left.y == right.y && left.z == right.z
+            assert left.y > 0.4 && left.y <= 3.6
+        }
+        assert hull_point(section, 1.0, 0).x == 0.0
+        assert hull_point(section, 1.0, 6).x == 0.0
+    }
+}
+
+test "the fan ring is centred on its motor and the four blade tips remain inside" {
+    let p = fan_center(1.0)
+    let q = fan_center(-1.0)
+    assert p.x == -q.x && p.y == q.y && p.z == q.z
+    for i in 0..32 {
+        let tip = radial(p, 1.77, PI * i.to_f64() / 16.0)
+        assert close(distance_xz(tip, p), 1.77)
+        assert tip.x > 2.0 && tip.x < 6.6
+    }
+}
+
+test "the complete mail craft sits on its skids and fits inside a thirteen metre box" {
+    let row = [0.0; 80]
+    assert flight(27u32, 0u32, b"", mut row) == API_OK
+    let mesh = [0.0f32; 72000]
+    let n = courier(row.view_of(), 0.0, mut mesh).to_u64()
+    assert n > 16000 && n <= courier_words().to_u64() && n % 18 == 0
+    let floor = 9.0
+    let beam = 0.0
+    let tail = 0.0
+    for i in 0..(n / 6) {
+        let k = 6 * i
+        floor = floor.min(mesh[k + 1].to_f64())
+        beam = beam.max(mesh[k].to_f64().abs())
+        tail = tail.max(mesh[k + 2].to_f64())
+    }
+    assert close(floor, 0.0)
+    assert beam > 6.0 && beam <= 6.5 && tail > 4.0
+}
+
+test "bad aircraft requests leave the output alone" {
+    let row = [0.0; 80]
+    let mesh = [77.0f32; 4]
+    assert courier(row.view_of(), std.f64.NAN, mut mesh) == 0u32
+    assert flight(27u32, 3u32, b"", mut row) == API_OK
+    assert courier(row.view_of(), 0.0, mut mesh) == 0u32 && mesh[0] == 77.0f32
+}

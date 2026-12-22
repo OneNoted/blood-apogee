@@ -89,3 +89,9 @@ Offsets 36–53 are six triples of normalized screen x and y and signed depth fo
 Allocate `landscape_words()` floats and call `landscape(seed, buffer, length)`. The return value counts **32-bit floats written**. Zero indicates bad input. Divide the count by six for the vertex count. Vertices are ordered in unindexed triangles with x, y, z, a packed 24-bit RGB colour, a material ID and an auxiliary float. Each colour is an exact integer stored as a float.
 
 Material 0 is the collision mesh. Material 1 is the lake sheet. Its final float stores signed water depth relative to the terrain vertex below or above it. Interpolate this value across each triangle to shade the shore. A depth buffer hides submerged ground and the dry portions of the lake sheet. Material 2 forms three rings of mountains beyond the playable area. Its last float is the band number. Run `mise run test-landscape` to compare all ground faces to the OBJ export.
+
+## Draw the courier
+
+`courier(row, count, seconds, buffer, length)` emits the same six-float triangle format in aircraft-local metres. Reserve `courier_words()` floats and use only the count returned. Material 3 is enamel or metal, 4 is luminous and 5 is canopy glass. The skids sit at y = 0. The aircraft points toward negative z and spans 12.89 metres across the wing lights.
+
+Use the second matrix from `camera_rig` to place the aircraft in world coordinates. Elapsed animation seconds turn the fans and pulse the anti-collision lamp. The frame determines cargo size and motor state. Use a constant time to freeze motion and skip the airframe in nose view. Run `mise run test-courier` for dimension, blade, cargo and stopped-motor checks.
