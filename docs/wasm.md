@@ -172,3 +172,23 @@ The book caches the filed course. Keep it together with its own flight frame. Va
 `ring_mesh(row, 80, book, 170, output, ring_words())` returns the number of 32-bit floats written, or zero when no marks remain, the state is invalid or the output is too small. Draw as a world-space triangle list. Material 11 is the ring and carries its zero-based index as detail. Material 12 is a burst of coloured paper with normalized age in the detail channel. Both can use unlit vertex colours with mild haze.
 
 A winged striped hoop leads the leg. Dashed hoops show the next two openings. The inner edge is tangent to the scoring circle. The front and back faces of the lead ring sit 85 centimetres from the crossing plane. Each burst lasts 0.65 seconds. Use `mise run test-rings` to check aperture sizes and active-leg selection.
+
+## Racing a completed log
+
+Keep a separate frame and stamp array for the rival at the finish. Reconstruct them once with `trial_flight` using the complete rival tape. To display a scorecard, call `race_card(row, 80, book, 170, finish, 80, record, 170, output, race_words())`. The four input arrays are read only. The output has 148 doubles. Both flights need matching job and chart numbers. A failed or partial rival is rejected. A failed or partial player is allowed.
+
+| Slot | Value |
+| --- | --- |
+| 0 | Race in progress (0), win (1), loss (2), tie (3) or did not finish (4) |
+| 1 | Number of splits reached by the player |
+| 2–4 | Rival finish time in ms, delivery score, stamp points |
+| 5–7 | Next leg, gate and milliseconds until the rival reaches it, all zero after a finish or loss |
+| 8–147 | Up to twenty splits, seven doubles each. Unused rows are zero |
+
+Each split holds leg and gate, player and rival arrival times in ms, overall time difference, sector time difference and cumulative stamp difference. Legs and gates count from one. The fourth gate is a delivery. Passing outside a rim still records a time. Each crossing time is rounded to the nearest millisecond before subtraction. Negative time differences favour the player. A positive stamp difference favours the player. A win requires a successful delivery in fewer ticks than the rival.
+
+Use a third, independent frame for the moving rival. Replay its inputs up to the current player tick or its own finish, whichever comes first. This copy can use `flight` and `advance_flight` because the stamp book at the finish is already available. On a seek, rebuild both moving frames. Keep the two tapes in separate memory, particularly when branching from a replay.
+
+Call `ghost_pose(row, 80, movingRival, 80, camera, 60, pose, 24)` after placing the camera. The output has 24 single-precision floats. Slots 0–15 are the rival body matrix. Slots 16–18 give projected position and depth in the player camera. Slot 19 is distance in metres. Slots 20–22 give position relative to the player in metres right, up and ahead, using heading alone. Slot 23 holds opacity, which fades near the courier, near the eye, and far away. A parked rival at the finish remains available for timing and has zero opacity.
+
+Run `mise run test-races` to check split times against native races, the camera transforms against independent projection and the results after a series of seeks.

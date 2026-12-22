@@ -101,3 +101,28 @@ fn rig(a: Reach, m: Post, view: Lens, mut out: [f32]) {
     put_point(mut out, 54, project(view, above(m.craft.position, 2.0)))
     put_point(mut out, 57, project(view, above(goal, 54.0)))
 }
+
+fn read_lens(view: [f32]) -> Lens {
+    let pose = Pose {
+        side: read_vector(view, 0), top: read_vector(view, 4),
+        back: read_vector(view, 8), origin: read_vector(view, 12),
+    }
+    Lens { pose: pose, horizontal: view[32].to_f64(), vertical: view[33].to_f64() }
+}
+
+fn valid_lens(view: [f32]) -> bool {
+    if view.len() < 60 { return false }
+    for i in 0..16 {
+        let v = view[i].to_f64()
+        if !v.is_finite() || v.abs() > 100000.0 { return false }
+    }
+    let lens = read_lens(view)
+    if !(lens.horizontal >= 0.001 && lens.horizontal <= 20.0) { return false }
+    if !(lens.vertical >= 0.001 && lens.vertical <= 4.0) { return false }
+    let p = lens.pose
+    for axis in [p.side, p.top, p.back] {
+        if (dot(axis, axis) - 1.0).abs() > 0.00001 { return false }
+    }
+    let error = minus(cross(p.side, p.top), p.back)
+    dot(error, error) < 0.00000001
+}

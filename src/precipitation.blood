@@ -27,14 +27,6 @@ pub fn drop_position(seed: u64, sky: u64, i: u64, seconds: f64, eye: Point) -> P
         near_eye(z * 120.0 + south, eye.z))
 }
 
-fn storm_lens(view: [f32]) -> Lens {
-    let pose = Pose {
-        side: read_vector(view, 0), top: read_vector(view, 4),
-        back: read_vector(view, 8), origin: read_vector(view, 12),
-    }
-    Lens { pose: pose, horizontal: view[32].to_f64(), vertical: view[33].to_f64() }
-}
-
 fn fleck(mut v: Batch, mut out: [f32], lens: Lens, p: Point, intensity: f64, gust: Point) {
     let local = local_point(lens.pose, p)
     let depth = -local.z
@@ -63,13 +55,8 @@ pub fn precipitation(row: [f64], view: [f32], seconds: f64, mut out: [f32]) -> u
     if !seconds.is_finite() || seconds.abs() > 10000000.0 { return 0u32 }
     let m = read_frame(row)
     if m.job.sky < FLURRY { return 0u32 }
-    for i in 0..16 {
-        let v = view[i].to_f64()
-        if !v.is_finite() || v.abs() > 100000.0 { return 0u32 }
-    }
-    let lens = storm_lens(view)
-    if !(lens.horizontal > 0.0 && lens.horizontal <= 20.0) { return 0u32 }
-    if !(lens.vertical > 0.0 && lens.vertical <= 4.0) { return 0u32 }
+    if !valid_lens(view) { return 0u32 }
+    let lens = read_lens(view)
     let a = reach(row[1].to_u64())
     let weather = wind_at(a, m.job.sky, m.elapsed, m.craft.position)
     let rain = m.job.sky == SUNSET

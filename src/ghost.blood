@@ -1,0 +1,40 @@
+namespace apogee
+
+fn ghost_opacity(g: Post, distance: f64, lens: Lens) -> f64 {
+    if g.result != ACTIVE { return 0.0 }
+    let eye = minus(lens.pose.origin, above(g.craft.position, 2.0))
+    let safe = fade(8.0, 24.0, dot(eye, eye).sqrt())
+    let near = fade(4.0, 18.0, distance)
+    let far = 1.0 - fade(700.0, 1550.0, distance)
+    0.66 * near * far * safe
+}
+
+fn same_moment(row: [f64], ghost: [f64]) -> bool {
+    if !valid_frame(row) || !valid_frame(ghost) { return false }
+    if row[1] != ghost[1] || row[2] != ghost[2] { return false }
+    if ghost[4] == COMPLETE.to_f64() { return ghost[3] <= row[3] }
+    ghost[3] == row[3] && ghost[4] == ACTIVE.to_f64()
+}
+
+@export
+pub fn ghost_pose(row: [f64], ghost: [f64], view: [f32], mut out: [f32]) -> u32 {
+    if row.len() < FRAME_SIZE || ghost.len() < FRAME_SIZE || view.len() < 60 || out.len() < 24 {
+        return BAD_BUFFER
+    }
+    if !same_moment(row, ghost) || !valid_lens(view) { return BAD_FRAME }
+    let c = read_frame(row).craft
+    let g = read_frame(ghost)
+    let lens = read_lens(view)
+    let p = g.craft.position
+    let delta = minus(p, c.position)
+    let distance = dot(delta, delta).sqrt()
+    let level = orientation(c.position, c.heading, 0.0, 0.0)
+    pose_matrix(mut out, 0, airframe(g.craft))
+    put_point(mut out, 16, project(lens, above(p, 2.0)))
+    out[19] = distance.to_f32()
+    out[20] = dot(delta, level.side).to_f32()
+    out[21] = delta.y.to_f32()
+    out[22] = (-dot(delta, level.back)).to_f32()
+    out[23] = ghost_opacity(g, distance, lens).to_f32()
+    API_OK
+}
