@@ -112,9 +112,9 @@ Complete the delivery with at least half the rings collected for Bronze. Average
 
 ## Race a replay
 
-Finish a flight and choose **Race this log**. You can also use **Fly along** to set a target or **Open log** to race a completed `.apg` from another pilot. On takeoff a blue copy follows the recorded inputs. It cannot collide with you. Tap the timing panel or press G to hide the copy. The map shows its position even when it’s out of view.
+Finish a flight and choose **Race this log**. You can also use **Fly along** to set a target or **Open log** to race a completed `.apg` from another pilot. On takeoff a blue copy follows the recorded inputs. It cannot collide with you. The arrow on the timing panel points toward the ghost relative to your heading. Tap the panel or press G to hide the copy. The map shows its position even when it’s out of view.
 
-Each ring and delivery updates your split. Open the comparison on the pause or results sheet for a breakdown in seconds and stamp points. **Rematch** keeps the original opponent. **Race this log** uses your new flight as the target instead. Seeking and rewinding move both aircraft together. Saving or leaving the flight keeps only your own controls, so keep a copy of the other flight if you plan to race it again.
+Each ring and delivery updates your split. Open the comparison on the pause or results sheet for a breakdown in seconds and stamp points. **Rematch** keeps the original opponent. **Race this log** uses your new flight as the target instead. Seeking and rewinding move both aircraft together. **Continue flight** restores both aircraft when local storage is available. **Save log** exports only your own controls. Keep a copy of the other file to race the same opponent on another device.
 
 ```sh
 mise run run -- race 27 0 r50w780s170f260 r75w780s170f320

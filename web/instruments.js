@@ -115,7 +115,10 @@ function raceClock(engine, enabled) {
     const k = splitOffset(card)
     const gap = card[1] ? timeGap(card[k+4]) : "Target "+raceTime(card[2])
     const label = !card[1] ? "Ghost" : card[k+1]===4 ? "Pad "+card[k] : "Ring "+card[k+1]
-    const distance = moving[4] ? "Landed" : rangeText(model[19])
+    const angle = Math.atan2(model[20],model[22])
+    const arrow = "↑↗→↘↓↙←↖"[(8+Math.round(angle*4/Math.PI))%8]
+    const direction = Math.hypot(model[20],model[22]) >= 1 ? arrow+" " : ""
+    const distance = moving[4] ? "Landed" : direction+rangeText(model[19])
     el("split-clock").setAttribute("aria-pressed",String(enabled))
     el("split-gap").dataset.ahead = String(card[1] && Math.sign(card[k+4]))
     text("rival-status",label+" · "+(enabled ? distance : "Hidden"))

@@ -354,7 +354,7 @@ async function importLog(command,evaluate,pulse,path) {
     await pulse()
 }
 
-async function racing({ draw, open, read, press, hold, snap, command, folder, evaluate, pulse }) {
+async function racing({ draw, open, read, press, hold, snap, command, folder, evaluate, pulse, navigate }) {
     const path = join(folder,"first.apg")
     native("save",path,27,0,"r75w780s170f320")
     const original = readFileSync(path)
@@ -367,6 +367,7 @@ async function racing({ draw, open, read, press, hold, snap, command, folder, ev
     await hold("w",380)
     assert.equal(await read("split-gap"),"0.50 s ahead")
     await draw(390,844)
+    assert.match(await read("rival-status"),/↓ 34 m/)
     await snap("race-phone")
     await press("g")
     assert.equal(await evaluate("document.getElementById('split-clock').getAttribute('aria-pressed')"),"false")
@@ -434,10 +435,23 @@ async function racing({ draw, open, read, press, hold, snap, command, folder, ev
     assert.equal(await read("race-title"),"Racing")
     await open("return")
     assert.equal(await read("best"),"Best 526")
+    await draw(568,360)
+    await navigate()
+    await open("continue")
+    assert.equal(await read("race-title"),"Racing")
+    assert.equal(await read("race-gap"),"0.50 s behind")
+    await open("resume")
+    assert.equal(await read("split-gap"),"0.50 s behind")
+    await press("Escape")
+    await open("return")
+    await evaluate(`localStorage.setItem("apogee.live",localStorage.getItem("apogee.live").split(".")[0]+".damaged!")`)
+    await navigate()
     await open("continue")
     assert(await evaluate("document.getElementById('comparison').hidden"))
+    assert.match(await read("summary"),/Rival unavailable/)
+    assert.match(await read("summary-metrics"),/8\.30 s/)
     assert.deepEqual(readFileSync(path),original)
-    console.log("Imported Gold log, manual win, four timed splits, map ghost, rewind and a new rival.")
+    console.log("Imported Gold log, manual win, four splits, visible ghost, rewind, rematch and checkpoint recovery.")
 }
 
 async function fitBoxes(evaluate, label, selector) {

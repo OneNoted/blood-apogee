@@ -1,12 +1,22 @@
 namespace apogee
 
-fn ghost_opacity(g: Post, distance: f64, lens: Lens) -> f64 {
+fn clear_sightline(pilot: Point, eye: Point, from_rival: Point) -> f64 {
+    let ray = minus(eye, above(pilot, 2.0))
+    let squared = dot(ray, ray)
+    if squared < 100.0 { return 1.0 }
+    let depth = dot(ray, from_rival) / squared
+    let side = minus(from_rival, times(ray, depth))
+    let edge = fade(4.0, 16.0, dot(side, side).sqrt())
+    edge.max(fade(0.55, 0.93, depth))
+}
+
+fn ghost_opacity(pilot: Point, g: Post, distance: f64, lens: Lens) -> f64 {
     if g.result != ACTIVE { return 0.0 }
-    let eye = minus(lens.pose.origin, above(g.craft.position, 2.0))
-    let safe = fade(8.0, 24.0, dot(eye, eye).sqrt())
+    let to_eye = minus(lens.pose.origin, above(g.craft.position, 2.0))
+    let safe = fade(8.0, 24.0, dot(to_eye, to_eye).sqrt())
     let near = fade(4.0, 18.0, distance)
     let far = 1.0 - fade(700.0, 1550.0, distance)
-    0.66 * near * far * safe
+    0.66 * near * far * safe * clear_sightline(pilot, lens.pose.origin, to_eye)
 }
 
 fn same_moment(row: [f64], ghost: [f64]) -> bool {
@@ -35,6 +45,6 @@ pub fn ghost_pose(row: [f64], ghost: [f64], view: [f32], mut out: [f32]) -> u32 
     out[20] = dot(delta, level.side).to_f32()
     out[21] = delta.y.to_f32()
     out[22] = (-dot(delta, level.back)).to_f32()
-    out[23] = ghost_opacity(g, distance, lens).to_f32()
+    out[23] = ghost_opacity(c.position, g, distance, lens).to_f32()
     API_OK
 }

@@ -1,0 +1,18 @@
+namespace apogee
+
+@export
+pub fn restore_rival(row: [f64], data: [u8], mut tape: [u8], mut finish: [f64], mut record: [f64]) -> u32 {
+    if row.len() < FRAME_SIZE || finish.len() < FRAME_SIZE || record.len() < STAMP_SIZE { return BAD_BUFFER }
+    if !valid_frame(row) { return BAD_FRAME }
+    let scratch = [0u8; 18000]
+    let stamp = unpack_flight(data, mut scratch)
+    if !stamp.ok || stamp.seed.to_f64() != row[1] || stamp.id.to_f64() != row[2] { return BAD_LOG }
+    if stamp.count > tape.len() { return BAD_BUFFER }
+    let a = reach(stamp.seed)
+    let t = run_trial(a, stamp.id, scratch[0..stamp.count])
+    if t.post.result != COMPLETE || t.post.elapsed != stamp.count { return BAD_LOG }
+    for i in 0..stamp.count { tape[i] = scratch[i] }
+    write_frame(a, t.post, mut finish)
+    write_book(a, t.post, t.book, mut record)
+    API_OK
+}

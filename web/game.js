@@ -25,6 +25,7 @@ function play(wasm, shaders, board) {
     const recall = key => {
         try { return localStorage.getItem(key) } catch { return null }
     }
+    const encode = data => btoa(String.fromCharCode(...data))
     const decode = base64 => Uint8Array.from(atob(base64), c => c.charCodeAt(0))
     let carry = recall("apogee.live")
     function toast(message) {
@@ -67,8 +68,9 @@ function play(wasm, shaders, board) {
             return
         }
         ownsCheckpoint = true
-        carry = String(logKind) + btoa(String.fromCharCode(...engine.save()))
-        store("apogee.live",carry)
+        const pilot = String(logKind) + encode(engine.save())
+        carry = engine.racing ? pilot+"."+encode(engine.rival) : pilot
+        if (!store("apogee.live",carry) && engine.racing) store("apogee.live",pilot)
     }
     function choose(index) {
         job = (index + board.jobs.length) % board.jobs.length
@@ -220,19 +222,28 @@ function play(wasm, shaders, board) {
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 30000)
     }
-    function load(data, kind, continuing = false) {
-        if (!engine.open(data)) return false
+    function load(data, kind, continuing = false, rival = null) {
+        if (!engine.open(data,rival)) return false
         seed = frame[1]
         job = frame[2]
         logKind = kind
         ownsCheckpoint = continuing
+        camera.rival = true
         begin()
         showLog()
+        if (rival && !engine.racing) text("summary",el("summary").textContent+" Rival unavailable. Your controls are intact.")
         return true
     }
     function restore() {
         try {
-            if (carry && /^[0-3]/.test(carry) && load(decode(carry.slice(1)),Number(carry[0]),true)) return
+            if (carry && /^[0-3]/.test(carry)) {
+                const [pilot,opponent] = carry.slice(1).split(".")
+                let rival = null
+                if (opponent) {
+                    try { rival = decode(opponent) } catch { rival = new Uint8Array() }
+                }
+                if (load(decode(pilot),Number(carry[0]),true,rival)) return
+            }
         } catch {}
         carry = null
         store("apogee.live",null)
