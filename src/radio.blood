@@ -1,0 +1,99 @@
+namespace apogee
+
+const LIFT_CUE: u64 = 6
+const RING_CUE: u64 = 7
+const CENTRE_CUE: u64 = 8
+const MISS_CUE: u64 = 9
+const STOP_CUE: u64 = 10
+const DONE_CUE: u64 = 11
+const GOLD_CUE: u64 = 12
+const IMPACT_CUE: u64 = 13
+const SPLASH_CUE: u64 = 14
+const LIMIT_CUE: u64 = 15
+const WARN_CUE: u64 = 16
+const READY_CUE: u64 = 17
+
+pub fn cue_name(id: u64) -> str {
+    match id {
+        LIFT_CUE => "Airborne",
+        RING_CUE => "Ring stamped",
+        CENTRE_CUE => "Centre stamp",
+        MISS_CUE => "Ring missed",
+        STOP_CUE => "Mail handed over",
+        DONE_CUE => "Route complete",
+        GOLD_CUE => "Gold route",
+        IMPACT_CUE => "Forced landing",
+        SPLASH_CUE => "Water strike",
+        LIMIT_CUE => "Route abandoned",
+        WARN_CUE => "Ten seconds left",
+        READY_CUE => "Radio ready",
+        _ => "Silence",
+    }
+}
+
+pub fn radio_cue(m: Post, book: StampBook, since: u64) -> u64 {
+    if m.elapsed <= since { return 0 }
+    if m.result == COMPLETE {
+        let rank = badge_rank(m.result, book.count, book.hits, book.points)
+        if rank == 3 { return GOLD_CUE }
+        return DONE_CUE
+    }
+    if m.result == WRECK && m.craft.state == WATER { return SPLASH_CUE }
+    if m.result == WRECK && m.craft.state != LOST { return IMPACT_CUE }
+    if m.result != ACTIVE { return LIMIT_CUE }
+    if m.delivered > 0 && m.log[m.delivered - 1].elapsed > since { return STOP_CUE }
+    let warning = m.job.limit - 10 * HZ
+    if m.elapsed >= warning && since < warning { return WARN_CUE }
+    if book.next > 0 {
+        let mark = book.cuts[book.next - 1]
+        if mark.tick > since.to_f64() {
+            if mark.points >= 95 { return CENTRE_CUE }
+            if mark.points == 0 { return MISS_CUE }
+            return RING_CUE
+        }
+    }
+    if m.craft.ticks > 0 && m.craft.ticks <= m.elapsed - since && m.craft.state == FLYING { return LIFT_CUE }
+    0
+}
+
+struct RadioEvent {
+    tick: u64,
+    voice: u64,
+    name: str,
+}
+
+struct RadioLog {
+    elapsed: u64,
+    result: u64,
+    mix: SoundMix,
+    events: Vec<RadioEvent>,
+}
+
+fn radio_log(a: Reach, id: u64, tape: [u8]) -> RadioLog {
+    let events: Vec<RadioEvent> = []
+    let m = new_post(a, id)
+    let cell = Cell {}
+    let book = filed_rings(a, m.job)
+    let mask = 0u8
+    for i in 0..tape.len() {
+        mask = tape[i]
+        trial_tick(a, mut cell, mut m, mut book, mask)
+        let voice = radio_cue(m, book, i)
+        if voice != 0 { events.push(RadioEvent { tick: m.elapsed, voice: voice, name: cue_name(voice) }) }
+        if m.result != ACTIVE { break }
+    }
+    RadioLog { elapsed: m.elapsed, result: m.result, mix: sound_mix(a, m, mask), events: events }
+}
+
+fn radio_report(a: Reach, id: u64, tape: [u8], mode: str) -> str fails { Invalid } {
+    let log = radio_log(a, id, tape)
+    if mode == "--json" { return std.json.encode(log) }
+    if mode != "" { fail Invalid { why: "expected radio SEED JOB SCRIPT [--json]" } }
+    let out = "Kitefall radio   ${job_name(id)}   Chart ${a.seed}"
+    for i in 0..log.events.len() {
+        let cue = log.events[i]
+        out.push("\n  ${cue.tick * 1000 / HZ} ms   ${cue.name}")
+    }
+    if log.events.len() == 0 { out.push("\n  No calls") }
+    out
+}

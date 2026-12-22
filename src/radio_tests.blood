@@ -1,0 +1,107 @@
+namespace apogee
+
+test "a precision ferry logs its climb, three centre chimes and the gold finish" {
+    let tape = controls("r75w780s170f320")?
+    let log = radio_log(reach(27), 0, tape.view_of())
+    assert log.elapsed == 1304 && log.events.len() == 5
+    let times = [1u64, 391u64, 577u64, 754u64, 1304u64]
+    let cues = [LIFT_CUE, CENTRE_CUE, CENTRE_CUE, CENTRE_CUE, GOLD_CUE]
+    for i in 0..5 {
+        let event = log.events[i]
+        assert event.tick == times[i] && event.voice == cues[i]
+        assert event.name.len() > 0
+    }
+    let trial = run_trial(reach(27), 0, tape.view_of())
+    assert radio_cue(trial.post, trial.book, 0) == GOLD_CUE
+    assert radio_cue(trial.post, trial.book, 1304) == 0
+}
+
+test "every completed mark reports once, with a different call for a miss and an ordinary stamp" {
+    let fast = controls("r50w780s170f260")?
+    let missed = controls("r140w780s170f470")?
+    let hit = radio_log(reach(27), 0, fast.view_of())
+    let miss = radio_log(reach(27), 0, missed.view_of())
+    assert hit.events.len() == 5 && miss.events.len() == 5
+    for i in 1..4 {
+        assert hit.events[i].voice == RING_CUE && miss.events[i].voice == MISS_CUE
+    }
+    assert hit.events[4].voice == DONE_CUE && miss.events[4].voice == DONE_CUE
+    let a = reach(27)
+    let t = run_trial(a, 0, fast[0..410])
+    assert radio_cue(t.post, t.book, 350) == RING_CUE
+    assert radio_cue(t.post, t.book, 366) == 0
+    let round_trip = controls("r50w780s170f260rd50d51s40w780s170f260")?
+    let trip = radio_log(a, 1, round_trip.view_of())
+    assert trip.events.len() == 9
+    assert trip.events[4].tick == 1232 && trip.events[4].voice == STOP_CUE
+}
+
+test "off-field landings, a time warning and a missed deadline have distinct calls" {
+    let tape = controls("r50w350s150f650")?
+    let broken = radio_log(reach(27), 0, tape.view_of())
+    let sky = broken.events[broken.events.len() - 1]
+    assert sky.tick == 912 && sky.voice == IMPACT_CUE
+    let wet = run_trial(reach(27), 0, tape.view_of())
+    wet.post.craft.state = WATER
+    assert radio_cue(wet.post, wet.book, 911) == SPLASH_CUE
+    let hard = controls("wr10wf160")?
+    let run = radio_log(reach(27), 0, hard.view_of())
+    assert run.events[run.events.len() - 1].voice == IMPACT_CUE
+    let idle = controls(".3500")?
+    let late = radio_log(reach(27), 0, idle.view_of())
+    assert late.events.len() == 2 && late.events[0].tick == 3000
+    assert late.events[0].voice == WARN_CUE && late.events[1].voice == LIMIT_CUE
+}
+
+test "hover, climb, bank, wind, charging and engine failure have separate acoustic effects" {
+    let a = reach(27)
+    let m = new_post(a, 0)
+    let parked = sound_mix(a, m, 0u8)
+    assert parked.left.gain == 0.0 && parked.right.gain == 0.0 && parked.rain.gain == 0.0
+    m.craft.battery = 40.0
+    let charging = sound_mix(a, m, BRAKE)
+    assert charging.charger.gain > 0.0 && parked.charger.gain == 0.0
+    m.craft = at_pad(a, 1)
+    m.craft.battery = 40.0
+    assert sound_mix(a, m, BRAKE).charger.gain == 0.0
+    m.craft.state = FLYING
+    m.craft.pad = NO_PAD
+    m.craft.position.y += 8.0
+    let hover = sound_mix(a, m, 0u8)
+    assert hover.left.gain > 0.0 && hover.left.pan < 0.0 && hover.right.pan > 0.0
+    assert hover.wash.gain > 0.0 && hover.charger.gain == 0.0
+    m.craft.position.y += 100.0
+    m.craft.collective += 4.0
+    m.craft.velocity.z = -60.0
+    m.craft.roll = 0.31
+    let high = sound_mix(a, m, 0u8)
+    assert high.left.rate > hover.left.rate && high.left.gain != high.right.gain
+    assert high.wash.gain == 0.0 && high.rush.gain > hover.rush.gain
+    m.job = manifest(6)
+    let wet = sound_mix(a, m, 0u8)
+    assert wet.rain.gain > 0.0 && wet.rush.pan != high.rush.pan
+    m.craft.battery = 0.0
+    let quiet = sound_mix(a, m, 0u8)
+    assert quiet.left.gain == 0.0 && quiet.right.gain == 0.0 && quiet.rush.gain > 0.0
+}
+
+test "the flight sound panel uses only events in the last input batch" {
+    let tape = controls("r50w780s170f260")?
+    let row = [0.0; 80]
+    let book = [0.0; 170]
+    let out = [92.0; 27]
+    assert trial_flight(27u32, 0u32, tape[0..410], mut row, mut book) == API_OK
+    assert sound_words() == 26u32
+    assert sound_panel(row.view_of(), book.view_of(), 350u32, 1u32, mut out) == API_OK
+    assert out[0] == RING_CUE.to_f64() && out[1] == 6.0 && out[26] == 92.0
+    assert out[2] == 1.0 && out[6] == 1.0 && out[10] == 2.0 && out[11] > 0.0
+    assert sound_panel(row.view_of(), book.view_of(), 410u32, 0u32, mut out) == API_OK
+    assert out[0] == 0.0
+    let before = out
+    assert sound_panel(row.view_of(), book.view_of(), 411u32, 1u32, mut out) == BAD_RANGE
+    assert sound_panel(row.view_of(), book.view_of(), 330u32, 3u32, mut out) == BAD_RANGE
+    assert sound_panel(row.view_of(), book[0..169], 0u32, 0u32, mut out) == BAD_BUFFER
+    book[3] += 1.0
+    assert sound_panel(row.view_of(), book.view_of(), 0u32, 0u32, mut out) == BAD_FRAME
+    for i in 0..27 { assert out[i] == before[i] }
+}

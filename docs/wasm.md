@@ -194,3 +194,11 @@ Call `ghost_pose(row, 80, movingRival, 80, camera, 60, pose, 24)` after placing 
 To restore a local race, first import the player's APG1 log. Then call `restore_rival(row, 80, rivalBytes, count, tape, capacity, finish, 80, record, 170)` using the second APG1 log. This validates the entire file against the chart and job before installing the rival controls and completed trial. Slot 3 of the finish row holds the rival tape length. The player row is read only. A damaged, incomplete or mismatched rival returns error 5 without overwriting the tape or scorecard. You can continue the player flight alone.
 
 Run `mise run test-races` to check split times against native races, the camera transforms against independent projection and the results after a series of seeks.
+
+## Flight radio
+
+Use `sound_panel(row, 80, book, 170, since, mask, out, sound_words())` to sample post-office calls and the environmental sound mix. Pass the tick just before the most recent batch and the final control mask. On a seek set `since` to the new tick to skip earlier calls. A future tick, conflicting controls or a mismatched stamp book is rejected before any output changes.
+
+The first of 26 doubles is a cue number or zero for no call. A reading gives one call. An ending takes priority over a delivery, then a deadline warning, the last ring and takeoff. To collect every call over a long replay, read once per tick or use `radio --json` with the same tape.
+
+Slot 1 gives the layer count. Each of six channels occupies four doubles from slot 2 onward, in the order voice number, linear gain, playback rate, stereo pan. A negative pan favours the left. The two fan channels share a waveform but turn at slightly different rates. The other four carry relative airflow, downwash near the ground, rainfall and a charging hum. Ramp changes at playback to keep rotor phase continuous.

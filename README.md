@@ -127,6 +127,15 @@ Either entry can be a script, a log prefixed with `@`, or `director`. The rival 
 
 In the last example the director is 200 ms behind through the three rings but makes up 1,960 ms on the descent. A miss still counts for timing. You need a successful delivery to win.
 
+## Inspect the flight radio
+
+```sh
+mise run run -- radio 27 0 r75w780s170f320
+mise run run -- radio 27 6 r105w140 --json
+```
+
+The first command lists a climb, three centre stamps and a Gold finish. The second reports the flight events and six mixer channels during a squall. Radio times count the simulation tick where a cue becomes available, up to 20 ms after the exact ring crossing. Use `mise run test-radio` to compare the native event log with a sequence of live WebAssembly readings.
+
 ## Read the wind along a route
 
 ```sh

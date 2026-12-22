@@ -85,3 +85,7 @@ run = "node tools/ring_checks.mjs"
 [tasks.test-races]
 depends = ["wasm"]
 run = "node tools/race_checks.mjs"
+
+[tasks.test-radio]
+depends = ["wasm"]
+run = "node tools/radio_checks.mjs"

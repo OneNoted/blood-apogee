@@ -1,0 +1,27 @@
+namespace apogee
+
+const SOUND_WORDS: u64 = 26
+
+@export
+pub fn sound_words() -> u32 { SOUND_WORDS.to_u32() }
+
+@export
+pub fn sound_panel(row: [f64], data: [f64], since: u32, mask: u32, mut out: [f64]) -> u32 {
+    if row.len() < FRAME_SIZE || data.len() < STAMP_SIZE || out.len() < SOUND_WORDS { return BAD_BUFFER }
+    if !valid_stamps(row, data) { return BAD_FRAME }
+    if since.to_u64() > row[3].to_u64() || mask > 127u32 || !compatible(mask.to_u8()) { return BAD_RANGE }
+    let a = reach(row[1].to_u64())
+    let m = read_frame(row)
+    let levels = sound_mix(a, m, mask.to_u8())
+    let layers = [levels.left, levels.right, levels.rush, levels.wash, levels.rain, levels.charger]
+    out[0] = radio_cue(m, read_book(data), since.to_u64()).to_f64()
+    out[1] = layers.len().to_f64()
+    for i in 0..layers.len() {
+        let k = 2 + i * 4
+        out[k] = layers[i].voice.to_f64()
+        out[k + 1] = layers[i].gain
+        out[k + 2] = layers[i].rate
+        out[k + 3] = layers[i].pan
+    }
+    API_OK
+}
