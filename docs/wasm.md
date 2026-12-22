@@ -101,3 +101,24 @@ Use the second matrix from `camera_rig` to place the aircraft in world coordinat
 Allocate a shared scratch buffer for `landscape_words()`, `settlement_words()`, `forest_words()` and `courier_words()` using the largest value times four bytes. Upload the returned word counts from `settlements(seed, ptr, count)` and `forest(seed, ptr, count)` as separate static batches before reusing that storage. Build both only when the chart changes. Material 8 is the fabric on the windsocks. A small displacement based on world x and time makes each stripe follow the next.
 
 The outer gold ring is the 46 m landing boundary. Lights sit outside it. Tall structures, mixed conifers and larches are visual landmarks. Only the terrain and water participate in contact. The windsocks add motion in the calm flight model. Run `mise run test-fields` to check clearances and place sample trunks against vertical traces.
+
+## Landing display
+
+Call `hand_controls(buttons)` before passing live keyboard or pointer input to the engine. A brake overrides forward and reverse, opposing buttons on each other axis cancel, and an unknown high bit releases everything. The stricter command parser and replay validator still reject illegal combinations.
+
+`deck(row, count, mask, output, 24)` computes the following doubles without changing the flight.
+
+| Indices | Values |
+| --- | --- |
+| 0 | Advice ID as in `forecast` |
+| 1–4 | Courier x and z, brake endpoint x and z relative to the pad in radii |
+| 5–7 | Speed, sink rate and absolute bank as fractions of the landing limits |
+| 8–10 | Brake distance, predicted radial error and closing speed |
+| 11–13 | Brake ends safely inside, within landing limits now, airborne with no power |
+| 14–17 | Suggested charge percentage, seconds of top-up, metres to ceiling, metres to nearest edge |
+| 18–21 | Safe stop in forecast, seconds of braking, held craft state, held seconds |
+| 22–23 | Suggested button mask and urgency flag |
+
+Draw a circle centred on the destination. Positive x points right and positive z points down with the nose up. A radius of one represents 46 metres. The same transform applies to both dots. Check the stop flag before relying on a projected endpoint. A green reticle means the aircraft currently meets the limits and braking should stop it inside the circle. Pilots still need to hold position while descending.
+
+`mise run run -- bulletin` emits JSON with names, notices, ordered field IDs for each job, callouts, limits and file sizes. Use `mise run test-deck` to compare the exported panel with the CLI and independent braking runs.

@@ -58,6 +58,8 @@ A complete contract earns 250 points per delivery, two per second left and a 100
 
 `mise run run -- forecast 27 0 r50w780 w` projects three more seconds at full thrust. It also checks a separate braking manoeuvre. On this approach, braking now would leave you two metres from the island pad. In the cockpit use `check w`, `check sf` or `check .` to look ahead without changing the flight. The lookout warns of ground, water, boundary and landing hazards.
 
+For a closer look try `mise run run -- approach 27 0 r50w780 w` and then `mise run run -- approach 27 0 r50w780s170 sf`. Watch the ground speed drop from 683% of the limit to 1%. A good brake forecast leaves you over the circle. Check the sink rate and bank as you come down. Add `--json` for the [landing display](docs/wasm.md#landing-display).
+
 ## Fly with the director
 
 ```sh

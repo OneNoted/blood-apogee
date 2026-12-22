@@ -1,0 +1,90 @@
+namespace apogee
+
+test "live controls resolve all overlaps without changing the scripted input grammar" {
+    for bits in 0..128 {
+        let mask = hand_controls(bits.to_u32()).to_u8()
+        assert compatible(mask)
+        if compatible(bits.to_u8()) { assert bits == mask.to_u64() }
+        assert hand_controls(mask.to_u32()) == mask.to_u32()
+        if bits.to_u8() & BRAKE != 0u8 { assert mask & BRAKE != 0u8 }
+    }
+    assert hand_controls(127u32) == 2u32
+    assert hand_controls(65u32) == 0u32
+    assert hand_controls(255u32) == 0u32
+}
+
+test "the reticle rotates the world around the goal with heading up" {
+    let a = reach(27)
+    let m = new_post(a, 0)
+    let p = plus(a.pads[1], xyz(0.0, 7.0, 23.0))
+    m.craft = airborne(a, p, Point {})
+    let north = approach(a, m, BRAKE)
+    assert close(north.position.x, 0.0) && close(north.position.z, 0.5)
+    assert close(north.brake.z, 0.5) && north.ready
+    m.craft.heading = PI * 0.5
+    let east = approach(a, m, BRAKE)
+    assert close(east.position.x, 0.5) && close(east.position.z, 0.0)
+    m.craft.heading = -PI * 0.5
+    assert close(approach(a, m, BRAKE).position.x, -0.5)
+}
+
+test "braking through the first ferry approach moves through the landing limits" {
+    let a = reach(27)
+    let fast = play_mail(a, 0, "r50w780")?
+    let s = approach(a, fast, DRIVE)
+    assert !s.ready && s.capturable && s.speed > 5.0
+    assert s.advice == SLOW_DOWN && s.brake.z.abs() < 0.12 && s.position.z > 2.0
+    let hover = play_mail(a, 0, "r50w780s170")?
+    let r = approach(a, hover, SINK)
+    assert r.capturable && r.ready && r.speed < 0.1 && r.advice == SET_DOWN
+    assert r.position.z.abs() < 0.08 && r.stop_error < 4.0
+    let done = play_mail(a, 0, "r50w780s170f260")?
+    let end = approach(a, done, 0u8)
+    assert !end.ready && !end.capturable && end.advice == ENDED
+}
+
+test "a sharp turn, a plunge, a spent battery and a late stop inhibit clearance" {
+    let a = reach(27)
+    let m = new_post(a, 0)
+    m.craft = airborne(a, above(a.pads[1], 9.0), Point {})
+    m.craft.roll = MAX_ROLL + 0.001
+    assert !approach(a, m, BRAKE).ready
+    m.craft.roll = 0.0
+    m.craft.velocity.y = -4.51
+    assert !approach(a, m, BRAKE).ready
+    m.craft.velocity.y = 0.0
+    m.craft.battery = 0.0
+    assert !approach(a, m, BRAKE).ready && approach(a, m, BRAKE).power_lost
+    m.craft.battery = CAPACITY
+    m.craft.velocity.z = -7.0
+    m.elapsed = m.job.limit - 1
+    assert !approach(a, m, BRAKE).capturable
+}
+
+test "deck rows are bounded and non-mutating" {
+    let row = [0.0; 80]
+    let out = [89.0; 25]
+    assert deck(row.view_of(), 1u32, mut out) == BAD_FRAME
+    assert flight(27u32, 0u32, b"", mut row) == API_OK
+    let before = row
+    assert deck(row.view_of(), 12u32, mut out) == BAD_RANGE && out[0] == 89.0
+    assert deck(row.view_of(), 0u32, mut out) == API_OK
+    assert out[0] == LAUNCH.to_f64() && out[24] == 89.0
+    assert out[14] > 0.0 && out[14] < 100.0
+    for i in 0..80 { assert row[i] == before[i] }
+    let short = [73.0; 23]
+    assert deck(row.view_of(), 0u32, mut short) == BAD_BUFFER && short[3] == 73.0
+}
+
+test "station cards and job cards describe the same routes as the flight model" {
+    let cards = bulletin()
+    assert cards.fields.len() == PAD_COUNT && cards.jobs.len() == JOB_COUNT
+    for i in 0..PAD_COUNT {
+        assert cards.fields[i].name == station(i) && cards.fields[i].charge == charger(i)
+    }
+    for i in 0..JOB_COUNT {
+        assert cards.jobs[i].legs.len() == manifest(i).count
+        assert cards.jobs[i].legs[0] == manifest(i).route[0]
+    }
+    assert cards.calls.len() == 14 && cards.calls[LAUNCH] == callout(LAUNCH)
+}
