@@ -288,3 +288,32 @@ kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889;
     .ticket .spec>span { gap: 3px }
     .actions button { font-size: .76rem }
 }
+
+#comparison { margin: 8px 0; border-radius: 4px; background: #dcecef; color: #112d4a }
+#comparison summary {
+    cursor: pointer;
+    font: bold .86rem/1.3 var(--mono);
+    padding: 9px;
+    border-left: 4px solid #38789b;
+}
+#race-gap { float: right }
+#comparison p { margin: 0; padding: 5px 10px 9px; font-size: .81rem }
+#race-table {
+    width: 100%;
+    font: bold .82rem/1.6 var(--mono);
+    border-collapse: collapse;
+    text-align: right;
+}
+#race-table tr:nth-child(odd) { background: #14456810 }
+#race-table td, #race-table th { padding: 3px 7px }
+#race-table td:first-child, #race-table th:first-child { text-align: left }
+#race-table .gain { color: #056351 }
+#race-table .loss { color: #a03b21 }
+#race { background: #193e56; color: #a7f6ff }
+#log-buttons:has(#race:not([hidden])) #again { grid-column: span 1 }
+@media (max-width: 410px), (max-height: 555px) {
+    #comparison summary { font-size: .72rem; padding: 5px 6px }
+    #race-table { font-size: .7rem }
+    #race-table td, #race-table th { padding: 2px 3px }
+    #log-buttons button { font-size: .83rem }
+}

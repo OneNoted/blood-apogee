@@ -10,6 +10,7 @@ uniform highp sampler2DShadow canopy;
 uniform float time;
 uniform vec4 weather;
 uniform bool airframe;
+uniform float opacity;
 out vec4 colour;
 float noiseAt(vec2 xy){
     vec3 p=fract(vec3(xy.xyx)*.1031);
@@ -35,6 +36,13 @@ void main(){
     float sun=max(dot(n,light),0.);
     float sky=n.y*.5+.5;
     float rim=1.-clamp(dot(n,v),0.,1.);
+    if(opacity>0.){
+        float band=smoothstep(.86,.99,fract(where.y*.74-time*.4));
+        float shimmer=.20*sky+.45*sun+.46*rim+band*.30;
+        vec3 glow=mix(vec3(.08,.26,.64),vec3(.44,.97,1.),shimmer);
+        colour=vec4(glow,opacity*(.73+.27*rim));
+        return;
+    }
     vec3 diffuse=vec3(.40,.51,.63)+sky*vec3(.26,.26,.23)+vec3(.54,.42,.25)*sun;
     vec3 rgb=base*diffuse;
     if(surface==1){

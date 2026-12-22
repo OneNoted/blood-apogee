@@ -4,7 +4,7 @@ function play(wasm, shaders, board) {
     const { frame } = engine
     const reduced = matchMedia("(prefers-reduced-motion: reduce)")
     const state = { replay: false, running: false, mask: 0 }
-    const camera = { mode: 0, yaw: 0, tilt: 0, zoom: 1, path: true }
+    const camera = { mode: 0, yaw: 0, tilt: 0, zoom: 1, path: true, rival: true }
     const rates = [1, 4, 12]
     const held = new Map()
     let view = "home", beforeMap = "home", seed = 27, job = 0
@@ -109,6 +109,11 @@ function play(wasm, shaders, board) {
         toast(camera.path ? "Rings and route marks on" : "Rings and route marks off")
         dirty = true
     }
+    function toggleRival() {
+        if (!engine.racing) return
+        camera.rival = !camera.rival
+        dirty = true
+    }
     function inspect() {
         if (view === "map") { switchView(beforeMap); return }
         beforeMap = view
@@ -138,11 +143,15 @@ function play(wasm, shaders, board) {
         }
         dirty = true
     }
-    function start(demo) {
-        engine.start(seed,job)
+    function depart() {
         logKind = 0
         ownsCheckpoint = false
+        camera.rival = true
         begin()
+    }
+    function start(demo, rematch = false) {
+        engine.start(seed,job,rematch)
+        depart()
         if (demo) direct(board.jobs[job].legs.length)
     }
     function showLog() {
@@ -299,6 +308,7 @@ function play(wasm, shaders, board) {
             if (key === "escape") { if (state.replay) stopReplay(); else showLog() }
             else if (key === "c") cycle()
             else if (key === "q") route()
+            else if (key === "g" && engine.racing) toggleRival()
             else if (key === "t") faster()
             else if (key === "e" && !state.replay) direct()
             else if (key === " " && state.replay) playback()
@@ -374,7 +384,9 @@ function play(wasm, shaders, board) {
     on("pause",showLog)
     on("resume",resume)
     on("return",home)
-    on("again",() => start(false))
+    on("again",() => start(false,engine.racing))
+    on("race",() => { if (engine.challenge()) depart() })
+    on("split-clock",toggleRival)
     on("download",download)
     on("back",() => returnToFlight(Math.max(0,engine.length-5*board.hz)))
     on("replay-start",replay)
@@ -426,7 +438,7 @@ function play(wasm, shaders, board) {
         const bottom = el("coach").getBoundingClientRect().top
         const inset = mode === 0 ? clamp(1 - bottom / innerHeight, 0, .5) : 0
         const rig = engine.draw(t,{ ...camera, mode, inset })
-        if (view === "flight") instruments(engine,board,rig,state,camera.path)
+        if (view === "flight") instruments(engine,board,rig,state,camera)
         else if (view === "map") atlas(engine,board,rig)
         dirty = false
     }

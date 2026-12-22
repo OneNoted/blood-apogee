@@ -17,6 +17,7 @@ Pick **First ferry** and press **Start flight**. Hold R to rise 30 metres, then 
 | E / T | Assist for one leg / change the speed of assistance or replay |
 | C | Cycle cameras. Drag to look around, scroll to zoom |
 | M / Q | Pause for a map / toggle route marks and rings |
+| G | Show or hide the replay aircraft in a race |
 | H / Esc | Read the flight guide / pause |
 
 On touch screens hold multiple controls with separate fingers. Release to coast and hold altitude. The clock starts on takeoff and keeps running during deliveries. The white arrow on the landing display shows your position relative to the pad. The hollow dot forecasts your stopping point. Green indicates a good brake or a steady approach. Cross the circle with care. The battery, bank and sink limits still apply.
@@ -110,6 +111,10 @@ On the first crossing the centres are 154 metres above sea level, 34 metres abov
 Complete the delivery with at least half the rings collected for Bronze. Average 65 points per ring including misses for Silver. Collect every ring and average 90 for Gold.
 
 ## Race a replay
+
+Finish a flight and choose **Race this log**. You can also use **Fly along** to set a target or **Open log** to race a completed `.apg` from another pilot. On takeoff a blue copy follows the recorded inputs. It cannot collide with you. Tap the timing panel or press G to hide the copy. The map shows its position even when it’s out of view.
+
+Each ring and delivery updates your split. Open the comparison on the pause or results sheet for a breakdown in seconds and stamp points. **Rematch** keeps the original opponent. **Race this log** uses your new flight as the target instead. Seeking and rewinding move both aircraft together. Saving or leaving the flight keeps only your own controls, so keep a copy of the other flight if you plan to race it again.
 
 ```sh
 mise run run -- race 27 0 r50w780s170f260 r75w780s170f320

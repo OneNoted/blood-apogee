@@ -175,7 +175,7 @@ button[aria-pressed=true], #buttons button[aria-pressed=true] { border-color: va
 }
 .pin.current { background: #ffbb53; color: var(--night); border-color: var(--paper) }
 .pin small { font: .74rem var(--mono); display: block; margin-top: 3px }
-#location { height: 25px; width: 25px; color: white; fill: #ed4622; filter: drop-shadow(0 1px 3px #183741) }
+#location { z-index: 2; height: 25px; width: 25px; color: white; fill: #ed4622; filter: drop-shadow(0 1px 3px #183741) }
 .map-legend { bottom: var(--pad); left: 50%; transform: translateX(-50%); padding: 12px 17px; font: bold .83rem var(--mono); gap: 23px; white-space: nowrap }
 .map-legend span:last-child { color: var(--gold) }
 @media (max-width: 990px), (pointer: coarse), (max-height: 550px) {
@@ -320,4 +320,51 @@ button[aria-pressed=true], #buttons button[aria-pressed=true] { border-color: va
     #landing .kicker { display: none }
     .edge-tools { gap: 4px }
     .edge-tools .square { width: 34px; height: 34px }
+}
+
+#split-clock {
+    position: absolute;
+    top: 52px;
+    right: 0;
+    display: grid;
+    gap: 2px;
+    min-width: 154px;
+    min-height: 0;
+    padding: 6px 12px;
+    text-align: center;
+    font: bold .79rem/1.26 var(--mono);
+    color: #fff3d4;
+    border-left: 3px solid #6be4ff;
+    background: #102840f0;
+}
+#rival-status { color: #a4efff; font-size: .73rem }
+#split-gap[data-ahead="-1"] { color: #92ffd5 }
+#split-gap[data-ahead="1"] { color: #ffc795 }
+#split-clock[aria-pressed=false] { border-color: #9cabb2 }
+#ghost-pin {
+    position: absolute;
+    z-index: 1;
+    width: 21px;
+    height: 21px;
+    border: 3px solid #283f81;
+    border-radius: 50%;
+    transform: translate(-50%,-50%);
+    background: #61eeff;
+    box-shadow: 0 0 0 2px white, 0 0 0 6px #79eafe4a;
+}
+@media (max-width: 720px), (max-height: 640px) {
+    #split-clock { top: 55px; min-width: 110px; padding: 5px 7px; font-size: .69rem }
+    #rival-status { font-size: .63rem }
+}
+@media (max-width: 720px) and (min-height: 641px) {
+    .flight-top:has(#split-clock:not([hidden])) .compass { top: 108px }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+    #split-clock { top: 54px }
+    #instruments:has(#split-clock:not([hidden])) .edge-tools { top: max(106px, 26%) }
+}
+@media (max-height: 383px) {
+    #split-clock { top: 54px; padding: 4px; min-width: 99px }
+    #rival-status { display: none }
+    #instruments:has(#split-clock:not([hidden])) .edge-tools { top: 95px }
 }

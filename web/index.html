@@ -83,6 +83,9 @@
     <div class="compass panel">
       <div id="rose"></div><span id="needle">◆</span><strong id="course"></strong>
     </div>
+    <button class="panel" id="split-clock" aria-pressed="true" title="Toggle replay aircraft (G)" hidden>
+      <span id="rival-status"></span><b id="split-gap"></b>
+    </button>
     <div class="top-tools">
       <div class="time panel">
         <span><svg><use href="#time"/></svg><strong id="clock"></strong></span>
@@ -167,6 +170,9 @@
   <h3>Collect sky stamps</h3>
   <p>Each leg has three optional rings. Aim the skids at the centre of the striped one. The dots show your passes. The number beside them tells you how far to climb or descend. You can hide the rings with Q. Fly the first route at 154 m altitude for a perfect card.</p>
   <p>The first forward crossing counts. Complete your job with half the stamps for Bronze, average 65 per ring for Silver, or collect all with an average of 90 for Gold. Stamp points are separate from the delivery score.</p>
+  <h3>Race a replay</h3>
+  <p>After a successful delivery, choose Race this log. You can also open a completed log or race a Fly along demonstration. The blue courier leaves on your first climb. Fly straight through it if you like. Tap the timing panel or press G to hide the aircraft.</p>
+  <p>The clock compares each ring crossing and delivery. A missed ring still gives a time. Open the race result to see where you gained seconds or stamps. Save log keeps your controls. Keep the rival’s file separately to race it again later.</p>
   <h3>Fly into the wind</h3>
   <p>Jobs 5 to 7 bring crosswinds, snow and an evening squall. The blue arrow shows which way the air moves relative to your nose. On the pad you see the wind 48 metres above you. At cruising speed turn toward the Aim heading to counter drift. Hold S as you lower to keep your place over the pad.</p>
   <h3>Come in gently</h3>
@@ -180,10 +186,19 @@
   <p id="summary"></p>
   <div class="summary-metrics" id="summary-metrics"></div>
   <div id="stamps"><b id="stamp-count"></b><span id="stamp-score"></span></div>
+  <details id="comparison" hidden>
+    <summary><b id="race-title"></b><span id="race-gap"></span></summary>
+    <p id="race-detail"></p>
+    <table id="race-table">
+      <thead><tr><th>Mark</th><th>Sector</th><th>Gap</th><th>Stamps</th></tr></thead>
+      <tbody id="splits"></tbody>
+    </table>
+  </details>
   <div id="receipts"></div>
   <div id="log-buttons">
     <button id="resume" class="primary">Resume flight</button>
     <button id="again" class="primary">Try again</button>
+    <button id="race" hidden>Race this log</button>
     <button id="replay-start">Replay</button>
     <button id="back">Rewind 5 s</button>
     <button id="download">Save log</button>

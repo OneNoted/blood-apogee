@@ -104,7 +104,53 @@ function stampGauge(engine, path) {
     text("seal", recent ? (points ? `+${points} pts` : "Missed") : `Ring ${offset}`)
 }
 
-function instruments(engine, board, rig, state, path) {
+const raceTime = ms => (Math.abs(ms)/1000).toFixed(ms && Math.abs(ms)<10 ? 3 : 2)+" s"
+const timeGap = ms => !ms ? "Level" : raceTime(ms) + (ms<0 ? " ahead" : " behind")
+const splitOffset = card => 8+(card[1]-1)*7
+
+function raceClock(engine, enabled) {
+    visible("split-clock",engine.racing)
+    if (!engine.racing) return
+    const { card, moving, model } = engine
+    const k = splitOffset(card)
+    const gap = card[1] ? timeGap(card[k+4]) : "Target "+raceTime(card[2])
+    const label = !card[1] ? "Ghost" : card[k+1]===4 ? "Pad "+card[k] : "Ring "+card[k+1]
+    const distance = moving[4] ? "Landed" : rangeText(model[19])
+    el("split-clock").setAttribute("aria-pressed",String(enabled))
+    el("split-gap").dataset.ahead = String(card[1] && Math.sign(card[k+4]))
+    text("rival-status",label+" · "+(enabled ? distance : "Hidden"))
+    text("split-gap",gap)
+}
+
+function raceSummary(engine) {
+    const { racing, card, frame } = engine
+    visible("race",frame[4] === 1)
+    visible("comparison",racing)
+    el("comparison").open = false
+    if (!racing) return
+    const signed = (n,places) => (n<0 ? "−" : n>0 ? "+" : "") + Math.abs(n).toFixed(places)
+    const status = ["Racing","Race won","Race lost","Dead heat","Did not finish"][card[0]]
+    const target = "Target "+raceTime(card[2])
+    text("race-title",status)
+    text("race-gap",card[1] ? timeGap(card[splitOffset(card)+4]) : target)
+    text("race-detail",`${target} · ${card[3]} delivery points · ${card[4]} stamp points. Negative times mean seconds gained.`)
+    visible("race-table",!!card[1])
+    el("splits").replaceChildren()
+    for (let i=0; i<card[1]; i++) {
+        const k = 8+7*i
+        const title = card[k+1]===4 ? "Stop "+card[k] : "L"+card[k]+" R"+card[k+1]
+        const row = el("splits").insertRow()
+        row.insertCell().textContent = title
+        for (const column of [5,4,6]) {
+            const cell = row.insertCell()
+            const value = card[k+column]
+            cell.textContent = column===6 ? signed(value,0) : signed(value/1000,3)
+            if (value) cell.className = (column===6 ? value>0 : value<0) ? "gain" : "loss"
+        }
+    }
+}
+
+function instruments(engine, board, rig, state, camera) {
     const { frame, deck } = engine
     const current = board.fields[frame[55]]
     const complete = frame[4] !== 0
@@ -136,7 +182,8 @@ function instruments(engine, board, rig, state, path) {
         const target = frame[63] < 120 ? local : "Aim " + angle(weather[13])
         text("steer",dock ? "Aloft " + angle(heading) : target)
     }
-    stampGauge(engine,path)
+    stampGauge(engine,camera.path)
+    raceClock(engine,camera.rival)
     beacon(frame,rig)
     visible("landing",!complete && frame[7] === 1 && frame[63] < 215)
     if (!el("landing").hidden) reticle(deck)
@@ -198,6 +245,13 @@ function atlas(engine, board, rig) {
         put(label,x(i),y(i))
         pins.append(label)
     }
+    if (engine.racing) {
+        const marker = document.createElement("span")
+        marker.id = "ghost-pin"
+        marker.title = "Replay · "+rangeText(engine.model[19])
+        put(marker,engine.model[16]*innerWidth + (engine.moving[7]===0 ? 52 : 0),engine.model[17]*innerHeight)
+        pins.append(marker)
+    }
     const here = document.createElementNS("http://www.w3.org/2000/svg","svg")
     here.id = "location"
     const arrow = document.createElementNS(here.namespaceURI,"use")
@@ -257,6 +311,7 @@ function summary(engine, board, logKind) {
     }
     visible("resume",!done)
     visible("again",done)
-    text("again",result === 1 ? "Fly again" : "Try again")
+    text("again",engine.racing ? "Rematch" : result === 1 ? "Fly again" : "Try again")
+    raceSummary(engine)
     for (const id of ["back","replay-start","download"]) el(id).disabled = !frame[3]
 }

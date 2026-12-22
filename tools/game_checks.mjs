@@ -6,7 +6,7 @@ import { native } from "./engine.mjs"
 
 const saveShots = process.argv.includes("--shots")
 const group = process.argv.find(arg => arg.startsWith("--group="))?.slice(8)
-const cases = { layout, flight, archive, tour, weather, stamps }
+const cases = { layout, flight, archive, tour, weather, stamps, racing, raceLayout }
 
 for (const [name, run] of Object.entries(cases)) {
     if (group && name !== group) continue
@@ -51,25 +51,7 @@ if (group && !(group in cases)) throw Error("Unknown browser test group")
 async function layout({ draw, read, open, press, snap, evaluate }) {
     const sizes = [[1440,900],[320,568],[360,640],[390,844],[768,1024],[1024,768],[1120,680],
         [1366,768],[480,380],[568,320],[640,360],[740,360],[844,390],[960,540],[1920,850]]
-    const fit = async (label, selector) => {
-        const problems = await evaluate(`(() => {
-            const boxes = [], errors = []
-            for (const node of document.querySelectorAll(${JSON.stringify(selector)})) {
-                const b = node.getBoundingClientRect()
-                if (!b.width || !b.height) continue
-                const name = node.id || node.dataset.key || node.className
-                if (b.bottom > innerHeight + 1 || b.right > innerWidth + 1 || b.x < -1 || b.y < -1) errors.push([name,"outside"])
-                for (const [id,p] of boxes) {
-                    if (Math.min(b.right,p.right) > Math.max(b.x,p.x)+1 && Math.min(b.bottom,p.bottom) > Math.max(b.y,p.y)+1) {
-                        errors.push([id,name])
-                    }
-                }
-                boxes.push([name,b])
-            }
-            return errors
-        })()`)
-        assert.deepEqual(problems, [], label)
-    }
+    const fit = (label, selector) => fitBoxes(evaluate,label,selector)
     await snap("dispatch")
     await press("ArrowLeft")
     assert.equal(await read("job-name"), "Last light")
@@ -182,16 +164,7 @@ async function archive({ draw, read, open, press, snap, command, evaluate, folde
     assert.equal(await read("log-title"),"Flight paused")
     assert.match(await read("summary-metrics"),/1\.00 s/)
     await open("return")
-    const load = async path => {
-        const {root} = await command("DOM.getDocument")
-        const {nodeId} = await command("DOM.querySelector",{nodeId:root.nodeId,selector:"#file"})
-        await command("DOM.setFileInputFiles",{nodeId,files:[path]})
-        for (let i=0; i<50; i++) {
-            if (await evaluate("document.querySelector('dialog[open]')!==null || !document.getElementById('toast').hidden")) break
-            await new Promise(resolve => setTimeout(resolve,20))
-        }
-        await pulse()
-    }
+    const load = path => importLog(command,evaluate,pulse,path)
     const invalid = join(folder,"broken.apg")
     writeFileSync(invalid,readFileSync(file).subarray(1))
     await load(invalid)
@@ -368,4 +341,150 @@ async function stamps({ draw, open, read, press, hold, snap, evaluate, navigate,
     await open("continue")
     assert.equal(await read("stamp-count"),"Sky stamps · 1/3")
     console.log("Three manual stamps earned Gold. Replay rewind, takeover and reload retained the right attempts.")
+}
+
+async function importLog(command,evaluate,pulse,path) {
+    const {root} = await command("DOM.getDocument")
+    const {nodeId} = await command("DOM.querySelector",{nodeId:root.nodeId,selector:"#file"})
+    await command("DOM.setFileInputFiles",{nodeId,files:[path]})
+    for (let i=0; i<50; i++) {
+        if (await evaluate("document.querySelector('dialog[open]')!==null || !document.getElementById('toast').hidden")) break
+        await new Promise(resolve => setTimeout(resolve,20))
+    }
+    await pulse()
+}
+
+async function racing({ draw, open, read, press, hold, snap, command, folder, evaluate, pulse }) {
+    const path = join(folder,"first.apg")
+    native("save",path,27,0,"r75w780s170f320")
+    const original = readFileSync(path)
+    await draw(568,360)
+    await importLog(command,evaluate,pulse,path)
+    assert.equal(await read("log-title"),"Delivered")
+    await open("race")
+    assert.equal(await read("split-gap"),"Target 26.08 s")
+    await hold("r",50)
+    await hold("w",380)
+    assert.equal(await read("split-gap"),"0.50 s ahead")
+    await draw(390,844)
+    await snap("race-phone")
+    await press("g")
+    assert.equal(await evaluate("document.getElementById('split-clock').getAttribute('aria-pressed')"),"false")
+    await open("split-clock")
+    assert.equal(await evaluate("document.getElementById('split-clock').getAttribute('aria-pressed')"),"true")
+    await press("m")
+    assert(await evaluate("!!document.getElementById('ghost-pin')"))
+    await snap("race-map")
+    await press("m")
+    await draw(568,360)
+    await pulse()
+    await hold("w",400)
+    await hold("s",170)
+    await hold("f",260)
+    assert.equal(await read("log-title"),"Delivered")
+    assert.equal(await read("race-title"),"Race won")
+    assert.equal(await read("race-gap"),"1.44 s ahead")
+    await draw(900,760)
+    await open("comparison summary")
+    assert.equal(await evaluate("document.querySelectorAll('#splits tr').length"),4)
+    assert.match(await read("splits"),/−0.940\s+−1.440\s+−75/)
+    await snap("race-result")
+    await open("replay-start")
+    const seek = async mark => evaluate(`(() => {
+        const node = document.getElementById("seek")
+        node.value=${mark}
+        node.dispatchEvent(new Event("input"))
+        pulse()
+        return document.getElementById("split-gap").innerText
+    })()`)
+    assert.equal(await seek(880),"0.50 s ahead")
+    assert.equal(await seek(42),"Target 26.08 s")
+    assert.equal(await seek(410),"0.50 s ahead")
+    await open("exit-replay")
+    assert.equal(await read("race-title"),"Race won")
+    await open("race")
+    assert.equal(await read("split-gap"),"Target 24.64 s")
+    await draw(568,360)
+    await hold("r",75)
+    await hold("w",340)
+    assert.equal(await read("split-gap"),"0.50 s behind")
+    await press("c")
+    await press("c")
+    await draw(1152,648)
+    await snap("ghost")
+    const changed = await evaluate(`(() => {
+        const gl = document.getElementById("sky").getContext("webgl2")
+        const {drawingBufferWidth:w,drawingBufferHeight:h} = gl
+        const sample = () => {
+            document.getElementById("split-clock").click()
+            pulse()
+            const data = new Uint8Array(w*h*4)
+            gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data)
+            return data
+        }
+        const off = sample(), on = sample()
+        let pixels = 0
+        for(let i=0;i<off.length;i+=4) if (Math.abs(off[i+2]-on[i+2])>10) pixels++
+        return pixels
+    })()`)
+    assert(changed>80 && changed<1152*648*.1, "ghost changed "+changed+" pixels")
+    await press("g")
+    await snap("ghost-hidden")
+    await press("Escape")
+    assert.equal(await read("race-title"),"Racing")
+    await open("return")
+    assert.equal(await read("best"),"Best 526")
+    await open("continue")
+    assert(await evaluate("document.getElementById('comparison').hidden"))
+    assert.deepEqual(readFileSync(path),original)
+    console.log("Imported Gold log, manual win, four timed splits, map ghost, rewind and a new rival.")
+}
+
+async function fitBoxes(evaluate, label, selector) {
+    const problems = await evaluate(`(() => {
+        const boxes = [], errors = []
+        for (const node of document.querySelectorAll(${JSON.stringify(selector)})) {
+            const b = node.getBoundingClientRect()
+            if (!b.width || !b.height) continue
+            const name = node.id || node.dataset.key || node.className
+            if (b.bottom > innerHeight + 1 || b.right > innerWidth + 1 || b.x < -1 || b.y < -1) errors.push([name,"outside"])
+            for (const [id,p] of boxes) {
+                if (Math.min(b.right,p.right) > Math.max(b.x,p.x)+1 && Math.min(b.bottom,p.bottom) > Math.max(b.y,p.y)+1) {
+                    errors.push([id,name])
+                }
+            }
+            boxes.push([name,b])
+        }
+        return errors
+    })()`)
+    assert.deepEqual(problems, [], label)
+}
+
+async function raceLayout({ draw, open, read, press, snap, command, folder, evaluate, pulse, ticks }) {
+    const path = join(folder,"sunset.apg")
+    native("save",path,27,6,native("director",27,6,"--tape").trim())
+    await importLog(command,evaluate,pulse,path)
+    await open("race")
+    const sizes = [[1440,900],[320,568],[390,844],[480,380],[568,320],[640,360],[844,390],[960,540]]
+    for (const [w,h] of sizes) {
+        await draw(w,h)
+        await fitBoxes(evaluate,"Racing "+w,"#target,.top-tools,.compass,#coach,#gauges,#buttons button,.edge-tools,#beacon,#split-clock")
+        if (w===320 || w===568) await snap("squall-race-"+w)
+    }
+    await draw(568,360)
+    await open("pilot")
+    await press("t")
+    await press("t")
+    await ticks(250)
+    await press("Escape")
+    assert.equal(await read("race-title"),"Racing")
+    assert.equal(await read("race-gap"),"Level")
+    await open("comparison summary")
+    assert(await evaluate("document.querySelectorAll('#splits tr').length>=4"))
+    await open("back")
+    await press("Escape")
+    assert.equal(await read("race-title"),"Racing")
+    await open("return")
+    assert.doesNotMatch(await read("best"),/Best/)
+    console.log("Squall race in "+sizes.length+" sizes with tied assisted splits and a mid-flight branch.")
 }

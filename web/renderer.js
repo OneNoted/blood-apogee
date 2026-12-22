@@ -16,7 +16,7 @@ function renderer(canvas, e, shaders) {
         if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(handle))
         const get = key => gl.getUniformLocation(handle, key)
         return { handle, eye: get("eye"), lens: get("lens"), model: get("model"), plane: get("plane"), time: get("time"),
-            weather: get("weather"), socks: get("socks[0]"), airframe: get("airframe") }
+            weather: get("weather"), socks: get("socks[0]"), airframe: get("airframe"), opacity: get("opacity") }
     }
 
     const sky = program("cloud"), scene = program("range"), sun = program("shadow")
@@ -55,7 +55,7 @@ function renderer(canvas, e, shaders) {
         return { vao, buffer, count: 0 }
     }
 
-    const rain = mesh(), rings = mesh()
+    const rain = mesh(), rings = mesh(), ghost = mesh()
     const range = mesh(), villages = mesh(), woods = mesh(), cloud = mesh(), marks = mesh(), craft = mesh()
     function upload(obj, n, dynamic = false) {
         if (!n || n > capacity || n % 18) throw Error("Incomplete triangle data")
@@ -88,7 +88,7 @@ function renderer(canvas, e, shaders) {
         chart = seed
     }
 
-    function paint(frame, seed, time, { mode, yaw, tilt, zoom, path, inset }, weather, book) {
+    function paint(frame, seed, time, { mode, yaw, tilt, zoom, path, inset, rival }, weather, book, peer) {
         skyData.set(weather)
         if (mode === 3) skyData.fill(0,7,11)
         prepare(seed)
@@ -96,6 +96,9 @@ function renderer(canvas, e, shaders) {
         const error = mode === 4 ? e.postcard(seed, time, ratio, camera, 60)
             : e.pilot_rig(frame, 80, mode, ratio, yaw, tilt, zoom, inset, camera, 60)
         if (error) throw Error("Cannot place camera")
+        if (peer && e.ghost_pose(frame,80,peer.ghost,80,camera,60,peer.pose,24)) throw Error("Rival out of sync")
+        const showGhost = peer && rival && mode < 3 && peer.model[23] > 0
+        if (showGhost) upload(ghost,e.courier(peer.ghost,80,time,scratch,capacity),true)
         const n = mode < 3 ? e.waymarks(frame, 80, time, +path, scratch, capacity) : 0
         if (n) upload(marks, n, true)
         const count = mode < 3 && path ? e.ring_mesh(frame, 80, book, e.stamp_words(), scratch, capacity) : 0
@@ -133,6 +136,20 @@ function renderer(canvas, e, shaders) {
             gl.uniformMatrix4fv(scene.model, false, rig, 16, 16)
             gl.uniform1i(scene.airframe, 1)
             draw(craft)
+        }
+        if (showGhost) {
+            gl.uniformMatrix4fv(scene.model,false,peer.model,0,16)
+            gl.uniform1f(scene.opacity,peer.model[23])
+            gl.colorMask(false,false,false,false)
+            draw(ghost)
+            gl.colorMask(true,true,true,true)
+            gl.depthFunc(gl.EQUAL)
+            gl.enable(gl.BLEND)
+            gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+            draw(ghost)
+            gl.disable(gl.BLEND)
+            gl.depthFunc(gl.LESS)
+            gl.uniform1f(scene.opacity,0)
         }
         if (drops) {
             gl.uniformMatrix4fv(scene.model, false, identity)
