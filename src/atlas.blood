@@ -89,3 +89,21 @@ fn leg_report(a: Reach, from: u64, to: u64) -> str {
     }
     out
 }
+
+fn hazard_report(a: Reach, from: u64, to: u64, height: u64) -> str {
+    let s = crossing(a, from, to, height.to_f64())
+    let d = distance_xz(a.pads[from], a.pads[to])
+    let out = "${station(from)} to ${station(to)}    /    $height m above both pads"
+    let low = (s.clearance + 0.000001).floor().to_i64()
+    let along = (s.nearest * d).round().to_u64()
+    out.push("\nMinimum clearance $low m at $along m along the leg (${s.pieces} intervals)")
+    if s.hit {
+        let surface_name = if s.ground.water { "water" } else { "ground" }
+        let at = (s.t * d).round().to_u64()
+        let lift = (-s.clearance + 0.000001).floor().to_u64() + 1
+        out.push("\nFirst contact with $surface_name after $at m. Add $lift m to clear the crossing.")
+    } else {
+        out.push("\nClear along the centre line.")
+    }
+    out
+}

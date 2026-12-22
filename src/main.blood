@@ -12,6 +12,7 @@ fn usage() -> str {
     let help = "APOGEE    /    Kitefall mountain post"
     help.push("\n  apogee map SEED                  print a relief chart")
     help.push("\n  apogee pads SEED                 list names, locations and elevations")
+    help.push("\n  apogee clearance SEED FROM TO HEIGHT    sweep the crossing at 0–1500 m above both pads")
     help.push("\n  apogee profile SEED FROM TO      measure a straight crossing")
     help.push("\n  apogee profile SEED FROM TO --csv    sample terrain every 20 m or less")
     help.push("\nSEED is 0 to 65535. FROM and TO are different pad numbers from 0 to 5.")
@@ -28,10 +29,14 @@ fn dispatch() -> str needs { std.sys.Env } fails { Invalid } {
         if cmd == "map" { return atlas(a) }
         if cmd == "pads" { return directory(a) }
     }
-    if cmd == "profile" && std.sys.Env.arg(5) is std.Option.None {
+    if (cmd == "profile" || cmd == "clearance") && std.sys.Env.arg(5) is std.Option.None {
         let from = number(std.sys.Env.arg(2) ?? "", PAD_COUNT - 1)?
         let to = number(std.sys.Env.arg(3) ?? "", PAD_COUNT - 1)?
         if from == to { fail Invalid { why: "choose two different pads" } }
+        if cmd == "clearance" {
+            let altitude = number(std.sys.Env.arg(4) ?? "", 1500)?
+            return hazard_report(a, from, to, altitude)
+        }
         if std.sys.Env.arg(4) is std.Option.None { return leg_report(a, from, to) }
         if (std.sys.Env.arg(4) ?? "") == "--csv" { return profile_csv(a, from, to) }
     }

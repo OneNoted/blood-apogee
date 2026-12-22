@@ -1,0 +1,84 @@
+namespace apogee
+
+pub copy struct Sweep {
+    hit: bool,
+    t: f64,
+    point: Point,
+    ground: Ground,
+    clearance: f64,
+    nearest: f64 = 0.0,
+    pieces: u64 = 0,
+}
+
+copy struct LineCursor {
+    t: f64 = 2.0,
+    step: f64 = 2.0,
+}
+
+fn next_line(start: f64, finish: f64) -> LineCursor {
+    let delta = finish - start
+    if delta.abs() < 1.0e-10 { return LineCursor {} }
+    let v = start / GRID
+    let edge = if delta > 0.0 { v.floor() + 1.0 } else { v.ceil() - 1.0 }
+    LineCursor { t: (edge * GRID - start) / delta, step: GRID / delta.abs() }
+}
+
+fn crossing_time(a: f64, b: f64) -> f64 {
+    if a <= 0.0 { return 0.0 }
+    if b > 0.0 { return 2.0 }
+    a / (a - b)
+}
+
+pub fn sweep_cached(a: Reach, mut cell: Cell, p: Point, q: Point) -> Sweep {
+    let east = next_line(p.x, q.x)
+    let south = next_line(p.z, q.z)
+    let diagonal = next_line(p.x - p.z, q.x - q.z)
+    let prev = ground_at(a, mut cell, p.x, p.z)
+    let gap = p.y - prev.height
+    let s = Sweep {
+        hit: gap <= 0.0, t: if gap <= 0.0 { 0.0 } else { 1.0 },
+        point: p, ground: prev, clearance: gap,
+    }
+    let last = 0.0
+    let y = p.y
+    for _ in 0..(4 * CELLS + 4) {
+        let t = east.t.min(south.t).min(diagonal.t).min(1.0)
+        if t > 1.0 - 1.0e-12 { t = 1.0 }
+        let v = between(p, q, t)
+        let ground = ground_at(a, mut cell, v.x, v.z)
+        let d = v.y - ground.height
+        s.pieces += 1
+        if d < s.clearance {
+            s.clearance = d
+            s.nearest = t
+        }
+        if !s.hit && d <= 0.0 {
+            let land = crossing_time(y - prev.bed, v.y - ground.bed)
+            let water = crossing_time(y - LAKE, v.y - LAKE)
+            s.t = mix(last, t, land.min(water))
+            s.point = between(p, q, s.t)
+            s.ground = ground_at(a, mut cell, s.point.x, s.point.z)
+            s.hit = true
+        }
+        if t == 1.0 {
+            if !s.hit { s.point = q; s.ground = ground }
+            return s
+        }
+        if east.t <= t + 1.0e-12 { east.t += east.step }
+        if south.t <= t + 1.0e-12 { south.t += south.step }
+        if diagonal.t <= t + 1.0e-12 { diagonal.t += diagonal.step }
+        last = t
+        prev = ground
+        y = v.y
+    }
+    s
+}
+
+pub fn sweep(a: Reach, p: Point, q: Point) -> Sweep {
+    let cell = Cell {}
+    sweep_cached(a, mut cell, p, q)
+}
+
+pub fn crossing(a: Reach, from: u64, to: u64, height: f64) -> Sweep {
+    sweep(a, above(a.pads[from], height), above(a.pads[to], height))
+}

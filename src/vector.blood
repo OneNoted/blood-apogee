@@ -29,3 +29,9 @@ pub fn bearing(from: Point, to: Point) -> u64 {
     let angle = (to.x - from.x).atan2(from.z - to.z)
     (360.5 + angle * 180.0 / PI).floor().to_u64() % 360
 }
+
+pub fn between(p: Point, q: Point, t: f64) -> Point {
+    xyz(mix(p.x, q.x, t), mix(p.y, q.y, t), mix(p.z, q.z, t))
+}
+
+pub fn above(p: Point, metres: f64) -> Point { xyz(p.x, p.y + metres, p.z) }

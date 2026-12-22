@@ -14,6 +14,7 @@ mise run run -- --help
 mise run run -- map 27
 mise run run -- pads 27
 mise run run -- profile 27 3 4
+mise run run -- clearance 27 3 4 5
 mise run run -- profile 27 0 1 --csv
 ```
 
@@ -28,3 +29,9 @@ Call `reach(seed)` to build a region. A point has x east, y elevation, z south i
 Query `node(region, i, j)` for a bed elevation with grid indices 0 through 120. The 40-metre cells split along their northwest to southeast diagonal. `surface(region, x, z)` returns height, slopes and a water flag. It clamps outside queries to the edge. Call `in_bounds(x, z)` separately to test the boundary.
 
 `transect(region, from, to)` samples the direct line between two pad IDs at intervals up to 20 metres. The summary rounds peak samples upward. CSV values round to the nearest metre. Narrow terrain features between samples can be higher. These charts describe a fictional landscape.
+
+## Check a direct crossing
+
+`clearance 27 3 4 5` joins points five metres above each strip. On the way to Old Chime the rising track clips a slope after 1,203 metres. With eleven metres above both strips the line clears the ground.
+
+`sweep(region, p, q)` traverses cell edges and the diagonal dividing each pair of terrain triangles. Its result gives the first contact time as a fraction of the segment, and the lowest clearance anywhere along the line. A graze is a hit. For repeated queries on the same chart, use `sweep_cached(region, mut cell, p, q)` with a `Cell {}` initialized once. Both endpoints must lie inside the chart. The query tracks a single point, so allow room for wings and landing gear.

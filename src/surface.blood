@@ -2,6 +2,7 @@ namespace apogee
 
 pub copy struct Ground {
     height: f64,
+    bed: f64,
     dx: f64 = 0.0,
     dz: f64 = 0.0,
     water: bool = false,
@@ -11,19 +12,40 @@ pub fn triangle(x: f64, z: f64, nw: f64, ne: f64, sw: f64, se: f64) -> Ground {
     let dx = if x >= z { ne - nw } else { se - sw }
     let dz = if x >= z { se - ne } else { sw - nw }
     let y = nw + dx * x + dz * z
-    if y <= LAKE { return Ground { height: LAKE, water: true } }
-    Ground { height: y, dx: dx / GRID, dz: dz / GRID }
+    if y <= LAKE { return Ground { height: LAKE, bed: y, water: true } }
+    Ground { height: y, bed: y, dx: dx / GRID, dz: dz / GRID }
 }
 
 fn grid_index(t: f64) -> f64 { (t.clamp(-EDGE, EDGE) + EDGE) / GRID }
 
-pub fn surface(a: Reach, x: f64, z: f64) -> Ground {
+pub copy struct Cell {
+    seed: u64 = 65536,
+    i: u64 = 0,
+    j: u64 = 0,
+    nw: f64 = 0.0,
+    ne: f64 = 0.0,
+    sw: f64 = 0.0,
+    se: f64 = 0.0,
+}
+
+pub fn ground_at(a: Reach, mut cell: Cell, x: f64, z: f64) -> Ground {
     let u = grid_index(x)
     let v = grid_index(z)
     let i = u.floor().to_u64().min(CELLS - 1)
     let j = v.floor().to_u64().min(CELLS - 1)
-    triangle(u - i.to_f64(), v - j.to_f64(), node(a, i, j), node(a, i + 1, j),
-        node(a, i, j + 1), node(a, i + 1, j + 1))
+    if cell.seed != a.seed || cell.i != i || cell.j != j {
+        cell = Cell {
+            seed: a.seed, i: i, j: j,
+            nw: node(a, i, j), ne: node(a, i + 1, j),
+            sw: node(a, i, j + 1), se: node(a, i + 1, j + 1),
+        }
+    }
+    triangle(u - i.to_f64(), v - j.to_f64(), cell.nw, cell.ne, cell.sw, cell.se)
+}
+
+pub fn surface(a: Reach, x: f64, z: f64) -> Ground {
+    let cell = Cell {}
+    ground_at(a, mut cell, x, z)
 }
 
 pub copy struct Profile {
