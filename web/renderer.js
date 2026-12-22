@@ -85,11 +85,11 @@ function renderer(canvas, e, shaders) {
         chart = seed
     }
 
-    function paint(frame, seed, time, { mode, yaw, tilt, zoom, path }) {
+    function paint(frame, seed, time, { mode, yaw, tilt, zoom, path, inset }) {
         prepare(seed)
         const ratio = Math.min(6, Math.max(.2, canvas.width / canvas.height))
         const error = mode === 4 ? e.postcard(seed, time, ratio, camera, 60)
-            : e.camera_rig(frame, 80, mode, ratio, yaw, tilt, zoom, camera, 60)
+            : e.pilot_rig(frame, 80, mode, ratio, yaw, tilt, zoom, inset, camera, 60)
         if (error) throw Error("Cannot place camera")
         const n = mode < 3 ? e.waymarks(frame, 80, time, +path, scratch, capacity) : 0
         if (n) upload(marks, n, true)

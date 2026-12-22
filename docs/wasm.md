@@ -84,6 +84,8 @@ Offsets 0 and 16 contain column-major world transforms for the camera and craft 
 
 Offsets 36–53 are six triples of normalized screen x and y and signed depth for the landing pads. The origin is top left. Positive depth faces the viewer. Offsets 54 and 57 hold the same projections for the courier and an elevated destination marker. A point behind the camera retains its directional offsets for edge indicators. Run `mise run test-camera` to check the projections independently.
 
+Use `pilot_rig(row, count, mode, aspect, swing, tilt, zoom, inset, out, 60)` for a playable chase view. Set inset to the fraction of screen height covered by the controls, between 0 and 0.5. The camera lifts as the aircraft slows near its scheduled pad and eases down again at touchdown. Nose, orbit and atlas views match `camera_rig`. The two functions share the same matrix and projection layout.
+
 ## Draw a landscape
 
 Allocate `landscape_words()` floats and call `landscape(seed, buffer, length)`. The return value counts **32-bit floats written**. Zero indicates bad input. Divide the count by six for the vertex count. Vertices are ordered in unindexed triangles with x, y, z, a packed 24-bit RGB colour, a material ID and an auxiliary float. Each colour is an exact integer stored as a float.

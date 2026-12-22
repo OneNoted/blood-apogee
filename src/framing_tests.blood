@@ -1,0 +1,60 @@
+namespace apogee
+
+test "camera leaves room for controls on a short screen without losing sight of the goal" {
+    let a = reach(27)
+    let m = new_post(a, 0)
+    for aspect in [0.42, 0.63, 1.15, 1.78, 2.45] {
+        let view = flight_view(a, m, CHASE, aspect, 0.0, 0.0, 1.0, 0.35)
+        let craft = project(view, above(m.craft.position, 2.0))
+        assert craft.y > 0.40 && craft.y < 0.58
+        assert project(view, a.pads[1]).y > 0.12
+        for sign in [-1.0, 1.0] {
+            let skid = xyz(sign, 120.0, 1442.1)
+            assert project(view, skid).y < 0.65
+        }
+        let horizon = flight_view(a, m, CHASE, aspect, 0.0, 0.0, 1.0, 0.0)
+        assert close(project(horizon, above(m.craft.position, 2.0)).y, 0.66)
+    }
+}
+
+test "the chase camera rises over the island as the airborne courier slows" {
+    let a = reach(27)
+    let m = play_mail(a, 0, "r50w780s170")?
+    let view = flight_view(a, m, CHASE, 1.5, 0.0, 0.0, 1.0, 0.2)
+    let normal = camera(a, m.craft, CHASE, 1.5, 0.0, 0.0, 1.0)
+    assert view.pose.origin.y > normal.pose.origin.y + 10.0
+    assert view.pose.back.y > 0.81
+    assert !sweep(a, above(m.craft.position, 2.0), view.pose.origin).hit
+    assert project(view, a.pads[1]).y < 0.8
+    let close_in = play_mail(a, 0, "r50w780s170f225")?
+    assert landing_tilt(a, close_in) < 0.08
+}
+
+test "launch, high speed and a missing target leave the camera tilt under manual control" {
+    let a = reach(27)
+    let m = new_post(a, 0)
+    assert landing_tilt(a, m) == 0.0
+    m.craft = airborne(a, above(a.pads[1], 70.0), xyz(67.0, 0.0, 0.0))
+    assert landing_tilt(a, m) == 0.0
+    m.craft.velocity = Point {}
+    assert landing_tilt(a, m) > 0.7
+    m.result = COMPLETE
+    m.delivered = m.job.count
+    assert landing_tilt(a, m) == 0.0
+}
+
+test "only chase framing responds to a changing instrument inset" {
+    let row = [0.0; 80]
+    let out = [12.0f32; 60]
+    let gold = [0.0f32; 60]
+    assert flight(27u32, 0u32, controls("r50w780s170")?.view_of(), mut row) == API_OK
+    for m in [1u32, 2u32, 3u32] {
+        assert camera_rig(row.view_of(), m, 1.5, 0.0, 0.0, 1.0, mut gold) == API_OK
+        assert pilot_rig(row.view_of(), m, 1.5, 0.0, 0.0, 1.0, 0.28, mut out) == API_OK
+        for i in 0..60 { assert out[i] == gold[i] }
+    }
+    for bad in [-0.1, 0.51, std.f64.NAN] {
+        assert pilot_rig(row.view_of(), 0u32, 1.5, 0.0, 0.0, 1.0, bad, mut out) == BAD_RANGE
+        assert out[37] == gold[37] && out[15] == gold[15]
+    }
+}

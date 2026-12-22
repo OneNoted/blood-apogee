@@ -67,12 +67,18 @@ pub fn project(view: Lens, world: Point) -> Point {
     xyz(0.5 + p.x / (2.0 * d * view.horizontal), 0.5 - p.y / (2.0 * d * view.vertical), -p.z)
 }
 
-@export
-pub fn camera_rig(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoom: f64, mut out: [f32]) -> u32 {
-    if out.len() < 60 { return BAD_BUFFER }
+fn lens_request(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoom: f64, count: u64) -> u32 {
+    if count < 60 { return BAD_BUFFER }
     if !valid_frame(row) { return BAD_FRAME }
     if mode > 3u32 || !aspect.is_finite() || aspect < 0.2 || aspect > 6.0 { return BAD_RANGE }
     if !swing.is_finite() || !tilt.is_finite() || !zoom.is_finite() || zoom < 0.5 || zoom > 2.0 { return BAD_RANGE }
+    API_OK
+}
+
+@export
+pub fn camera_rig(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoom: f64, mut out: [f32]) -> u32 {
+    let status = lens_request(row, mode, aspect, swing, tilt, zoom, out.len())
+    if status != API_OK { return status }
     let m = read_frame(row)
     let a = reach(row[1].to_u64())
     let view = camera(a, m.craft, mode.to_u64(), aspect, swing, tilt, zoom)

@@ -398,7 +398,8 @@ function play(wasm, shaders, board) {
             if (frame[4]) { finish(); return }
             if (!engine.guided && rate !== 1) pace(1)
             if (frame[5] > previous) {
-                toast(`Delivered · ${board.fields[frame[8]].name} · ${frame[24 + 6*frame[5]]}/100`)
+                const receipt = 25 + (frame[5] - 1) * 6
+                toast(`Delivered · ${board.fields[frame[receipt]].name} · ${frame[receipt + 5]}/100`)
             }
             if (frame[3] - stored >= 3*board.hz || previous !== frame[5]) checkpoint()
         }
@@ -413,7 +414,9 @@ function play(wasm, shaders, board) {
     function draw() {
         const mode = view === "home" ? 4 : view === "map" ? 3 : camera.mode
         const t = mode === 4 ? preview : frame[3] / board.hz
-        const rig = engine.draw(t,{ ...camera, mode })
+        const bottom = el("coach").getBoundingClientRect().top
+        const inset = mode === 0 ? clamp(1 - bottom / innerHeight, 0, .5) : 0
+        const rig = engine.draw(t,{ ...camera, mode, inset })
         if (view === "flight") instruments(engine,board,rig,state)
         else if (view === "map") atlas(engine,board,rig)
         dirty = false

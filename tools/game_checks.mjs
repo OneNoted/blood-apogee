@@ -6,7 +6,7 @@ import { native } from "./engine.mjs"
 
 const saveShots = process.argv.includes("--shots")
 const group = process.argv.find(arg => arg.startsWith("--group="))?.slice(8)
-const cases = { layout, flight, archive }
+const cases = { layout, flight, archive, tour }
 
 for (const [name, run] of Object.entries(cases)) {
     if (group && name !== group) continue
@@ -121,6 +121,7 @@ async function flight({ draw, read, open, press, snap, hold, ticks, evaluate }) 
     await snap("braking")
     await hold("s",170)
     assert.equal(await read("brake-info"),"Lined up")
+    await snap("descent")
     await hold("f",260)
     assert.equal(await read("log-title"),"Delivered")
     assert.match(await read("summary"),/^526 points/)
@@ -204,4 +205,42 @@ async function archive({ draw, read, open, press, snap, command, evaluate, folde
     await open("return")
     assert.doesNotMatch(await read("best"),/Best/)
     console.log("Mouse flight, native log interchange, corrupt log rejection, reload and guided delivery.")
+}
+
+async function tour({ draw, read, open, press, snap, command, evaluate, ticks, pulse }) {
+    await draw(390,844)
+    await open("start")
+    await command("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:3})
+    const points = await evaluate(`[16,1].map((key,id)=>{
+        const b = document.querySelector('[data-key="'+key+'"]').getBoundingClientRect()
+        return {id:id+1,x:b.x+b.width/2,y:b.y+b.height/2}
+    })`)
+    await command("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:points})
+    await ticks(50)
+    assert.equal(await evaluate("document.querySelectorAll('[data-key].active').length"),2)
+    assert.notEqual(await read("speed"),"0 m/s")
+    assert.notEqual(await read("clearance"),"0 m")
+    await command("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]})
+    await pulse()
+    assert.equal(await evaluate("document.querySelectorAll('[data-key].active').length"),0)
+    await command("Emulation.setTouchEmulationEnabled",{enabled:false})
+    await press("Escape")
+    await open("return")
+    await open("previous")
+    await draw(568,360)
+    await open("demo")
+    await press("t")
+    await press("t")
+    await ticks(215)
+    assert.equal(await read("next-field"),"Old Chime")
+    await press("m")
+    await snap("tour-map")
+    await press("m")
+    await ticks(640)
+    assert.equal(await read("log-title"),"Delivered")
+    assert.match(await read("summary-metrics"),/194\.46 s/)
+    assert.match(await read("summary"),/^1993 points/)
+    assert.equal(await evaluate("document.getElementById('receipts').children.length"),5)
+    await snap("bell-circuit")
+    console.log("Simultaneous touch controls and a five-stop guided circuit in 194.46 s for 1993 points.")
 }

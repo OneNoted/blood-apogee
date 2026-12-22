@@ -20,8 +20,9 @@ function projection(slot, point) {
     assert(Math.abs(y - dot(v, rig.subarray(4))) < error)
 }
 
-function check(mode, aspect, yaw, elevation, zoom) {
-    assert.equal(e.camera_rig(flight, 80, mode, aspect, yaw, elevation, zoom, view, 60), 0)
+function check(mode, aspect, yaw, elevation, zoom, inset) {
+    if (inset === undefined) assert.equal(e.camera_rig(flight, 80, mode, aspect, yaw, elevation, zoom, view, 60), 0)
+    else assert.equal(e.pilot_rig(flight, 80, mode, aspect, yaw, elevation, zoom, inset, view, 60), 0)
     assert(rig.every(Number.isFinite))
     close(rig[32] / rig[33], aspect)
     for (const base of [0, 16]) {
@@ -54,4 +55,20 @@ for (const [seed, script] of [[27, ""], [5, "r180wr100dw20"], [197, "r100wd80s10
         }
     }
 }
+assert.equal(e.flight(27,3,tape,0,flight,80),0)
+assert.equal(e.stations(27, position, 24), 0)
+const length = e.guide_flight(flight,80,5,tape,18000)
+assert(length > 0)
+for (let index = 0; index < length; index += 30) {
+    for (const [ratio,inset] of [[320/568,.36],[390/844,.25],[568/320,.27],[1120/680,.26],[1,.4]]) {
+        check(0,ratio,0,0,1,inset)
+        const f = read(flight)
+        assert(rig[55] + inset < .94)
+        assert(rig[55] > .37)
+        assert(f[3] === index)
+        count++
+    }
+    assert.equal(e.advance_flight(flight,80,tape+index, Math.min(30,length-index)),0)
+}
+assert.equal(read(flight)[4],1)
 console.log(count + " camera poses agree with independent screen projections.")
