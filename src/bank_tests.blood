@@ -4,7 +4,7 @@ test "the bank renders from any sample with exactly the same phase and no new no
     assert sample_rate() == 24000u32
     let whole = [0.0f32; 172]
     let part = [0.0f32; 75]
-    for id in 1..18 {
+    for id in 1..21 {
         let n = voice_frames(id.to_u32())
         assert n == 48000u32 || n == 18000u32 || n == 36000u32
         assert voice_pcm(id.to_u32(), 203u32, mut whole) == API_OK
@@ -25,7 +25,7 @@ test "all loops wrap every two seconds and every radio call decays at both bound
         assert loop_sample(id, 0) == loop_sample(id, 48000)
         assert loop_sample(id, 765) == loop_sample(id, 96765)
     }
-    for id in 6..18 {
+    for id in 6..21 {
         let n = voice_frames(id.to_u32())
         assert voice_pcm(id.to_u32(), 0u32, mut edge) == API_OK
         assert edge[0] == 0.0f32
@@ -36,7 +36,7 @@ test "all loops wrap every two seconds and every radio call decays at both bound
 
 test "unknown voices and slices beyond the end never modify the caller buffer" {
     let samples = [81.0f32; 16]
-    assert voice_frames(0u32) == 0u32 && voice_frames(18u32) == 0u32
+    assert voice_frames(0u32) == 0u32 && voice_frames(21u32) == 0u32
     assert voice_pcm(0u32, 0u32, mut samples) == BAD_RANGE
     assert voice_pcm(22u32, 0u32, mut samples) == BAD_RANGE
     assert voice_pcm(1u32, 48001u32, mut samples) == BAD_RANGE

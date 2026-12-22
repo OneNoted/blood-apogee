@@ -2,11 +2,11 @@ import { strict as assert } from "node:assert"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { inGame } from "./browser.mjs"
-import { native } from "./engine.mjs"
+import { alloc, e, native } from "./engine.mjs"
 
 const saveShots = process.argv.includes("--shots")
 const group = process.argv.find(arg => arg.startsWith("--group="))?.slice(8)
-const cases = { layout, flight, archive, tour, weather, stamps, racing, raceLayout }
+const cases = { layout, flight, archive, tour, weather, stamps, racing, raceLayout, sound }
 
 for (const [name, run] of Object.entries(cases)) {
     if (group && name !== group) continue
@@ -62,6 +62,7 @@ async function layout({ draw, read, open, press, snap, evaluate }) {
     for (const [w,h] of sizes) {
         await draw(w,h)
         await fit("Dispatch "+w, ".mast, h1, .ticket, #continue")
+        await fit("Navigation "+w, ".mast .brand,.mast nav button")
         if (w === 390 || w === 568) await snap("dispatch-"+w)
     }
     await open("chart")
@@ -501,4 +502,118 @@ async function raceLayout({ draw, open, read, press, snap, command, folder, eval
     await open("return")
     assert.doesNotMatch(await read("best"),/Best/)
     console.log("Squall race in "+sizes.length+" sizes with tied assisted splits and a mid-flight branch.")
+}
+
+async function sound({ draw, open, read, press, hold, snap, evaluate, navigate, ticks }) {
+    const ptr = alloc(48000*4)
+    function fingerprint(samples) {
+        let v = 0
+        for (let i=0;i<samples.length;i+=113) v += Math.sin(i+3)*samples[i]
+        return v.toFixed(5)
+    }
+    const names = {}
+    for (let id=1; id<=20; id++) {
+        const n = e.voice_frames(id)
+        assert.equal(e.voice_pcm(id,0,ptr,n),0)
+        const key = fingerprint(new Float32Array(e.memory.buffer,ptr,n))
+        assert.equal(names[key],undefined)
+        names[key]=id
+    }
+    await draw(568,360)
+    await evaluate(`(() => {
+        const names = ${JSON.stringify(names)}
+        const fingerprint = ${fingerprint.toString()}
+        const probe = window.probe = { live:0, played:[], loops:[] }
+        const start = AudioBufferSourceNode.prototype.start
+        const stop = AudioBufferSourceNode.prototype.stop
+        const connect = GainNode.prototype.connect
+        GainNode.prototype.connect = function(node,...args) {
+            if (node instanceof AudioDestinationNode) {
+                probe.tap = this.context.createAnalyser()
+                probe.tap.fftSize = 32768
+                connect.call(this,probe.tap)
+                return probe.tap.connect(node,...args)
+            }
+            return connect.call(this,node,...args)
+        }
+        probe.measure = async () => {
+            const samples = new Float32Array(probe.tap.fftSize)
+            let peak = 0
+            for (let i=0;i<120;i++) {
+                await new Promise(resolve=>setTimeout(resolve,16))
+                probe.tap.getFloatTimeDomainData(samples)
+                for (const sample of samples) peak = Math.max(peak,Math.abs(sample))
+                if (peak>.01) break
+            }
+            return peak
+        }
+        AudioBufferSourceNode.prototype.start = function(...args) {
+            const id = names[fingerprint(this.buffer.getChannelData(0))]
+            if (this.loop) { probe.live++; probe.loops.push(id) }
+            else probe.played.push(id)
+            if (id===17) probe.greeting = probe.measure()
+            return start.apply(this,args)
+        }
+        AudioBufferSourceNode.prototype.stop = function(...args) {
+            if(this.loop) probe.live--
+            return stop.apply(this,args)
+        }
+    })()`)
+    const calls = () => evaluate("probe.played")
+    assert.equal(await evaluate("document.getElementById('sound').getAttribute('aria-pressed')"),"false")
+    assert.deepEqual(await calls(),[])
+    await open("sound")
+    const ready = await evaluate(`(async () => {
+        for(let i=0;i<120 && !probe.greeting;i++) await new Promise(resolve=>setTimeout(resolve,16))
+        return probe.greeting
+    })()`)
+    assert.deepEqual(await calls(),[17])
+    assert(ready>.001 && ready<.9,"expected audible radio handshake, got "+ready)
+    await snap("speaker")
+    await open("start")
+    assert.deepEqual(await evaluate("probe.loops"),[1,1,2,3,4,5])
+    await hold("r",50)
+    await hold("w",780)
+    const cruise = await evaluate("probe.measure()")
+    assert(cruise>.01 && cruise<.9,"missing flight mix, peak "+cruise)
+    const first = await calls()
+    assert.deepEqual(first.filter(n=>n<17),[6,7,7,7])
+    assert.equal(first.filter(n=>n===18).length,1)
+    await hold("s",170)
+    assert.equal((await calls()).filter(n=>n===19).length,1)
+    await press("Escape")
+    assert.equal(await evaluate("probe.live"),0)
+    assert.equal(await evaluate("document.getElementById('log-sound').getAttribute('aria-pressed')"),"true")
+    assert.equal(await evaluate("document.activeElement.id"),"resume")
+    await open("resume")
+    assert.equal(await evaluate("probe.live"),6)
+    await hold("f",260)
+    assert.equal(await read("log-title"),"Delivered")
+    assert.equal((await calls()).at(-1),11)
+    assert.equal(await evaluate("probe.live"),0)
+    await open("replay-start")
+    const offset = (await calls()).length
+    await press("t")
+    await press("t")
+    await ticks(34)
+    await open("playback")
+    assert.equal(await evaluate("probe.live"),0)
+    await evaluate("const slider=document.getElementById('seek'); slider.value=410; slider.dispatchEvent(new Event('input')); pulse()")
+    await open("playback")
+    await ticks(86)
+    assert.deepEqual((await calls()).slice(offset),[11])
+    await open("exit-replay")
+    await open("log-sound")
+    assert.equal(await evaluate("document.getElementById('log-sound').getAttribute('aria-pressed')"),"false")
+    await open("return")
+    assert.equal(await read("best"),"Best 526")
+    await navigate()
+    await evaluate("window.AudioContext=undefined")
+    await press("v")
+    assert.match(await read("toast"),/Sound unavailable/)
+    await open("start")
+    await hold("r",15)
+    await press("Escape")
+    assert.match(await read("summary-metrics"),/0\.30 s/)
+    console.log("Opt-in Web Audio, six layers, three stamps, brake, alignment, landing, fast replay, mute and silent fallback.",first,ready,cruise)
 }

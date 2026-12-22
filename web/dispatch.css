@@ -208,7 +208,7 @@ kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889;
     #continue { top: 53.5%; bottom: auto; right: 50%; transform: translateX(50%); padding: 7px 15px }
     #continue:active { transform: translateX(50%) translateY(1px) }
 }
-@media (max-width: 875px) {
+@media (max-width: 970px) {
     .mast nav { gap: 5px }
     .mast nav button { width: 42px; padding: 6px; gap: 4px }
     .mast nav button span { display: none }
@@ -316,4 +316,22 @@ kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889;
     #race-table { font-size: .7rem }
     #race-table td, #race-table th { padding: 2px 3px }
     #log-buttons button { font-size: .83rem }
+}
+
+.mast nav #sound[aria-pressed=true], #log-sound[aria-pressed=true] {
+    color: #a4ffdc;
+    background: #0e4c54;
+}
+#log-sound { position: absolute; top: 20px; right: 20px }
+#log-label { display: block; padding-right: 45px }
+@media (max-width: 490px) {
+    .brand strong { display: none }
+}
+@media (max-width: 390px) {
+    .mast { justify-content: center }
+    .mast .brand { display: none }
+    .mast nav button { width: 39px }
+}
+@media (max-height: 555px), (max-width: 410px) {
+    #log-sound { top: 12px; right: 13px; width: 35px; height: 35px }
 }

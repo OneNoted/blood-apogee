@@ -18,7 +18,10 @@ Pick **First ferry** and press **Start flight**. Hold R to rise 30 metres, then 
 | C | Cycle cameras. Drag to look around, scroll to zoom |
 | M / Q | Pause for a map / toggle route marks and rings |
 | G | Show or hide the replay aircraft in a race |
+| V | Switch sound on or off |
 | H / Esc | Read the flight guide / pause |
+
+Sound starts off. Press V or select the speaker on the board or pause sheet. Two quick taps tell you when braking should bring you inside the circle. An ascending pair signals a stable approach. A descending pair warns of an urgent hazard. Keep checking the gauges as you descend.
 
 On touch screens hold multiple controls with separate fingers. Release to coast and hold altitude. The clock starts on takeoff and keeps running during deliveries. The white arrow on the landing display shows your position relative to the pad. The hollow dot forecasts your stopping point. Green indicates a good brake or a steady approach. Cross the circle with care. The battery, bank and sink limits still apply.
 
@@ -134,9 +137,9 @@ mise run run -- radio 27 0 r75w780s170f320
 mise run run -- radio 27 6 r105w140 --json
 ```
 
-The first command lists a climb, three centre stamps and a Gold finish. The second reports the flight events and six mixer channels during a squall. Radio times count the simulation tick where a cue becomes available, up to 20 ms after the exact ring crossing. Use `mise run test-radio` to compare the native event log with a sequence of live WebAssembly readings.
+The first command lists a climb, three centre stamps and a Gold finish. The second reports the flight events and six mixer channels during a squall. Radio times count the simulation tick where a cue becomes available, up to 20 ms after the exact ring crossing. The log lists route events. Approach calls in the cockpit depend on which instrument readings the player has just seen. Use `mise run test-radio` to compare the native event log with a sequence of live WebAssembly readings and check all three approach cues.
 
-Export a single sound with `mise run run -- voice 8 centre.wav`. Choose a new filename. The result is a mono 24 kHz, 16-bit RIFF/WAVE file. The two-second loops are the fan (1), airflow (2), downwash (3), rain (4) and charging hum (5). Voices 6 to 17 are [radio calls](docs/wasm.md#sound-bank). Run `mise run test-voices` to check their spectra, chunk boundaries and WAV output.
+Export a single sound with `mise run run -- voice 8 centre.wav`. Choose a new filename. The result is a mono 24 kHz, 16-bit RIFF/WAVE file. The two-second loops are the fan (1), airflow (2), downwash (3), rain (4) and charging hum (5). Voices 6 to 20 are [radio calls](docs/wasm.md#sound-bank). Run `mise run test-voices` to check their spectra, chunk boundaries and WAV output.
 
 ## Read the wind along a route
 

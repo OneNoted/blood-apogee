@@ -34,6 +34,7 @@ function play(wasm, shaders, board) {
         visible("toast",true)
         notice = setTimeout(() => visible("toast",false), 2700)
     }
+    const radio = flightRadio(engine,toast)
     function clear() {
         held.clear()
         drag = undefined
@@ -45,6 +46,7 @@ function play(wasm, shaders, board) {
         dirty = true
     }
     function switchView(next) {
+        radio.quiet()
         clear()
         resetClock()
         view = next
@@ -157,6 +159,7 @@ function play(wasm, shaders, board) {
         if (demo) direct(board.jobs[job].legs.length)
     }
     function showLog() {
+        radio.quiet(!frame[4])
         if (state.replay) {
             state.running = false
             dirty = true
@@ -211,6 +214,7 @@ function play(wasm, shaders, board) {
     function playback() {
         if (!state.running && frame[3] === engine.length) engine.seek(0)
         state.running = !state.running
+        if (!state.running) radio.quiet()
         resetClock()
     }
     function download() {
@@ -298,8 +302,12 @@ function play(wasm, shaders, board) {
         arrowleft:4, arrowright:8, " ":16, shift:32 }
     addEventListener("keyup", event => up(event.key.toLowerCase()))
     addEventListener("keydown", event => {
-        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || modal()) return
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
         const key = event.key.toLowerCase()
+        if (modal()) {
+            if (modal() === el("log") && key === "v" && !event.repeat) radio.toggle()
+            return
+        }
         if ((key === "enter" || key === " ") && event.target instanceof HTMLButtonElement) return
         if (event.target instanceof HTMLInputElement && key !== "escape") return
         if (view === "flight" && !state.replay && codes[key]) {
@@ -308,8 +316,9 @@ function play(wasm, shaders, board) {
             return
         }
         if (event.repeat) return
-        if (key === "m" || (key === "escape" && view === "map")) inspect()
-        else if (key === "?" || key === "h") { clear(); el("instructions").showModal() }
+        if (key === "v") radio.toggle()
+        else if (key === "m" || (key === "escape" && view === "map")) inspect()
+        else if (key === "?" || key === "h") { radio.quiet(); clear(); el("instructions").showModal() }
         else if (view === "home") {
             if (key === "enter") start(false)
             else if (key === "arrowright") choose(job+1)
@@ -348,6 +357,7 @@ function play(wasm, shaders, board) {
         dirty = true
     }, {passive:true})
     function blur() {
+        radio.quiet()
         clear()
         if (view === "flight" && !modal()) showLog()
     }
@@ -406,6 +416,7 @@ function play(wasm, shaders, board) {
     on("takeover",() => returnToFlight(frame[3]))
     on("exit-replay",stopReplay)
     el("seek").addEventListener("input",() => {
+        radio.quiet()
         state.running = false
         engine.seek(Number(el("seek").value))
         resetClock()
@@ -418,12 +429,13 @@ function play(wasm, shaders, board) {
         const ticks = Math.floor(fraction)
         if (ticks <= 0) return
         fraction -= ticks
-        const previous = frame[5]
+        const previous = frame[5], since = frame[3]
         state.mask = engine.advance(ticks,mask,state.replay)
         if (frame[3] < deckTick || frame[3] - deckTick >= 5 || previous !== frame[5] || frame[4]) {
             engine.sample(state.mask)
             deckTick = frame[3]
         }
+        radio.update(since,state.mask,rate)
         if (state.replay) {
             if (frame[3] >= engine.length) state.running = false
         } else {
@@ -464,6 +476,8 @@ function play(wasm, shaders, board) {
                 dirty = true
             }
         }
+        const audible = !document.hidden && view === "flight" && state.running && !modal() && !frame[4]
+        radio.settle(audible,rate)
         if (dirty && !document.hidden) draw()
         requestAnimationFrame(loop)
     }

@@ -12,6 +12,9 @@ const SPLASH_CUE: u64 = 14
 const LIMIT_CUE: u64 = 15
 const WARN_CUE: u64 = 16
 const READY_CUE: u64 = 17
+const BRAKE_CUE: u64 = 18
+const ALIGN_CUE: u64 = 19
+const DANGER_CUE: u64 = 20
 
 pub fn cue_name(id: u64) -> str {
     match id {
@@ -27,6 +30,9 @@ pub fn cue_name(id: u64) -> str {
         LIMIT_CUE => "Route abandoned",
         WARN_CUE => "Ten seconds left",
         READY_CUE => "Radio ready",
+        BRAKE_CUE => "Brake for the pad",
+        ALIGN_CUE => "Lined up",
+        DANGER_CUE => "Check approach",
         _ => "Silence",
     }
 }

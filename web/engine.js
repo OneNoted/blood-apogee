@@ -7,6 +7,7 @@ function flightEngine(canvas, wasm, shaders, board) {
     const air = alloc(40 * 8), book = alloc(e.stamp_words() * 8)
     const finish = alloc(80*8), record = alloc(e.stamp_words()*8), recording = alloc(board.ticks)
     const ghost = alloc(80*8), score = alloc(e.race_words()*8), pose = alloc(24*4)
+    const levels = alloc(e.sound_words()*8), dial = alloc(9*8), samples = alloc(e.voice_frames(1)*4)
     const paint = renderer(canvas, e, shaders)
     const doubles = (ptr, n) => new Float64Array(e.memory.buffer, ptr, n)
     const bytes = (ptr, n) => new Uint8Array(e.memory.buffer, ptr, n)
@@ -19,6 +20,17 @@ function flightEngine(canvas, wasm, shaders, board) {
     let guidedUntil = 0, length = 0, rival = null
     const check = value => { if (value) throw Error(`Flight input error (${value})`) }
     const sample = mask => check(e.deck(row, frame.length, mask, panel, deck.length))
+    const mix = doubles(levels,e.sound_words()), alerts = doubles(dial,9)
+    function audio(since,mask,rate) {
+        check(e.flight_audio(row,80,book,stamps.length,panel,24,since,mask,rate,dial,9,levels,mix.length))
+        return mix
+    }
+    function pcm(voice) {
+        const count = e.voice_frames(voice)
+        if (!count || count > e.voice_frames(1)) throw Error("Unknown sound")
+        check(e.voice_pcm(voice,0,samples,count))
+        return new Float32Array(e.memory.buffer,samples,count)
+    }
     const manual = buttons => e.hand_controls(buttons)
     function draw(t, options) {
         check(e.atmosphere(row, frame.length, air, weather.length))
@@ -40,6 +52,7 @@ function flightEngine(canvas, wasm, shaders, board) {
     }
     function rebuild(seed, job, count) {
         check(e.trial_flight(seed, job, tape, count, row, frame.length, book, stamps.length))
+        alerts.fill(0)
         follow(true)
     }
     function start(seed, job, rematch = false) {
@@ -102,7 +115,7 @@ function flightEngine(canvas, wasm, shaders, board) {
         return frame[3] > from ? keys[frame[3] - 1] : mask
     }
     return { start, advance, manual, sample, guide, release, save, open, seek, draw, frame, deck, pads, weather, stamps,
-        challenge, card, moving, model: peer.model,
+        challenge, card, moving, model: peer.model, pcm, audio, sampleRate: e.sample_rate(),
         get racing() { return !!rival },
         get rival() { return rival },
         get guided() { return guidedUntil > frame[3] },

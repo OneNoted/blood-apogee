@@ -14,6 +14,8 @@
     <path d="M1 7h22l-5 7H7zm9 10h7l-4 5zm53-10H41l5 7h11zm-9 10h-7l4 5zM10 34 32 1l22 33H41l-9-14-9 14z" fill="currentColor" stroke="none"/>
     <path d="m27 34 5-8 5 8z" fill="#ffae37" stroke="none"/>
   </symbol>
+  <symbol id="audible" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM15 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 1 5 5m0-5-5 5"/></symbol>
   <symbol id="map-icon" viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2Zm6-2v15m6-12v15"/></symbol>
   <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></symbol>
   <symbol id="load-icon" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v11Zm9-8v6m-3-3 3 3 3-3"/></symbol>
@@ -35,6 +37,7 @@
     <nav>
       <button id="chart" title="Choose chart"><svg><use href="#pin"/></svg><span>Chart </span><b id="chart-number"></b> <span aria-hidden="true">▾</span></button>
       <button id="board-map" aria-label="Route map" title="Route map (M)"><svg><use href="#map-icon"/></svg><span>Route map</span></button>
+      <button id="sound" aria-label="Sound" aria-pressed="false" title="Turn sound on (V)"><svg><use href="#muted"/></svg><span id="sound-label">Sound off</span></button>
       <button id="guide-book" aria-label="How to fly" title="How to fly (?)"><svg><use href="#book"/></svg><span>How to fly</span></button>
       <button id="import" aria-label="Open log" title="Open a saved flight"><svg><use href="#load-icon"/></svg><span>Open log</span></button>
     </nav>
@@ -167,6 +170,9 @@
     <dt><kbd>C</kbd></dt><dd>Cycle chase, nose and orbit. Drag to look around. Scroll to zoom.</dd>
     <dt><kbd>Esc</kbd></dt><dd>Pause, save, rewind or return here.</dd>
   </dl>
+  <h3>Listen for the pad</h3>
+  <p>Press V or use the speaker on the board or pause sheet. Two quick taps mean braking now would put you inside the circle. An upward chime means you are lined up. A falling pair warns of an urgent hazard. Keep checking the gauges as you descend.</p>
+  <p>The fans respond to power and bank. Wind and rain move across the stereo field. At high replay speeds you hear deliveries and endings without the shorter calls.</p>
   <h3>Collect sky stamps</h3>
   <p>Each leg has three optional rings. Aim the skids at the centre of the striped one. The dots show your passes. The number beside them tells you how far to climb or descend. You can hide the rings with Q. Fly the first route at 154 m altitude for a perfect card.</p>
   <p>The first forward crossing counts. Complete your job with half the stamps for Bronze, average 65 per ring for Silver, or collect all with an average of 90 for Gold. Stamp points are separate from the delivery score.</p>
@@ -205,6 +211,7 @@
     <button id="help">How to fly</button>
     <button id="return">Job board</button>
   </div>
+  <button id="log-sound" class="square" aria-label="Sound" aria-pressed="false" title="Turn sound on (V)"><svg><use href="#muted"/></svg></button>
 </dialog>
 <input id="file" type="file" accept=".apg,application/octet-stream" hidden>
 <div id="toast" hidden role="status"></div>

@@ -203,6 +203,10 @@ The first of 26 doubles is a cue number or zero for no call. A reading gives one
 
 Slot 1 gives the layer count. Each of six channels occupies four doubles from slot 2 onward, in the order voice number, linear gain, playback rate, stereo pan. A negative pan favours the left. The two fan channels share a waveform but turn at slightly different rates. The other four carry relative airflow, downwash near the ground, rainfall and a charging hum. Ramp changes at playback to keep rotor phase continuous.
 
+For live guidance use `flight_audio(row, 80, book, 170, display, 24, since, mask, rate, dial, 9, out, 26)` instead. Supply the latest `deck` reading and the same controls used by `sound_panel`. Keep nine writable doubles in `dial` for each listener. Zero them at the start and after rebuilding a flight. Pass the current tick as `since` once to prime the listener without announcing old events.
+
+The call uses the same mix format. At rate 1 the radio can also announce entry into a braking window, landing alignment or danger, with danger taking priority. It reads flags 11, 12 and 23 from the display. Each warning has its own two-second lockout. Ordinary radio events take precedence and the listener does not queue missed calls. At rates 4 and 12 only deliveries and endings sound. Invalid rates, display flags or listener state leave both output buffers unchanged.
+
 ## Sound bank
 
 Use `sample_rate()` and `voice_frames(id)` to allocate one mono buffer per voice. A zero length means an unknown voice. `voice_pcm(id, start, out, length)` writes 32-bit samples from any offset, with no phase state. Length counts samples. An out-of-range start or ID returns error 1. A slice crossing the end returns error 2 and leaves the buffer intact. Play or loop the full buffer at its own rate, currently 24,000 Hz.
@@ -216,5 +220,8 @@ Use `sample_rate()` and `voice_frames(id)` to allocate one mono buffer per voice
 | 13–15 | Impact, water strike, range or time limit or stranded aircraft |
 | 16 | Ten seconds remaining |
 | 17 | Radio ready |
+| 18 | Inside braking range |
+| 19 | Aligned over the pad |
+| 20 | Urgent approach warning |
 
 Voices 1–5 are periodic. Start them once and ramp their playback rates and gains from the mix. Treat the other voices as single shots. The separate native `voice ID FILE` command emits the same samples as signed 16-bit little-endian PCM using the range −32767 to 32767.

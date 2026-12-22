@@ -31,7 +31,7 @@ fn signed_sample(value: f64) -> u64 {
 
 fn write_voice(id: u64, path: str) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
     let count = voice_frames(id.to_u32()).to_u64()
-    if count == 0 { fail Invalid { why: "choose a voice from 1 to 17" } }
+    if count == 0 { fail Invalid { why: "choose a voice from 1 to 20" } }
     let bytes = [0u8; 96044]
     wave_header(count, mut bytes)
     for i in 0..count {

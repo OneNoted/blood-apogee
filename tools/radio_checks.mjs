@@ -2,12 +2,16 @@ import { strict as assert } from "node:assert"
 import { alloc, bytes, e, expand, json, native, row, read, same } from "./engine.mjs"
 
 const flight = row(), book = alloc(170*8), tape = alloc(18000), panel = alloc(27*8)
+const deck = alloc(24*8), dial = alloc(9*8), guidance = alloc(26*8)
+const display = new Float64Array(e.memory.buffer,deck,24)
+const memory = new Float64Array(e.memory.buffer,dial,9)
+const cockpit = new Float64Array(e.memory.buffer,guidance,26)
 const f = read(flight), sound = new Float64Array(e.memory.buffer,panel,27)
 const width = e.sound_words()
 assert.equal(width,26)
 sound[26] = 71
 let batches = 0, calls = 0, power = 0, wet = 0, readings = 0, peaks = 0
-const all = new Set()
+const all = new Set(), alerts = new Set()
 
 function inspect(mask) {
     const [left,right,rush,wash,rain,charge] = Array.from({length:6},(_,i) => {
@@ -40,7 +44,9 @@ function flightCheck(id,script) {
     const keys = expand(script)
     bytes(tape,keys.length).set(keys)
     assert.equal(e.trial_flight(27,id,tape,0,flight,80,book,170),0)
-    let next = 0
+    let next = 0, lastAlert = 0, leg = 0
+    const blockedUntil = new Map()
+    memory.fill(0)
     while(!f[4] && f[3]<keys.length) {
         const start = f[3]
         const length = Math.min(keys.length-start,1+(batches*13)%26)
@@ -48,6 +54,17 @@ function flightCheck(id,script) {
         const mask = keys[f[3]-1]
         assert.equal(e.sound_panel(flight,80,book,170,start,mask,panel,width),0)
         inspect(mask)
+        assert.equal(e.deck(flight,80,mask,deck,24),0)
+        assert.equal(e.flight_audio(flight,80,book,170,deck,24,start,mask,1,dial,9,guidance,26),0)
+        assert.deepEqual(cockpit.slice(1),sound.slice(1,26))
+        const alert = f[4] || f[7] !== 1 ? 0 : display[23] ? 20 : display[12] ? 19 : display[11] ? 18 : 0
+        if(leg!==f[5]) blockedUntil.clear()
+        const speak = alert && start && leg===f[5] && lastAlert!==alert && (blockedUntil.get(alert)??0)<=f[3]
+        if(speak) blockedUntil.set(alert,f[3]+100)
+        assert.equal(cockpit[0],sound[0] || (speak ? alert : 0))
+        if(cockpit[0] >= 18) alerts.add(cockpit[0])
+        lastAlert = alert
+        leg = f[5]
         const expected = report.events[next]
         if (expected && expected.tick<=f[3]) {
             assert(expected.tick>start)
@@ -77,6 +94,7 @@ for (const [since,mask,count] of [[0,0,25],[f[3]+1,0,26],[0,9+4,26],[0,130,26]])
     assert.notEqual(e.sound_panel(flight,80,book,170,since,mask,panel,count),0)
     assert.deepEqual(sound,before)
 }
+assert.deepEqual([...alerts].sort(),[18,19,20])
 assert(peaks<1 && power>1000 && wet && readings)
 assert.deepEqual([...all].sort((a,b)=>a-b),[6,7,8,9,10,11,12,13,15,16])
-console.log(`${calls} radio events, ${batches} batches, ${wet} rain readings and ${readings} charging frames. Peak summed gain ${peaks.toFixed(3)}.`)
+console.log(`${calls} radio events, ${alerts.size} approach calls, ${batches} batches, ${wet} rain readings and ${readings} charging frames. Peak summed gain ${peaks.toFixed(3)}.`)

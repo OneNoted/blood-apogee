@@ -63,3 +63,15 @@ At each station along the course the floor is the higher of its two neighbouring
 `intersect_ring(gate, p, q, tick)` tests whether a segment starts strictly behind the plane and ends on or ahead of it. Interpolate between the two recorded positions by the fraction of total normal displacement needed to reach the plane. The result is a time in ticks and two signed offsets in metres, right and up. A crossing outside the rim consumes the attempt. A later reverse crossing cannot undo it.
 
 Use `run_trial(region, id, tape)` for a full replay or `trial_tick` to update a post and book in place. Points fall from 100 at the centre to 20 on the rim in proportion to squared distance. Only a completed delivery earns a badge. Even an unranked flight can earn a full delivery score.
+
+## Race clocks
+
+Call `compare_trials(pilot, rival)` with two `Trial` values for the same chart and job. The rival must have completed the route. The returned verdict is 0 for racing, 1 for a win, 2 for a loss, 3 for a tie, 4 for an unsuccessful landing or delivery and 5 for an incompatible pair. Only read the first `count` entries of `marks`.
+
+Legs start at one. Gates 1–3 are ring crossings, including misses, rounded to the nearest millisecond. Gate 4 is the delivery tick. Subtract the rival’s clock from the pilot’s at each mark to get `gap_ms`. Its change since the previous mark gives `sector_ms`, with a negative value indicating a gain. The stamp margin counts points earned up to that mark.
+
+## Listening to a flight
+
+For each tick, save `post.elapsed` before calling `trial_tick`. Pass the updated post, updated book and saved tick to `radio_cue`. A zero result means silence. For a text feed, use `cue_name` with a nonzero result. To play the cue, request its full length with `voice_frames` and render consecutive slices with `voice_pcm`. See the [sound bank](wasm.md#sound-bank) for sample formats and voice numbers.
+
+Call `sound_mix(region, post, mask)` with the latest controls to get six channels. Give each channel an independent looping playhead, even the two fans that share the same source. Over one output sample, advance each playhead by `rate × sample_rate() / output_rate` source samples. Wrap at the end of the buffer. Interpolate between adjacent source samples when the playhead lies between them. Smooth gain and pan changes over several output buffers. Pause the mixer on a seek and re-read the levels when the new flight is ready.

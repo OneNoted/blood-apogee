@@ -91,13 +91,13 @@ function tone(id,hz) {
 }
 
 try {
-    for(let id=1;id<=17;id++) render(id)
+    for(let id=1;id<=20;id++) render(id)
     assert(tone(1,84)>.22 && tone(1,168)>.10 && tone(1,84)>tone(1,80)*20)
     assert(tone(5,120)>.2 && tone(5,240)>.07)
     assert(tone(8,987.767)>tone(7,987.767)*25)
     assert(tone(12,1174.66)>tone(11,1174.66)*25)
-    for(const id of [1,2,4,8,12,14]) checkWave(id)
-    console.log(`${frames} samples across 17 voices, peak ${largest.toFixed(3)}, ${compared} native WAV samples verified.`)
+    for(const id of [1,2,4,8,12,14,18,19,20]) checkWave(id)
+    console.log(`${frames} samples across 20 voices, peak ${largest.toFixed(3)}, ${compared} native WAV samples verified.`)
 } finally {
     rmSync(scratch,{recursive:true,force:true})
 }

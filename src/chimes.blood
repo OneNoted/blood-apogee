@@ -38,6 +38,9 @@ fn call_sample(voice: u64, at: u64) -> f64 {
         LIMIT_CUE => tine(t, 246.94, 0.36) + 0.9 * tine(t - 0.20, 146.83, 0.48),
         WARN_CUE => tine(t, 493.88, 0.19) + tine(t - 0.28, 493.88, 0.19),
         READY_CUE => tine(t, 440.0, 0.25) + tine(t - 0.16, 587.33, 0.34),
+        BRAKE_CUE => tine(t, 392.0, 0.13) + tine(t - 0.15, 392.0, 0.13),
+        ALIGN_CUE => tine(t, 523.25, 0.42) + 0.75 * tine(t - 0.1, 659.255, 0.4),
+        DANGER_CUE => tine(t, 311.13, 0.20) + tine(t - 0.16, 233.08, 0.34),
         _ => 0.0,
     }
 }
@@ -48,7 +51,7 @@ pub fn sample_rate() -> u32 { SAMPLE_RATE.to_u32() }
 @export
 pub fn voice_frames(id: u32) -> u32 {
     let voice = id.to_u64()
-    if voice == 0 || voice > READY_CUE { return 0u32 }
+    if voice == 0 || voice > DANGER_CUE { return 0u32 }
     if voice <= HUM_VOICE { return LOOP_SIZE.to_u32() }
     if voice == DONE_CUE || voice == GOLD_CUE { return (SAMPLE_RATE * 3 / 2).to_u32() }
     (SAMPLE_RATE * 3 / 4).to_u32()

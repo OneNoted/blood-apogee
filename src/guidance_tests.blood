@@ -1,0 +1,75 @@
+namespace apogee
+
+test "a manual approach rings for braking and then alignment without repeating a held state" {
+    let tape = controls("r50w780s170f260")?
+    let row = [0.0; 80]
+    let book = [0.0; 170]
+    let display = [0.0; 24]
+    let dial = [0.0; 9]
+    let out = [0.0; 26]
+    let since = 0u32
+    let brake = 0u64
+    let aligned = 0u64
+    for tick in [780u64, 830u64, 841u64, 851u64, 900u64, 990u64, 1000u64, 1232u64] {
+        assert trial_flight(27u32, 0u32, tape[0..tick], mut row, mut book) == API_OK
+        let mask = tape[tick - 1].to_u32()
+        assert deck(row.view_of(), mask, mut display) == API_OK
+        assert flight_audio(row.view_of(), book.view_of(), display.view_of(), since, mask, 1u32, mut dial, mut out) == API_OK
+        if out[0] == BRAKE_CUE.to_f64() { brake += 1; assert display[11] == 1.0 && display[12] == 0.0 }
+        if out[0] == ALIGN_CUE.to_f64() { aligned += 1; assert display[12] == 1.0 }
+        if tick == 1232 { assert out[0] == DONE_CUE.to_f64() }
+        since = tick.to_u32()
+    }
+    assert brake == 1 && aligned == 1
+}
+
+test "a warning cannot chatter when the trace flickers near a hazard" {
+    let dial = [0.0; 9]
+    let row = [0.0; 80]
+    let book = [0.0; 170]
+    let display = [0.0; 24]
+    let out = [0.0; 26]
+    let tape = controls("r160")?
+    let since = 0u32
+    for tick in [2u64, 3u64, 4u64, 12u64, 105u64, 120u64, 125u64] {
+        assert trial_flight(27u32, 0u32, tape[0..tick], mut row, mut book) == API_OK
+        display[23] = flag(tick == 3 || tick == 12 || tick == 105 || tick == 125)
+        assert flight_audio(row.view_of(), book.view_of(), display.view_of(), since, 16u32, 1u32, mut dial, mut out) == API_OK
+        assert (out[0] == DANGER_CUE.to_f64()) == (tick == 3 || tick == 125)
+        since = tick.to_u32()
+    }
+}
+
+test "seeks and fast playback skip repeated alerts while a fast finish still chimes" {
+    let tape = controls("r75w780s170f320")?
+    let row = [0.0; 80]
+    let book = [0.0; 170]
+    let display = [0.0; 24]
+    let dial = [0.0; 9]
+    let out = [0.0; 26]
+    assert trial_flight(27u32, 0u32, tape[0..410], mut row, mut book) == API_OK
+    assert flight_audio(row.view_of(), book.view_of(), display.view_of(), 370u32, 1u32, 1u32, mut dial, mut out) == API_OK
+    assert out[0] == CENTRE_CUE.to_f64()
+    display[23] = 1.0
+    assert flight_audio(row.view_of(), book.view_of(), display.view_of(), 410u32, 1u32, 1u32, mut dial, mut out) == API_OK
+    assert out[0] == 0.0
+    assert flight_audio(row.view_of(), book.view_of(), display.view_of(), 370u32, 1u32, 4u32, mut dial, mut out) == API_OK
+    assert out[0] == 0.0
+    assert trial_flight(27u32, 0u32, tape.view_of(), mut row, mut book) == API_OK
+    assert flight_audio(row.view_of(), book.view_of(), display.view_of(), 410u32, 32u32, 12u32, mut dial, mut out) == API_OK
+    assert out[0] == GOLD_CUE.to_f64()
+}
+
+test "invalid guidance data does not corrupt alert memory or playback levels" {
+    let row = [0.0; 80]
+    let book = [0.0; 170]
+    let display = [0.0; 24]
+    let dial = [0.0; 9]
+    let out = [77.0; 26]
+    assert trial_flight(27u32, 0u32, b"", mut row, mut book) == API_OK
+    assert flight_audio(row.view_of(), book.view_of(), display[0..23], 0u32, 0u32, 1u32, mut dial, mut out) == BAD_BUFFER
+    assert flight_audio(row.view_of(), book.view_of(), display.view_of(), 0u32, 0u32, 3u32, mut dial, mut out) == BAD_RANGE
+    display[12] = 2.0
+    assert flight_audio(row.view_of(), book.view_of(), display.view_of(), 0u32, 0u32, 1u32, mut dial, mut out) == BAD_FRAME
+    assert dial[0] == 0.0 && out[0] == 77.0 && out[25] == 77.0
+}
