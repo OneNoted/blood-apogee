@@ -53,6 +53,11 @@ fn revise(mut b: Logbook, line: str) fails { Invalid } {
         return
     }
     if b.post.result != ACTIVE { fail Invalid { why: "use undo or retry after a finished flight" } }
+    if line == "auto" || line == "demo" {
+        let legs = if line == "auto" { 1u64 } else { b.post.job.count }
+        assist(mut b, legs)?
+        return
+    }
     let extra = controls(line)?
     let m = b.post
     let cell = Cell {}

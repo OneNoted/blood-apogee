@@ -56,3 +56,9 @@ Six means no pad. Position uses x east, y elevation, z south. Angles in the prim
 ## Plan a corridor
 
 `flight_path(row, count, destination, output, 270)` computes a [clearance profile](engine.md) from the current position to any landing ground, using the current payload. The first ten doubles give the waypoint count, length, half-width, highest surface, spacing, climb gradient, descent gradient, clearance margin, unit direction x and unit direction z. Each following group of four holds waypoint x, recommended elevation, z and the local floor. Read only the indicated number of waypoints.
+
+## Ask for a control tape
+
+`guide_flight(row, count, legs, output, capacity)` flies one to five deliveries in a copy of a live frame. It returns a byte count and writes one input mask per tick. The underlying row never changes. A zero return leaves the destination alone and means an invalid request, insufficient capacity or an unsuccessful demonstration. Provide 18,000 bytes for the longest possible run. Advance through the resulting bytes with `advance_flight`. Discard the unused suffix when a pilot intervenes. Request a fresh plan from the new live position.
+
+Guidance anticipates yaw response and the time needed to brake. It selects a loaded climb profile, slows before the pad and reserves enough charge for a chain of stops without chargers. This is a steering heuristic. A refusal does not establish that the job is impossible.

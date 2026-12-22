@@ -15,6 +15,7 @@ fn usage() -> str {
     help.push("\n  apogee load FILE [SCRIPT|--json|--tape]    inspect a log or extend the flight")
     help.push("\n  apogee resume FILE                return to the cockpit")
     help.push("\n  apogee jobs                       list available contracts")
+    help.push("\n  apogee director SEED JOB [--tape|--json]    fly a demonstration")
     help.push("\n  apogee post SEED JOB SCRIPT [--json]    fly a timed delivery")
     help.push("\n  apogee fly SEED SCRIPT [--csv|--json]    fly the courier from Spar Quay")
     help.push("\nControl chords use w thrust, s brake, a/d turn, r rise, f descend, x reverse and . coast.")
@@ -46,6 +47,10 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
     }
     if cmd == "pads" && (std.sys.Env.arg(2) ?? "") == "--json" && std.sys.Env.arg(3) is std.Option.None {
         return std.json.encode(a)
+    }
+    if cmd == "director" && std.sys.Env.arg(4) is std.Option.None {
+        let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
+        return director_report(a, id, std.sys.Env.arg(3) ?? "")?
     }
     if cmd == "cockpit" && std.sys.Env.arg(4) is std.Option.None {
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?

@@ -25,3 +25,7 @@ run = ["mkdir -p build", "transfusion build apogee.main --target wasm32-unknown-
 [tasks.differential]
 depends = ["wasm"]
 run = "node tools/differential.mjs"
+
+[tasks.test-director]
+depends = ["wasm"]
+run = "node tools/director_checks.mjs"

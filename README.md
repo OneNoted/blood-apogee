@@ -54,6 +54,19 @@ The first job ends at Lark Island. The second brings a signed permit back to Spa
 
 A complete contract earns 250 points per delivery, two per second left and a 100-point bonus for beating or matching the board time. Each landing adds up to 100 more. Half the landing score depends on distance from the centre, a quarter on ground speed and a quarter on sink rate. On chart 27 the example return flight earns 891 points.
 
+## Fly with the director
+
+```sh
+mise run run -- director 27 3
+mise run run -- director 27 0 --tape
+```
+
+The director surveys each remaining leg and flies it using ordinary inputs. See how it banks into a turn, leaves enough room to brake, eases down over a landing circle and tops up before a long stretch without a charger. The compact tape can be flown again with `post`.
+
+In the cockpit, type `route` to see the rest of the approach. Use `auto` to take the next delivery or `demo` for the whole contract. The director tries the route in a copy of the current flight. If the attempt would miss the deadline or hit the terrain, you keep the original position. You can still try a different approach. Use `undo` or `back` to practise the end of a flight yourself.
+
+`mise run test-director` checks all four routes on 256 charts, compares full runs with single-leg guidance and replays the generated inputs independently.
+
 ## Pause between moves
 
 ```sh
