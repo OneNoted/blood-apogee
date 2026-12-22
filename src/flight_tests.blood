@@ -1,0 +1,107 @@
+namespace apogee
+
+fn airborne(a: Reach, pos: Point, vel: Point) -> Craft {
+    let c = at_pad(a, 0)
+    c.position = pos
+    c.velocity = vel
+    c.state = FLYING
+    c.pad = NO_PAD
+    c
+}
+
+fn sim_steps(a: Reach, mut c: Craft, input: Axes, air: Air, count: u64) {
+    let cell = Cell {}
+    for _ in 0..count { step(a, mut cell, mut c, input, air) }
+}
+
+test "the skids stay planted until lift, hover settles, and a descent can dock again" {
+    let a = reach(27)
+    let c = at_pad(a, 0)
+    sim_steps(a, mut c, Axes { drive: 1.0 }, Air {}, 10)
+    assert c.position.z == a.pads[0].z && c.state == DOCKED && c.battery == CAPACITY
+    sim_steps(a, mut c, Axes { lift: 1.0 }, Air {}, 80)
+    assert c.position.y > a.pads[0].y + 10.0 && c.state == FLYING && c.pad == NO_PAD
+    sim_steps(a, mut c, Axes {}, Air {}, 250)
+    assert c.velocity.y.abs() < 0.1 && close(flat_speed(c), 0.0)
+    sim_steps(a, mut c, Axes { lift: -1.0 }, Air {}, 300)
+    assert c.state == DOCKED && c.pad == 0 && c.sink < MAX_SINK
+    assert c.position.y == a.pads[0].y && c.battery < CAPACITY
+}
+
+test "opposite turns mirror lateral velocity and build bank gradually" {
+    let a = reach(27)
+    let left = airborne(a, xyz(0.0, 600.0, 0.0), xyz(0.0, 0.0, -50.0))
+    let right = left
+    let controls = Axes { drive: 1.0, turn: 1.0 }
+    sim_steps(a, mut right, controls, Air {}, 1)
+    assert right.heading > 0.0 && right.heading < 0.01 && right.roll.abs() < 0.2
+    sim_steps(a, mut right, controls, Air {}, 49)
+    controls.turn = -1.0
+    sim_steps(a, mut left, controls, Air {}, 50)
+    assert right.position.x > 3.0 && right.roll > 0.2 && right.heading > 0.3
+    assert close(left.position.x, -right.position.x) && close(left.position.z, right.position.z)
+    assert close(left.roll, -right.roll) && close(left.velocity.x, -right.velocity.x)
+}
+
+test "the air mass moves a hovering courier, while braking fights the drift" {
+    let a = reach(17)
+    let wind = Air { flow: xyz(12.0, 4.0, -2.0) }
+    let c = airborne(a, xyz(0.0, 500.0, 0.0), Point {})
+    let held = c
+    sim_steps(a, mut c, Axes {}, wind, 160)
+    sim_steps(a, mut held, Axes { brake: true }, wind, 160)
+    assert c.position.x > 16.0 && c.position.y > 501.0 && c.position.z < -0.5
+    assert held.position.x.abs() < 2.0 && flat_speed(held) < 1.0
+}
+
+test "load increases consumption and reduces acceleration" {
+    let a = reach(17)
+    let empty = airborne(a, xyz(0.0, 500.0, 0.0), Point {})
+    let full = empty
+    let input = Axes { drive: 1.0, lift: 1.0 }
+    sim_steps(a, mut full, input, Air { load: 1.0 }, 100)
+    sim_steps(a, mut empty, input, Air {}, 100)
+    assert flat_speed(empty) > flat_speed(full) && empty.position.y > full.position.y
+    assert empty.battery > full.battery && flat_speed(empty) > 18.0
+}
+
+test "fast horizontal contact and excessive sink both wreck a landing" {
+    let a = reach(83)
+    for vel in [xyz(27.0, -2.0, 0.0), xyz(0.0, -26.0, 0.0)] {
+        let c = airborne(a, above(a.pads[0], 0.02), vel)
+        sim_steps(a, mut c, Axes {}, Air {}, 1)
+        assert c.state == HARD_LANDING && close(c.position.y, a.pads[0].y)
+        let frozen = c
+        sim_steps(a, mut c, Axes { lift: 1.0 }, Air {}, 20)
+        assert c.ticks == frozen.ticks && c.battery == frozen.battery
+    }
+}
+
+test "a soft touchdown outside a marked pad is still off field" {
+    let a = reach(27)
+    let p = above(a.pads[1], 0.01)
+    p.x += PAD_RADIUS + 0.5
+    let c = airborne(a, p, xyz(0.0, -1.0, 0.0))
+    sim_steps(a, mut c, Axes {}, Air {}, 1)
+    assert c.state == TERRAIN
+}
+
+test "a powerless craft falls, hits the lake and never crosses below it" {
+    let a = reach(27)
+    let c = airborne(a, xyz(0.0, 44.0, 0.0), Point {})
+    c.battery = 0.0
+    sim_steps(a, mut c, Axes { lift: 1.0 }, Air {}, 200)
+    assert c.battery == 0.0 && c.state == WATER
+    assert c.position.y == LAKE && c.ticks < 200
+}
+
+test "a boundary exit clips to the chart, including the airspace ceiling" {
+    let a = reach(2)
+    let c = airborne(a, xyz(EDGE - 0.1, 980.0, 0.0), xyz(40.0, 0.0, -12.0))
+    sim_steps(a, mut c, Axes {}, Air {}, 1)
+    assert c.state == LOST && close(c.position.x, EDGE)
+    assert c.position.z > -0.10 && c.position.z < 0.0
+    let top = airborne(a, xyz(0.0, ROOF - 0.01, 0.0), xyz(0.0, 10.0, 0.0))
+    sim_steps(a, mut top, Axes {}, Air {}, 1)
+    assert top.state == LOST && close(top.position.y, ROOF)
+}

@@ -1,6 +1,6 @@
 # Apogee
 
-Pilot's charts for the mountain post in the Kitefall Range. A sheltered lake lies between the mail sheds at Spar Quay and the weather bell at Old Chime. Six landing grounds serve the basin. Apogee builds the landscape, measures crossings and exports elevation profiles in Blood.
+Fly a twin-rotor courier for the mountain post in the Kitefall Range. A sheltered lake lies between the mail sheds at Spar Quay and the weather bell at Old Chime. Six landing grounds serve the basin. Apogee is a three-dimensional flight engine and pilot’s atlas written in Blood.
 
 ## Open a chart
 
@@ -21,6 +21,22 @@ mise run run -- profile 27 0 1 --csv
 Choose a seed from 0 to 65535. Each chart spans 4.8 km. North is up. The symbols run from lake (~) through low ground (. :) to the highest peaks (^ #). Digits mark the closest printed cells to the landing grounds. Use `pads` for their exact positions.
 
 The first crossing on every chart is 960 metres north from Spar Quay to Lark Island. On chart 27 the run from Ash Crane to Old Chime is 1,375 metres on a bearing of 82 degrees. The highest sample is 433 metres.
+
+## Fly the courier
+
+```sh
+mise run run -- fly 27 r50w780s170f260
+mise run run -- fly 27 "r50 wr50 wd80 s70" --json
+mise run run -- fly 27 r50w350s150f650 --csv
+```
+
+The first flight lifts from Spar Quay for one second, accelerates north for 15.6 seconds, brakes over the island and eases down. Touchdown comes at tick 1232, just over two metres from the centre of the landing circle. The last flight stops too early and lands off the field.
+
+Each group of keys ends in a tick count. There are 50 ticks per second. Use **w** for thrust, **s** for braking, **x** for reverse, **a/d** for left/right and **r/f** for climb/descent. A dot releases the controls. Hold several keys at once with a chord like `wr30`. A script can span up to six minutes.
+
+Raise the collective before trying to move. The flight computer holds altitude in still air and softens descent near the ground. Allow room to brake. Touch down inside a 46-metre circle at up to 10 m/s horizontal speed and 4.5 m/s sink, banked at most 0.42 radians. A landing outside the circle, a water strike or leaving the chart ends the flight. The ceiling is 1,100 metres.
+
+Use `--json` for the final craft state or `--csv` for every frame through first impact. In CSV the `frame` column counts all commands, including time spent parked. The craft counts active flight ticks. Angles are in radians clockwise from north for heading, right bank positive and nose down positive. The engine tracks a point at skid height. The console uses calm air and an empty hold.
 
 ## Use the terrain
 

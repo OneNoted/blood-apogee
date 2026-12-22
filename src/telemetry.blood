@@ -1,0 +1,50 @@
+namespace apogee
+
+pub fn condition(c: Craft) -> str {
+    if c.state == DOCKED { return "Docked at ${station(c.pad)}" }
+    if c.state == FLYING {
+        if c.battery <= 0.0 { return "Power lost" }
+        return "Airborne"
+    }
+    if c.state == TERRAIN { return "Terrain strike" }
+    if c.state == HARD_LANDING { return "Hard landing" }
+    if c.state == WATER { return "In the lake" }
+    "Outside the chart"
+}
+
+fn instruments(a: Reach, c: Craft) -> str {
+    let x = c.position.x
+    let north = -c.position.z
+    let agl = c.position.y - surface(a, x, c.position.z).height
+    let out = "${condition(c)}   /   chart ${a.seed}   /   tick ${c.ticks} at $HZ Hz"
+    out.push("\nEast ${x.round().to_i64()} m   North ${north.round().to_i64()} m   Altitude ${c.position.y.round().to_i64()} m   Clearance ${agl.round().to_i64()} m")
+    out.push("\nHeading ${heading_degrees(c)}   Speed ${flat_speed(c).round().to_i64()} m/s   Climb ${c.velocity.y.round().to_i64()} m/s")
+    out.push("\nTrack ${c.metres.round().to_u64()} m   Battery ${(100.0 * c.battery / CAPACITY).round().to_u64()}%")
+    if c.state == FLYING {
+        let pad = closest_pad(a, x, c.position.z)
+        let dest = a.pads[pad]
+        out.push("\nNearest ${station(pad)}   ${distance_xz(c.position, dest).round().to_u64()} m   Bearing ${bearing(c.position, dest)}")
+    }
+    out
+}
+
+fn telemeter(c: Craft, input: u8, frame: u64) -> str {
+    let p = c.position
+    let v = c.velocity
+    let out = "\n$frame,${input.to_u64()},${c.state},${c.pad},${p.x},${p.y},${p.z},${v.x},${v.y},${v.z}"
+    out.push(",${c.heading},${c.roll},${c.pitch},${c.yaw_rate},${c.collective},${c.battery},${c.metres}")
+    out
+}
+
+fn telegraph(a: Reach, tape: [u8]) -> str {
+    let c = at_pad(a, 0)
+    let cell = Cell {}
+    let out = "frame,input,state,pad,x,y,z,vx,vy,vz,heading,roll,pitch,yaw_rate,collective,battery,metres"
+    out.push(telemeter(c, 0u8, 0))
+    for i in 0..tape.len() {
+        step(a, mut cell, mut c, sticks(tape[i]), Air {})
+        out.push(telemeter(c, tape[i], i + 1))
+        if c.state > FLYING { break }
+    }
+    out
+}

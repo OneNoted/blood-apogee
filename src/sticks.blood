@@ -1,0 +1,89 @@
+namespace apogee
+
+const DRIVE: u8 = 1u8
+const BRAKE: u8 = 2u8
+const LEFT: u8 = 4u8
+const RIGHT: u8 = 8u8
+const RISE: u8 = 16u8
+const SINK: u8 = 32u8
+const REVERSE: u8 = 64u8
+const MAX_TICKS: u64 = 18000
+
+fn control_bit(key: u8) -> u8 {
+    if key == 'w' { return DRIVE }
+    if key == 's' { return BRAKE }
+    if key == 'a' { return LEFT }
+    if key == 'd' { return RIGHT }
+    if key == 'r' { return RISE }
+    if key == 'f' { return SINK }
+    if key == 'x' { return REVERSE }
+    0u8
+}
+
+pub fn compatible(mask: u8) -> bool {
+    if mask & 128u8 != 0u8 { return false }
+    if mask & (LEFT | RIGHT) == (LEFT | RIGHT) { return false }
+    if mask & (RISE | SINK) == (RISE | SINK) { return false }
+    let engine = mask & (DRIVE | REVERSE | BRAKE)
+    engine == 0u8 || engine == DRIVE || engine == REVERSE || engine == BRAKE
+}
+
+fn stick(mask: u8, pos: u8, neg: u8) -> f64 {
+    if mask & pos != 0u8 { return 1.0 }
+    if mask & neg != 0u8 { return -1.0 }
+    0.0
+}
+
+pub fn sticks(mask: u8) -> Axes {
+    Axes {
+        drive: stick(mask, DRIVE, REVERSE), turn: stick(mask, RIGHT, LEFT),
+        lift: stick(mask, RISE, SINK), brake: mask & BRAKE != 0u8,
+    }
+}
+
+fn digit(key: u8) -> bool { key >= '0' && key <= '9' }
+
+pub fn controls(script: str) -> Vec<u8> fails { Invalid } {
+    let tape: Vec<u8> = []
+    let i = 0u64
+    while i < script.len() {
+        let start = i
+        let key = script.byte(i)
+        if key == ' ' || key == '\n' || key == '\t' || key == '\r' {
+            i += 1
+            continue
+        }
+        let mask = 0u8
+        if key == '.' { i += 1 }
+        else {
+            while i < script.len() && !digit(script.byte(i)) {
+                let bit = control_bit(script.byte(i))
+                if bit == 0u8 || (mask & bit) != 0u8 || !compatible(mask | bit) {
+                    fail Invalid { why: "unknown or conflicting control at byte ${i + 1}" }
+                }
+                mask |= bit
+                i += 1
+            }
+        }
+        if i == start { fail Invalid { why: "missing controls at byte ${i + 1}" } }
+        let count = 0u64
+        while i < script.len() && digit(script.byte(i)) {
+            count = 10 * count + script.byte(i).to_u64() - 48
+            if count > MAX_TICKS - tape.len() { fail Invalid { why: "flight exceeds $MAX_TICKS ticks" } }
+            i += 1
+        }
+        if count == 0 { fail Invalid { why: "expected a positive tick count after the controls at byte ${start + 1}" } }
+        for _ in 0..count { tape.push(mask) }
+    }
+    tape
+}
+
+pub fn follow(a: Reach, tape: [u8]) -> Craft {
+    let c = at_pad(a, 0)
+    let cell = Cell {}
+    for i in 0..tape.len() {
+        step(a, mut cell, mut c, sticks(tape[i]), Air {})
+        if c.state > FLYING { break }
+    }
+    c
+}
