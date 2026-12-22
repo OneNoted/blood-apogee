@@ -21,6 +21,12 @@ void main(){
         colour=vec4(base,detail);
         return;
     }
+    if(surface==11||surface==12){
+        float dist=length(eye[3].xyz-where);
+        float layer=1.-exp(-dist*.00019*(1.+weather.x));
+        colour=vec4(mix(base,vec3(.69,.85,.86),layer),1.);
+        return;
+    }
     vec3 n=normalize(cross(dFdx(where),dFdy(where)));
     vec3 light=normalize(vec3(.64,.81,-.32));
     vec3 toEye=eye[3].xyz-where;

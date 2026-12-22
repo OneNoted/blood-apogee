@@ -8,10 +8,12 @@ const clock = seconds => `${Math.floor(seconds / 60)}:${pad(Math.floor(seconds %
 const visible = (id, yes) => { el(id).hidden = !yes }
 const show = id => document.querySelectorAll("body>section").forEach(s => { s.hidden = s.id !== id })
 
-function offer(board, seed, job, best, carry) {
+function offer(board, seed, job, best, carry, record) {
     const card = board.jobs[job]
     text("chart-number", pad(seed, 4))
-    text("rank", `Job ${pad(job+1)} / ${pad(board.jobs.length)} · ${card.level}`)
+    const [rank,score] = (record || "0/0").split("/").map(Number)
+    const stamp = board.badges[rank] && rank ? `★ ${board.badges[rank]} ${score}` : card.level
+    text("rank", `Job ${pad(job+1)} / ${pad(board.jobs.length)} · ${stamp}`)
     text("job-name", card.name)
     text("notice", card.notice)
     text("stops", card.legs.length === 1 ? "1 stop" : `${card.legs.length} stops`)
@@ -77,7 +79,26 @@ function beacon(frame, rig) {
     put(node,clamp(position * innerWidth,55,innerWidth - 113),clamp(y,high,innerHeight * .58))
 }
 
-function instruments(engine, board, rig, state) {
+function stampGauge(engine, path) {
+    const { frame, stamps } = engine
+    const next = stamps[6], start = frame[5]*3
+    const k = 26+10*(next-1)
+    const recent = next > start && frame[3]-stamps[k] < 55
+    const show = path && !frame[4] && frame[63] >= 215 && (stamps[10] || recent)
+    visible("stamp-strip",!!show)
+    if (!show) return
+    const pips = el("ink").children
+    for (let i=0;i<3;i++) {
+        const id = start+i
+        pips[i].className = id===next ? "due" : id>next ? "" : stamps[29+10*id] ? "taken" : "miss"
+    }
+    const dy = Math.round(stamps[13])
+    const offset = Math.abs(dy)<2 ? "Level" : (dy>0 ? "↑ " : "↓ ")+Math.abs(dy)+" m"
+    const points = stamps[k+3]
+    text("seal", recent ? (points ? `+${points} pts` : "Missed") : `Ring ${offset}`)
+}
+
+function instruments(engine, board, rig, state, path) {
     const { frame, deck } = engine
     const current = board.fields[frame[55]]
     const complete = frame[4] !== 0
@@ -109,6 +130,7 @@ function instruments(engine, board, rig, state) {
         const target = frame[63] < 120 ? local : "Aim " + angle(weather[13])
         text("steer",dock ? "Aloft " + angle(heading) : target)
     }
+    stampGauge(engine,path)
     beacon(frame,rig)
     visible("landing",!complete && frame[7] === 1 && frame[63] < 215)
     if (!el("landing").hidden) reticle(deck)
@@ -212,6 +234,11 @@ function summary(engine, board, logKind) {
         field.append(amount)
         box.append(field)
     }
+    const { stamps } = engine
+    visible("stamps", !!stamps[6])
+    text("stamp-count",`Sky stamps · ${stamps[7]}/${stamps[5]}`)
+    text("stamp-score",(stamps[9] ? board.badges[stamps[9]]+" · " : "")+stamps[8]+" pts")
+    el("stamps").dataset.medal = stamps[9]
     el("receipts").replaceChildren()
     for (let i = 0; i < frame[5]; i++) {
         const k = 25 + i * 6

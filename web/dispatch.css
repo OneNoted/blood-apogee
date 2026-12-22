@@ -147,6 +147,24 @@ kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889;
 .summary-metrics { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px dashed #07363a66; border-bottom: 1px dashed #07363a66; margin-bottom: 12px }
 .summary-metrics b { display: block; font-size: 1.14rem }
 .summary-metrics span, #receipts { font: .83rem/1.6 var(--mono) }
+#stamps {
+    background: #e7e6cb;
+    border-left: 4px solid #267272;
+    color: #195762;
+    border-radius: 4px;
+    padding: 8px 10px;
+    font: bold .83rem/1.3 var(--mono);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+}
+#stamps[data-medal="1"] { background: #f3dbc1; color: #7d3b20; border-color: #b16740 }
+#stamps[data-medal="2"] { background: #d3e2e8; color: #2e505a; border-color: #7098a8 }
+#stamps[data-medal="3"] { background: #ffe294; color: #69380f; border-color: #ee8c2f }
+@media (max-width: 410px), (max-height: 555px) {
+    #stamps { padding: 4px 5px; font-size: .72rem; margin-bottom: 4px }
+}
 #receipts div { display: flex; justify-content: space-between; gap: 6px }
 #log-buttons { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 18px }
 #log-buttons .primary { grid-column: span 2 }

@@ -36,7 +36,7 @@ function renderer(canvas, e, shaders) {
 
     const camera = e.blood_alloc(60 * 4, 8)
     const capacity = Math.max(e.landscape_words(), e.forest_words(), e.settlement_words(),
-        e.cloud_words(), e.courier_words(), e.mark_words(), e.storm_words())
+        e.cloud_words(), e.courier_words(), e.mark_words(), e.storm_words(), e.ring_words())
     const scratch = e.blood_alloc(capacity * 4, 8)
     const rig = new Float32Array(e.memory.buffer, camera, 60)
     const skyData = new Float32Array(40)
@@ -55,7 +55,7 @@ function renderer(canvas, e, shaders) {
         return { vao, buffer, count: 0 }
     }
 
-    const rain = mesh()
+    const rain = mesh(), rings = mesh()
     const range = mesh(), villages = mesh(), woods = mesh(), cloud = mesh(), marks = mesh(), craft = mesh()
     function upload(obj, n, dynamic = false) {
         if (!n || n > capacity || n % 18) throw Error("Incomplete triangle data")
@@ -88,7 +88,7 @@ function renderer(canvas, e, shaders) {
         chart = seed
     }
 
-    function paint(frame, seed, time, { mode, yaw, tilt, zoom, path, inset }, weather) {
+    function paint(frame, seed, time, { mode, yaw, tilt, zoom, path, inset }, weather, book) {
         skyData.set(weather)
         if (mode === 3) skyData.fill(0,7,11)
         prepare(seed)
@@ -98,6 +98,8 @@ function renderer(canvas, e, shaders) {
         if (error) throw Error("Cannot place camera")
         const n = mode < 3 ? e.waymarks(frame, 80, time, +path, scratch, capacity) : 0
         if (n) upload(marks, n, true)
+        const count = mode < 3 && path ? e.ring_mesh(frame, 80, book, e.stamp_words(), scratch, capacity) : 0
+        if (count) upload(rings, count, true)
         const drops = mode === 3 ? 0 : e.precipitation(frame, 80, camera, 60, time, scratch, capacity)
         if (drops) upload(rain, drops, true)
         const visible = mode !== 1 && mode !== 3
@@ -126,6 +128,7 @@ function renderer(canvas, e, shaders) {
         draw(woods)
         if (mode !== 3) draw(cloud)
         if (n) draw(marks)
+        if (count) draw(rings)
         if (visible) {
             gl.uniformMatrix4fv(scene.model, false, rig, 16, 16)
             gl.uniform1i(scene.airframe, 1)

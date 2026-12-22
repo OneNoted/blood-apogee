@@ -6,7 +6,7 @@ import { native } from "./engine.mjs"
 
 const saveShots = process.argv.includes("--shots")
 const group = process.argv.find(arg => arg.startsWith("--group="))?.slice(8)
-const cases = { layout, flight, archive, tour, weather }
+const cases = { layout, flight, archive, tour, weather, stamps }
 
 for (const [name, run] of Object.entries(cases)) {
     if (group && name !== group) continue
@@ -129,6 +129,7 @@ async function flight({ draw, read, open, press, snap, hold, ticks, evaluate }) 
     await hold("f",260)
     assert.equal(await read("log-title"),"Delivered")
     assert.match(await read("summary"),/^526 points/)
+    assert.equal(await read("stamp-score"),"Silver · 225 pts")
     assert.match(await read("summary-metrics"),/24\.64 s/)
     await snap("delivered")
     await open("replay-start")
@@ -146,6 +147,7 @@ async function flight({ draw, read, open, press, snap, hold, ticks, evaluate }) 
     assert.match(await read("summary-metrics"),/11\.60 s/)
     await open("return")
     assert.equal(await read("best"),"Best 526")
+    assert.match(await read("rank"),/SILVER 225/)
     await open("start")
     await evaluate("document.getElementById('log').dispatchEvent(new Event('close'))")
     await hold("wr",10)
@@ -317,4 +319,53 @@ async function weather({ draw, read, open, press, snap, ticks, evaluate }) {
     await draw(960,540)
     await snap("snow-approach")
     console.log("Squall delivery, drift instrument, dusk replay and flurries verified.",early,late,snow)
+}
+
+async function stamps({ draw, open, read, press, hold, snap, evaluate, navigate, pulse }) {
+    await draw(568,320)
+    await open("start")
+    assert.equal(await read("seal"),"Ring ↑ 34 m")
+    await press("q")
+    assert(await evaluate("document.getElementById('stamp-strip').hidden"))
+    await press("q")
+    await hold("r",75)
+    await hold("w",212)
+    assert.equal(await read("seal"),"Ring Level")
+    await draw(960,545)
+    await snap("first-ring")
+    await draw(568,320)
+    await hold("w",112)
+    assert.equal(await read("seal"),"+100 pts")
+    assert.equal(await evaluate("document.querySelectorAll('#ink .taken').length"),1)
+    await snap("postmark")
+    await hold("w",456)
+    await hold("s",170)
+    await hold("f",320)
+    assert.equal(await read("log-title"),"Delivered")
+    assert.match(await read("summary"),/^523 points/)
+    assert.equal(await read("stamp-count"),"Sky stamps · 3/3")
+    assert.equal(await read("stamp-score"),"Gold · 300 pts")
+    await snap("gold")
+    await open("replay-start")
+    const seek = async mark => evaluate(`(() => {
+        const node = document.getElementById("seek")
+        node.value=${mark}
+        node.dispatchEvent(new Event("input"))
+        pulse()
+        return document.querySelectorAll("#ink .taken").length
+    })()`)
+    assert.equal(await seek(620),2)
+    assert.equal(await seek(120),0)
+    assert.equal(await seek(410),1)
+    await open("takeover")
+    await press("Escape")
+    assert.equal(await read("stamp-count"),"Sky stamps · 1/3")
+    await open("return")
+    await navigate()
+    await pulse()
+    assert.match(await read("rank"),/GOLD 300/)
+    assert.equal(await read("best"),"Best 523")
+    await open("continue")
+    assert.equal(await read("stamp-count"),"Sky stamps · 1/3")
+    console.log("Three manual stamps earned Gold. Replay rewind, takeover and reload retained the right attempts.")
 }

@@ -34,6 +34,20 @@
 .time span:first-child svg { color: var(--gold) }
 .time span:last-child svg { color: var(--mint) }
 .warn { color: #ff9a79 }
+#stamp-strip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 6px;
+    justify-content: space-between;
+    color: #ffdd91;
+    font: bold .76rem/1.2 var(--mono);
+}
+#ink { display: flex; gap: 4px }
+#ink i { width: 10px; height: 10px; border: 1.5px solid #fff9; border-radius: 50% }
+#ink .due { border: 2px solid #ffbd52; transform: scale(1.13) }
+#ink .taken { background: var(--mint); border-color: var(--mint) }
+#ink .miss { border-color: #ff7451; background: linear-gradient(45deg, transparent 39%, #ff7451 40% 60%,transparent 61%) }
 #wind {
     color: #9eedff;
     border-top: 1px solid #fff4e851;
@@ -47,11 +61,15 @@
 #wind span { margin-left: auto }
 #wind svg { height: 15px; width: 15px; fill: currentColor; stroke: transparent }
 @media (max-width: 720px), (max-height: 640px) {
+    #stamp-strip { font-size: .64rem; margin-top: 4px }
+    #ink i { width: 9px; height: 9px }
     #wind { font-size: .64rem; margin-top: 4px; padding-top: 4px; gap: 3px }
     #wind svg { width: 13px; height: 13px }
 }
 @media (max-width: 720px) and (min-height: 641px) {
+    .flight-top:has(#stamp-strip:not([hidden])) .compass { top: 101px }
     .flight-top:has(#wind:not([hidden])) .compass { top: 105px }
+    .flight-top:has(#wind:not([hidden])):has(#stamp-strip:not([hidden])) .compass { top: 121px }
 }
 @media (max-height: 383px) {
     #instruments:has(#landing:not([hidden])) #wind { display: none }

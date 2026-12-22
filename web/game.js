@@ -14,6 +14,7 @@ function play(wasm, shaders, board) {
     const on = (id, fn) => el(id).addEventListener("click", fn)
     const modal = () => document.querySelector("dialog[open]")
     const bestKey = () => `apogee.best.${seed}.${job}`
+    const stampKey = () => `apogee.stamps.${seed}.${job}`
     const store = (key, value) => {
         try {
             if (value == null) localStorage.removeItem(key)
@@ -72,7 +73,7 @@ function play(wasm, shaders, board) {
     function choose(index) {
         job = (index + board.jobs.length) % board.jobs.length
         engine.start(seed, job)
-        offer(board, seed, job, Number(recall(bestKey())), carry)
+        offer(board, seed, job, Number(recall(bestKey())), carry, recall(stampKey()))
         dirty = true
     }
     function home() {
@@ -105,7 +106,7 @@ function play(wasm, shaders, board) {
     function route() {
         camera.path = !camera.path
         el("path").setAttribute("aria-pressed",String(camera.path))
-        toast(camera.path ? "Route marks on" : "Route marks off")
+        toast(camera.path ? "Rings and route marks on" : "Rings and route marks off")
         dirty = true
     }
     function inspect() {
@@ -164,8 +165,13 @@ function play(wasm, shaders, board) {
         resetClock()
     }
     function finish() {
-        if (frame[4] === 1 && !logKind && frame[59] > Number(recall(bestKey()))) {
-            store(bestKey(),frame[59])
+        if (frame[4] === 1 && !logKind) {
+            if (frame[59] > Number(recall(bestKey()))) store(bestKey(),frame[59])
+            const [rank,score] = (recall(stampKey()) || "0/0").split("/").map(Number)
+            const { stamps } = engine
+            if (stamps[9] > rank || (stamps[9] === rank && stamps[8] > score)) {
+                store(stampKey(),stamps[9]+"/"+stamps[8])
+            }
         }
         showLog()
     }
@@ -420,7 +426,7 @@ function play(wasm, shaders, board) {
         const bottom = el("coach").getBoundingClientRect().top
         const inset = mode === 0 ? clamp(1 - bottom / innerHeight, 0, .5) : 0
         const rig = engine.draw(t,{ ...camera, mode, inset })
-        if (view === "flight") instruments(engine,board,rig,state)
+        if (view === "flight") instruments(engine,board,rig,state,camera.path)
         else if (view === "map") atlas(engine,board,rig)
         dirty = false
     }

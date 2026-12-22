@@ -95,7 +95,9 @@ A complete contract earns 250 points per delivery, two per second left and a 100
 
 ## Collect sky stamps
 
-Each leg has three optional rings. Their locations stay fixed if you take a detour. The first forward crossing is final. Pass the centre of your skids through the ring for up to 100 points. A touch on the rim earns 20 and a miss earns zero. All deliveries, elapsed times and regular scores stay the same.
+Each leg has three optional rings. The striped one is next. The three dots below the destination show your progress and the number beside them gives the height correction. Q hides the rings and route marks. The game still scores the flight. The best manual badge for each job and chart appears on its ticket.
+
+Ring positions stay fixed if you take a detour. The first forward crossing is final. Pass the centre of your skids through the ring for up to 100 points. A touch on the rim earns 20 and a miss earns zero. All deliveries, elapsed times and regular scores stay the same.
 
 ```sh
 mise run run -- stamps 27 0 ''
