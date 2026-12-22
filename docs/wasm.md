@@ -95,3 +95,9 @@ Material 0 is the collision mesh. Material 1 is the lake sheet. Its final float 
 `courier(row, count, seconds, buffer, length)` emits the same six-float triangle format in aircraft-local metres. Reserve `courier_words()` floats and use only the count returned. Material 3 is enamel or metal, 4 is luminous and 5 is canopy glass. The skids sit at y = 0. The aircraft points toward negative z and spans 12.89 metres across the wing lights.
 
 Use the second matrix from `camera_rig` to place the aircraft in world coordinates. Elapsed animation seconds turn the fans and pulse the anti-collision lamp. The frame determines cargo size and motor state. Use a constant time to freeze motion and skip the airframe in nose view. Run `mise run test-courier` for dimension, blade, cargo and stopped-motor checks.
+
+## Airfields and the tree line
+
+Allocate a shared scratch buffer for `landscape_words()`, `settlement_words()`, `forest_words()` and `courier_words()` using the largest value times four bytes. Upload the returned word counts from `settlements(seed, ptr, count)` and `forest(seed, ptr, count)` as separate static batches before reusing that storage. Build both only when the chart changes. Material 8 is the fabric on the windsocks. A small displacement based on world x and time makes each stripe follow the next.
+
+The outer gold ring is the 46 m landing boundary. Lights sit outside it. Tall structures, mixed conifers and larches are visual landmarks. Only the terrain and water participate in contact. The windsocks add motion in the calm flight model. Run `mise run test-fields` to check clearances and place sample trunks against vertical traces.

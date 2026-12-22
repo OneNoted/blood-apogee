@@ -1,0 +1,68 @@
+namespace apogee
+
+const TREE_LIMIT: u64 = 3600
+
+fn plantable(a: Reach, x: f64, z: f64, g: Ground) -> bool {
+    if !in_bounds(x, z) || g.water || g.height < LAKE + 6.0 || g.height > 458.0 { return false }
+    if g.dx * g.dx + g.dz * g.dz > 0.62 { return false }
+    if x.abs() < 55.0 && z > 330.0 && z < 1570.0 { return false }
+    let p = a.pads[closest_pad(a, x, z)]
+    square(x - p.x) + square(z - p.z) > 126.0 * 126.0
+}
+
+fn needles(mut v: Batch, mut out: [f32], base: Point, height: f64, width: f64, angle: f64, colour: u64) {
+    let a = radial(base, width, angle)
+    let top = above(base, height)
+    for i in 1..6 {
+        let b = radial(base, width, angle + PI * 0.4 * i.to_f64())
+        facet(mut v, mut out, a, top, b, colour)
+        a = b
+    }
+}
+
+fn evergreen(mut v: Batch, mut out: [f32], p: Point, height: f64, n: u64) {
+    let fall = n % 8 == 3 || n % 17 == 9
+    let tint = (n % 97).to_f64() / 97.0
+    let colour = if fall { blend(0xD36D26, 0xFFD04C, tint) } else { blend(0x155455, 0x34836A, tint) }
+    let turn = (n % 41).to_f64() / 6.0
+    let radius = height * 0.035
+    for i in 0..2 {
+        let t = PI * 0.5 * i.to_f64() + turn
+        let a = radial(above(p, -height * 0.12), radius, t)
+        let b = radial(above(p, -height * 0.12), radius, t + PI)
+        quad(mut v, mut out, a, b, above(b, height * 0.55), above(a, height * 0.55), 0x624837)
+    }
+    needles(mut v, mut out, above(p, height * 0.18), height * 0.58, height * 0.245, turn, colour)
+    let tip = if fall { blend(colour, 0xFFCF68, 0.42) } else { blend(colour, 0x77B54D, 0.32) }
+    needles(mut v, mut out, above(p, height * 0.45), height * 0.55, height * 0.175, turn + 0.24, tip)
+}
+
+fn scatter(mut v: Batch, mut out: [f32], a: Reach) {
+    let count = 0u64
+    v.material = LAND
+    for i in 0..15800 {
+        let x = (field_id(a.seed, i, 337) % 4760).to_f64() - 2380.0
+        let z = (field_id(a.seed + i / 5, 937, i) % 4760).to_f64() - 2380.0
+        let n = field_id(a.seed, i, 194)
+        let u = grid_index(x).floor().to_u64()
+        let w = grid_index(z).floor().to_u64()
+        if swell(a.seed + 712, u, w, 7) + (n % 59).to_f64() / 58.0 < 0.48 { continue }
+        let g = surface(a, x, z)
+        if !plantable(a, x, z, g) { continue }
+        let height = 13.0 + (n % 24).to_f64()
+        evergreen(mut v, mut out, xyz(x, g.height, z), height, n)
+        count += 1
+        if count == TREE_LIMIT { break }
+    }
+}
+
+@export
+pub fn forest_words() -> u32 { 907200u32 }
+
+@export
+pub fn forest(seed: u32, mut out: [f32]) -> u32 {
+    if seed > 65535u32 || out.len() < forest_words().to_u64() { return 0u32 }
+    let v = Batch {}
+    scatter(mut v, mut out, reach(seed.to_u64()))
+    written(v, out.len())
+}

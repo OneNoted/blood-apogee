@@ -41,3 +41,7 @@ run = "node tools/landscape_checks.mjs"
 [tasks.test-courier]
 depends = ["wasm"]
 run = "node tools/courier_checks.mjs"
+
+[tasks.test-fields]
+depends = ["wasm"]
+run = "node tools/field_checks.mjs"

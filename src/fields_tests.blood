@@ -1,0 +1,64 @@
+namespace apogee
+
+test "pad paint follows the true touchdown circle and stays on the apron" {
+    let v = Batch {}
+    let out = [0.0f32; 24000]
+    let p = reach(27).pads[2]
+    apron(mut v, mut out, p, 2)
+    assert v.used > 3500 && v.used < out.len()
+    let rim = false
+    for i in 0..(v.used / 6) {
+        let k = 6 * i
+        let q = xyz(out[k].to_f64(), out[k + 1].to_f64(), out[k + 2].to_f64())
+        let d = distance_xz(p, q)
+        assert d < PAD_RADIUS + 2.0
+        if d < PAD_RADIUS - 0.1 { assert q.y - p.y < 0.23 }
+        if (d - PAD_RADIUS).abs() < 0.001 { rim = true }
+    }
+    assert rim
+}
+
+test "all six field landmarks lie outside the approach disc and inside level terrain" {
+    for s in [0u64, 27u64, 65535u64] {
+        let a = reach(s)
+        for id in 0..PAD_COUNT {
+            let p = landmark_site(a, id)
+            let d = distance_xz(p, a.pads[id])
+            assert d > 65.0 && d < 115.0
+            assert surface(a, p.x, p.z).height == p.y
+            assert station_tint(id) != station_tint((id + 1) % PAD_COUNT)
+        }
+    }
+}
+
+test "trees reject water, airport aprons, cliff faces and the snow line" {
+    let a = reach(27)
+    assert !plantable(a, 0.0, 0.0, surface(a, 0.0, 0.0))
+    assert !plantable(a, 0.0, 1440.0, surface(a, 0.0, 1440.0))
+    assert !plantable(a, 11.0, 1235.0, Ground { height: 130.0, bed: 130.0 })
+    assert !plantable(a, 740.0, 1200.0, Ground { height: 156.0, bed: 156.0, dx: 2.0 })
+    assert !plantable(a, 740.0, 1200.0, Ground { height: 610.0, bed: 610.0 })
+    assert plantable(a, 740.0, 1200.0, Ground { height: 210.0, bed: 210.0 })
+}
+
+test "a pine is a bounded local object with a buried trunk" {
+    let v = Batch {}
+    let out = [0.0f32; 512]
+    let p = xyz(0.0, 100.0, 0.0)
+    evergreen(mut v, mut out, p, 18.0, 37)
+    assert v.used > 120 && v.used <= 432
+    let low = 500.0
+    let high = 0.0
+    for i in 0..(v.used / 6) {
+        let y = out[i * 6 + 1].to_f64()
+        low = low.min(y)
+        high = high.max(y)
+    }
+    assert low < 100.0 && close(high, 118.0)
+}
+
+test "short buffers leave the landscape intact" {
+    let out = [73.0f32; 16]
+    assert settlements(27u32, mut out) == 0u32 && out[0] == 73.0f32
+    assert forest(27u32, mut out) == 0u32 && out[8] == 73.0f32
+}
