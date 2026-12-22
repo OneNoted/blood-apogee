@@ -93,6 +93,20 @@ The first job ends at Lark Island. The second brings a signed permit back to Spa
 
 A complete contract earns 250 points per delivery, two per second left and a 100-point bonus for beating or matching the board time. Each landing adds up to 100 more. Half the landing score depends on distance from the centre, a quarter on ground speed and a quarter on sink rate. On chart 27 the example return flight earns 891 points.
 
+## Collect sky stamps
+
+Each leg has three optional rings. Their locations stay fixed if you take a detour. The first forward crossing is final. Pass the centre of your skids through the ring for up to 100 points. A touch on the rim earns 20 and a miss earns zero. All deliveries, elapsed times and regular scores stay the same.
+
+```sh
+mise run run -- stamps 27 0 ''
+mise run run -- stamps 27 0 r50w780s170f260
+mise run run -- stamps 27 0 r75w780s170f320 --json
+```
+
+On the first crossing the centres are 154 metres above sea level, 34 metres above Spar Quay. The quick ferry earns 225 stamp points and Silver. Spend a little longer climbing for a perfect 300 and Gold. In the cockpit use `stamps` before takeoff for gate positions, or after a crossing for a breakdown with time, rightward error and height error. Try the same command after `resume` to score an old log.
+
+Complete the delivery with at least half the rings collected for Bronze. Average 65 points per ring including misses for Silver. Collect every ring and average 90 for Gold.
+
 ## Read the wind along a route
 
 ```sh

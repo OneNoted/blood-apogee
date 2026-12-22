@@ -1,0 +1,103 @@
+namespace apogee
+
+pub copy struct Trial {
+    post: Post,
+    book: StampBook,
+}
+
+pub fn trial_tick(a: Reach, mut cell: Cell, mut m: Post, mut book: StampBook, mask: u8) {
+    if m.result != ACTIVE { return }
+    let from = m.craft.position
+    let leg = m.delivered
+    post_tick(a, mut cell, mut m, mask)
+    record_pass(mut book, leg, from, m.craft.position, m.elapsed)
+}
+
+pub fn run_trial(a: Reach, id: u64, tape: [u8]) -> Trial {
+    let m = new_post(a, id)
+    let book = filed_rings(a, m.job)
+    let cell = Cell {}
+    for i in 0..tape.len() {
+        trial_tick(a, mut cell, mut m, mut book, tape[i])
+        if m.result != ACTIVE { break }
+    }
+    Trial { post: m, book: book }
+}
+
+pub fn badge(t: Trial) -> u64 {
+    if t.post.result != COMPLETE { return 0 }
+    let b = t.book
+    if b.hits == b.count && b.points >= 90 * b.count { return 3 }
+    if b.points >= 65 * b.count { return 2 }
+    if b.hits * 2 >= b.count { return 1 }
+    0
+}
+
+pub fn badge_name(rank: u64) -> str {
+    match rank {
+        1 => "Bronze",
+        2 => "Silver",
+        3 => "Gold",
+        _ => "Unranked",
+    }
+}
+
+struct StampEntry {
+    ring: Ring,
+    cut: Impression,
+}
+
+struct StampReport {
+    id: u64,
+    seed: u64,
+    result: u64,
+    elapsed: u64,
+    deliveries: u64,
+    next: u64,
+    hits: u64,
+    points: u64,
+    badge: u64,
+    entries: Vec<StampEntry>,
+}
+
+fn stamp_json(seed: u64, t: Trial) -> str {
+    let entries: Vec<StampEntry> = []
+    for i in 0..t.book.count {
+        entries.push(StampEntry { ring: t.book.rings[i], cut: t.book.cuts[i] })
+    }
+    std.json.encode(StampReport {
+        id: t.post.job.id, seed: seed, result: t.post.result, elapsed: t.post.elapsed,
+        deliveries: t.post.delivered, next: t.book.next, hits: t.book.hits,
+        points: t.book.points, badge: badge(t), entries: entries,
+    })
+}
+
+fn stamp_line(i: u64, g: Ring, cut: Impression) -> str {
+    let out = "Ring ${i + 1}   "
+    if cut.tick == 0.0 {
+        out.push("East ${g.centre.x.round().to_i64()}   North ${(-g.centre.z).round().to_i64()}")
+        out.push("   Elevation ${g.centre.y.round().to_u64()} m   Radius ${g.radius.to_u64()} m")
+        return out
+    }
+    let mark = if cut.points == 0 { "Missed" } else { "${cut.points}/100" }
+    out.push("$mark   ${(cut.tick * 1000.0 * DT).round().to_u64()} ms")
+    out.push("   Right ${cut.side.round().to_i64()} m   High ${cut.high.round().to_i64()} m")
+    out
+}
+
+fn stamp_report(a: Reach, id: u64, tape: [u8], mode: str) -> str fails { Invalid } {
+    let trial = run_trial(a, id, tape)
+    if mode == "--json" { return stamp_json(a.seed, trial) }
+    if mode != "" { fail Invalid { why: "expected stamps SEED JOB SCRIPT [--json]" } }
+    let b = trial.book
+    let out = "Sky stamps   ${job_name(id)}   ${b.hits}/${b.count} collected   ${b.points} points"
+    if trial.post.result == COMPLETE { out.push("   ${badge_name(badge(trial))}") }
+    for i in 0..b.count {
+        if i % RINGS_PER_LEG == 0 {
+            let dest = trial.post.job.route[i / RINGS_PER_LEG]
+            out.push("\nTo ${station(dest)}")
+        }
+        out.push("\n  ${stamp_line(i, b.rings[i], b.cuts[i])}")
+    }
+    out
+}

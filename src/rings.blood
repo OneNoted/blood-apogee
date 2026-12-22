@@ -1,0 +1,85 @@
+namespace apogee
+
+const RINGS_PER_LEG: u64 = 3
+
+pub copy struct Ring {
+    centre: Point = Point {},
+    normal: Point = Point {},
+    radius: f64 = 0.0,
+}
+
+pub copy struct Impression {
+    tick: f64 = 0.0,
+    side: f64 = 0.0,
+    high: f64 = 0.0,
+    points: u64 = 0,
+}
+
+pub copy struct StampBook {
+    count: u64,
+    next: u64 = 0,
+    hits: u64 = 0,
+    points: u64 = 0,
+    rings: [Ring; 15] = [Ring {}; 15],
+    cuts: [Impression; 15] = [Impression {}; 15],
+}
+
+fn place_ring(a: Reach, path: Corridor, job: Manifest, index: u64) -> Ring {
+    let order = index % RINGS_PER_LEG
+    let along = path.length * (order + 1).to_f64() / 4.0
+    let local = field_id(a.seed, job.id + 11, index + 29)
+    let sign = if order == 1 { -1.0 } else { 1.0 }
+    let right = if job.id == 0 { 0.0 } else { sign * (2.0 + (local % 5).to_f64()) }
+    let offset = if job.id == 0 { -8.0 } else { (local / 5 % 19).to_f64() - 8.0 }
+    let p = along_strip(path, along, right)
+    p.y = height_at(path, along) + offset
+    let radius = if job.id == 0 { 22.0 } else if job.sky == STILL { 19.0 } else { 17.0 }
+    Ring { centre: p, normal: xyz(path.dx, 0.0, path.dz), radius: radius }
+}
+
+pub fn filed_rings(a: Reach, job: Manifest) -> StampBook {
+    let book = StampBook { count: job.count * RINGS_PER_LEG }
+    let p = a.pads[0]
+    for leg in 0..job.count {
+        let q = a.pads[job.route[leg]]
+        let path = route(a, p, q, job.load[leg])
+        for i in 0..RINGS_PER_LEG {
+            let k = leg * RINGS_PER_LEG + i
+            book.rings[k] = place_ring(a, path, job, k)
+        }
+        p = q
+    }
+    book
+}
+
+fn ring_right(gate: Ring) -> Point { xyz(-gate.normal.z, 0.0, gate.normal.x) }
+
+pub fn ring_points(radius: f64, side: f64, high: f64) -> u64 {
+    let d2 = square(side) + square(high)
+    if radius <= 0.0 || d2 > square(radius) { return 0 }
+    (100.0 - 80.0 * d2 / square(radius)).round().to_u64()
+}
+
+pub fn intersect_ring(gate: Ring, from: Point, to: Point, tick: u64) -> Impression {
+    let start = dot(minus(from, gate.centre), gate.normal)
+    let end = dot(minus(to, gate.centre), gate.normal)
+    if start >= 0.0 || end < 0.0 || tick == 0 { return Impression {} }
+    let t = -start / (end - start)
+    let offset = minus(between(from, to, t), gate.centre)
+    let side = dot(offset, ring_right(gate))
+    Impression {
+        tick: (tick - 1).to_f64() + t, side: side, high: offset.y,
+        points: ring_points(gate.radius, side, offset.y),
+    }
+}
+
+pub fn record_pass(mut book: StampBook, leg: u64, from: Point, to: Point, tick: u64) {
+    while book.next < book.count && book.next / RINGS_PER_LEG == leg {
+        let cut = intersect_ring(book.rings[book.next], from, to, tick)
+        if cut.tick == 0.0 { return }
+        book.cuts[book.next] = cut
+        if cut.points > 0 { book.hits += 1 }
+        book.points += cut.points
+        book.next += 1
+    }
+}
