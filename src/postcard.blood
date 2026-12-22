@@ -1,0 +1,42 @@
+namespace apogee
+
+fn flypast(a: Reach, seconds: f64) -> Post {
+    let m = new_post(a, 0)
+    let heading = wrap_angle(-2.39 - 0.035 * seconds)
+    let height = 271.0 + 8.0 * (seconds * 0.43).sin()
+    let x = -432.0 * heading.cos()
+    let z = -432.0 * heading.sin()
+    m.craft.position = xyz(x, height, z)
+    m.craft.heading = heading
+    m.craft.pitch = 0.045 + 0.021 * (seconds * 0.8).sin()
+    m.craft.roll = -0.09 + 0.088 * (seconds * 0.49).sin()
+    m.craft.state = FLYING
+    m.craft.pad = NO_PAD
+    m
+}
+
+fn cover_lens(c: Craft, t: f64, aspect: f64) -> Lens {
+    let wide = aspect > 1.1
+    let yaw = c.heading + 2.4 + (t * 0.19).sin() * 0.095
+    let pitch = 0.115 + (t * 0.28).sin() * 0.026
+    let basis = orientation(Point {}, yaw, pitch, 0.0)
+    let sx = aspect * 0.49
+    let span = if wide { 10.0 + 16.0 / aspect } else { (15.4 / aspect).max(16.0) }
+    let shift = if wide { -0.28 * sx * span } else { 0.0 }
+    let lift = if wide { -0.035 } else { -0.10 }
+    let center = above(c.position, 2.0)
+    basis.origin = plus(center, turn_vector(basis, xyz(shift, lift * span, span)))
+    Lens { pose: basis, horizontal: sx, vertical: 0.49 }
+}
+
+@export
+pub fn postcard(seed: u32, seconds: f64, aspect: f64, mut out: [f32]) -> u32 {
+    if out.len() < 60 { return BAD_BUFFER }
+    if seed > 65535u32 || !seconds.is_finite() || seconds.abs() > 10000000.0 { return BAD_RANGE }
+    if !aspect.is_finite() || aspect < 0.2 || aspect > 6.0 { return BAD_RANGE }
+    let a = reach(seed.to_u64())
+    let m = flypast(a, seconds)
+    let view = cover_lens(m.craft, seconds, aspect)
+    rig(a, m, view, mut out)
+    API_OK
+}

@@ -1,0 +1,65 @@
+namespace apogee
+
+test "a preview keeps the airframe in frame and the dispatch board clear" {
+    let a = reach(27)
+    for aspect in [0.39, 0.79, 1.36, 1.85, 2.64] {
+        for t in [0.0, 3.0, 70.0, 109.0] {
+            let frame = flypast(a, t)
+            let view = cover_lens(frame.craft, t, aspect)
+            let focus = project(view, above(frame.craft.position, 2.0))
+            assert focus.z > 6.0 && focus.y > 0.27 && focus.y < 0.59
+            if aspect >= 1.36 { assert focus.x > 0.6 && focus.x < 0.75 }
+            else { assert close(focus.x, 0.5) }
+            for sign in [-1.0, 1.0] {
+                let wing = project(view, world_point(airframe(frame.craft), xyz(sign * 6.4, 2.1, -0.5)))
+                assert wing.x > 0.012 && wing.x < 0.986 && wing.y > 0.12 && wing.y < 0.77
+            }
+        }
+    }
+}
+
+test "aerial preview rejects bad charts or non-finite times" {
+    let out = [43.0f32; 60]
+    assert postcard(65536u32, 0.1, 1.0, mut out) == BAD_RANGE
+    assert postcard(0u32, std.f64.NAN, 1.0, mut out) == BAD_RANGE
+    assert postcard(0u32, 0.0, 0.19, mut out) == BAD_RANGE && out[0] == 43.0f32
+    assert postcard(0u32, 0.0, 1.6, mut out) == API_OK && out[15] == 1.0f32
+    let x = out[28]
+    assert postcard(0u32, 7.0, 1.6, mut out) == API_OK && out[28] != x
+}
+
+test "clouds occupy only the distant air beyond the flight envelope" {
+    let out = [0.0f32; 1900]
+    let v = Batch { material: MIST }
+    puff(mut v, mut out, xyz(3230.0, 1300.0, 4200.0), 285.0, 163.0, 0.7)
+    assert v.used > 0 && v.used < out.len()
+    for i in 0..(v.used / 6) {
+        let k = 6 * i
+        assert out[k + 1] > 1100.0f32 && out[k + 1] < 1470.0f32
+        assert out[k + 4].to_u64() == MIST
+    }
+    assert clouds(27u32, mut out) == 0u32
+}
+
+test "a lit pad moves to the next leg and goes dark after the last delivery" {
+    let row = [0.0; 80]
+    let out = [0.0f32; 28000]
+    assert flight(27u32, 1u32, b"", mut row) == API_OK
+    let n = waymarks(row.view_of(), 2.0, 0u32, mut out)
+    assert n > 0u32 && out[2] > 430.0f32 && out[2] < 530.0f32
+    let p = out[0]
+    assert waymarks(row.view_of(), 2.5, 0u32, mut out) == n && out[0] != p
+    assert waymarks(row.view_of(), 2.0, 1u32, mut out) > n
+    assert advance_flight(mut row, controls("r50w780s170f260")?.view_of()) == API_OK
+    assert waymarks(row.view_of(), 2.0, 0u32, mut out) == n && out[2] > 1350.0f32
+    assert advance_flight(mut row, controls("rd50d51s40w780s170f260")?.view_of()) == API_OK
+    assert row[4] == 1.0 && waymarks(row.view_of(), 2.0, 0u32, mut out) == 0u32
+}
+
+test "short buffers and unknown overlays cannot replace map data" {
+    let row = [0.0; 80]
+    let out = [9.0f32; 24]
+    assert postcard(27u32, 1.0, 1.0, mut out) == BAD_BUFFER
+    assert flight(27u32, 2u32, b"", mut row) == API_OK
+    assert waymarks(row.view_of(), 0.0, 0u32, mut out) == 0u32 && out[0] == 9.0f32
+}

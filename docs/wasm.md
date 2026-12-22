@@ -122,3 +122,13 @@ Call `hand_controls(buttons)` before passing live keyboard or pointer input to t
 Draw a circle centred on the destination. Positive x points right and positive z points down with the nose up. A radius of one represents 46 metres. The same transform applies to both dots. Check the stop flag before relying on a projected endpoint. A green reticle means the aircraft currently meets the limits and braking should stop it inside the circle. Pilots still need to hold position while descending.
 
 `mise run run -- bulletin` emits JSON with names, notices, ordered field IDs for each job, callouts, limits and file sizes. Use `mise run test-deck` to compare the exported panel with the CLI and independent braking runs.
+
+## Scenic flights and guidance
+
+`postcard(seed, seconds, aspect, out, 60)` fills the same two matrices, lens and projections as `camera_rig` for a flyby above the lake. Time is purely visual. Keep the selected job’s live frame for the cargo and controls. The flyby leaves the left side free on wide screens and space below the aircraft in portrait.
+
+`clouds(seed, ptr, cloud_words())` returns the number of floats written to a static batch. Move material 7 slowly along x using the auxiliary phase. Its cloud bases sit above the flight ceiling.
+
+`waymarks(row, count, seconds, path, ptr, mark_words())` draws a sweeping ring and a marker above the current target. The floating marker disappears in the last 105 metres. Set path to 1 to add chevrons along the planned corridor from the previous scheduled stop. Set it to 0 for the target alone. The function returns zero for finished flights and bad requests. These landmarks describe the filed route, which stays put when a pilot detours. `flight_path` still computes from the actual position.
+
+`mise run test-scene` projects the courier at 720 preview camera positions and follows a five-stop route through the moving beacons.

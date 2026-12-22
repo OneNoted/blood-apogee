@@ -76,6 +76,11 @@ pub fn camera_rig(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoo
     let m = read_frame(row)
     let a = reach(row[1].to_u64())
     let view = camera(a, m.craft, mode.to_u64(), aspect, swing, tilt, zoom)
+    rig(a, m, view, mut out)
+    API_OK
+}
+
+fn rig(a: Reach, m: Post, view: Lens, mut out: [f32]) {
     pose_matrix(mut out, 0, view.pose)
     pose_matrix(mut out, 16, airframe(m.craft))
     out[32] = view.horizontal.to_f32()
@@ -89,5 +94,4 @@ pub fn camera_rig(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoo
     let goal = if id < PAD_COUNT { a.pads[id] } else { m.craft.position }
     put_point(mut out, 54, project(view, above(m.craft.position, 2.0)))
     put_point(mut out, 57, project(view, above(goal, 54.0)))
-    API_OK
 }
