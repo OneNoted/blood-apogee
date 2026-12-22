@@ -19,8 +19,10 @@ fn usage() -> str {
     help.push("\n  apogee fly SEED SCRIPT [--csv|--json]    fly the courier from Spar Quay")
     help.push("\nControl chords use w thrust, s brake, a/d turn, r rise, f descend, x reverse and . coast.")
     help.push("\nAdd a tick count to each chord. At 50 Hz, r50wr100s75 climbs, accelerates and brakes.")
+    help.push("\n  apogee mesh SEED                 export a Wavefront OBJ chart")
+    help.push("\n  apogee probe SEED X Y Z X Y Z     sweep a segment in metres and print JSON")
     help.push("\n  apogee map SEED                  print a relief chart")
-    help.push("\n  apogee pads SEED                 list names, locations and elevations")
+    help.push("\n  apogee pads SEED [--json]        list names, locations and elevations")
     help.push("\n  apogee clearance SEED FROM TO HEIGHT    sweep the crossing at 0–1500 m above both pads")
     help.push("\n  apogee profile SEED FROM TO      measure a straight crossing")
     help.push("\n  apogee profile SEED FROM TO --csv    sample terrain every 20 m or less")
@@ -36,6 +38,14 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
     if cmd == "save" || cmd == "load" || cmd == "resume" { return disk_command(cmd)? }
     let seed = number(std.sys.Env.arg(1) ?? fail Invalid { why: usage() }, 65535)?
     let a = reach(seed)
+    if cmd == "probe" && std.sys.Env.arg(8) is std.Option.None {
+        let p = probe_point(2)?
+        let q = probe_point(5)?
+        return std.json.encode(sweep(a, p, q))
+    }
+    if cmd == "pads" && (std.sys.Env.arg(2) ?? "") == "--json" && std.sys.Env.arg(3) is std.Option.None {
+        return std.json.encode(a)
+    }
     if cmd == "cockpit" && std.sys.Env.arg(4) is std.Option.None {
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
         let b = pilot(a, id, std.sys.Env.arg(3) ?? "")?
@@ -55,6 +65,7 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
         fail Invalid { why: "choose --csv or --json for telemetry" }
     }
     if std.sys.Env.arg(2) is std.Option.None {
+        if cmd == "mesh" { return wavefront(a) }
         if cmd == "map" { return atlas(a) }
         if cmd == "pads" { return directory(a) }
     }

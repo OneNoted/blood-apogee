@@ -49,7 +49,7 @@ mise run run -- post 27 2 r50w780s170f260 --json
 
 The board lists each itinerary and time limit. Fly to each marked pad in order. Landing elsewhere is a legal stop. The timer keeps running on the ground. Hold **s** while parked at Spar Quay, Rookstead or Blueglass to charge five units a second. A full pack holds 180 units and powers a light hover for three minutes. A laden courier accelerates and climbs more slowly.
 
-The two short jobs run north and back with letter bags. **The winter lens** adds a heavy case at Lark Island and an uphill approach to Blueglass. **The bell circuit** visits the other four stations and finishes back at Spar Quay. Include time for charging on the long run. A flat pack away from a charger strands a parked courier. In flight, the rotors spin down and the courier falls.
+The first job ends at Lark Island. The second brings a signed permit back to Spar Quay. **The winter lens** adds a heavy case at Lark Island and an uphill approach to Blueglass. **The bell circuit** visits the other four stations and finishes back at Spar Quay. Include time for charging on the long run. A flat pack away from a charger strands a parked courier. In flight, the rotors spin down and the courier falls.
 
 A complete contract earns 250 points per delivery, two per second left and a 100-point bonus for beating or matching the board time. Each landing adds up to 100 more. Half the landing score depends on distance from the centre, a quarter on ground speed and a quarter on sink rate. On chart 27 the example return flight earns 891 points.
 
@@ -71,6 +71,16 @@ mise run run -- resume inbound.apg
 ```
 
 A flight log stores the chart, job and actual controls up to the last simulated tick. Loading recreates the flight from takeoff. The reader checks the version, lengths, chord combinations, checksum and ending. Both `load` and `resume` keep the original file intact.
+
+## Export and verify
+
+```sh
+mise run run -- mesh 27 > kitefall.obj
+mise run run -- probe 27 -820 360 -1320 585 430 -1560
+mise run oracle
+```
+
+The Wavefront mesh includes the bed, water plane and six station points. The probe takes two positions in east, elevation, south order and returns JSON. See the [engine guide](docs/engine.md) for units, contact semantics, control masks and the binary format. With Python 3, the oracle independently clips tracks against exported faces, checks the flight instruments and exchanges saves with the cockpit.
 
 ## Use the terrain
 

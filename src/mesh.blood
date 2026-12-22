@@ -1,0 +1,57 @@
+namespace apogee
+
+fn vertex(p: Point) -> str { "v ${p.x.to_i64()} ${p.y.to_i64()} ${p.z.to_i64()}" }
+
+fn faces(nw: u64, stride: u64) -> str {
+    let sw = nw + stride
+    "f $nw $sw ${sw + 1}\nf $nw ${sw + 1} ${nw + 1}"
+}
+
+fn water_mesh(index: u64) -> str {
+    let out = "g lake\n"
+    out.push(vertex(xyz(-EDGE, LAKE, -EDGE)))
+    out.push("\n${vertex(xyz(EDGE, LAKE, -EDGE))}")
+    out.push("\n${vertex(xyz(-EDGE, LAKE, EDGE))}")
+    out.push("\n${vertex(xyz(EDGE, LAKE, EDGE))}")
+    out.push("\n${faces(index, 2)}")
+    out
+}
+
+fn point_id(p: Point) -> u64 {
+    1 + grid_index(p.x).to_u64() + (CELLS + 1) * grid_index(p.z).to_u64()
+}
+
+pub fn wavefront(a: Reach) -> str {
+    let out = "o Kitefall_${a.seed}\ng terrain"
+    let width = CELLS + 1
+    for v in 0..width {
+        let z = grid_position(v)
+        for u in 0..width {
+            let p = xyz(grid_position(u), node(a, u, v), z)
+            out.push("\n${vertex(p)}")
+        }
+    }
+    for v in 0..CELLS {
+        for u in 0..CELLS { out.push("\n${faces(1 + u + v * width, width)}") }
+    }
+    out.push("\n${water_mesh(1 + width * width)}")
+    for id in 0..PAD_COUNT {
+        out.push("\ng pad_$id\np ${point_id(a.pads[id])}")
+    }
+    out
+}
+
+fn coordinate(text: str, high: u64) -> f64 fails { Invalid } {
+    if text.starts_with("-") {
+        let n = number(text[1..text.len()], high)?
+        return -n.to_f64()
+    }
+    number(text, high)?.to_f64()
+}
+
+fn probe_point(index: u64) -> Point needs { std.sys.Env } fails { Invalid } {
+    let x = coordinate(std.sys.Env.arg(index) ?? "", EDGE.to_u64())?
+    let y = coordinate(std.sys.Env.arg(index + 1) ?? "", 10000)?
+    let z = coordinate(std.sys.Env.arg(index + 2) ?? "", EDGE.to_u64())?
+    xyz(x, y, z)
+}
