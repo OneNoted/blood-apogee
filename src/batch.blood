@@ -1,0 +1,54 @@
+namespace apogee
+
+const LAND: u64 = 0
+const LAKEBED: u64 = 1
+const HORIZON: u64 = 2
+const ENAMEL: u64 = 3
+const LAMP: u64 = 4
+const WINDOW: u64 = 5
+const SHADE: u64 = 6
+const MIST: u64 = 7
+
+pub copy struct Batch {
+    used: u64 = 0,
+    material: u64 = 3,
+    aux: f64 = 0.0,
+}
+
+fn colour_channel(a: u64, b: u64, t: f64) -> u64 {
+    (mix((a % 256).to_f64(), (b % 256).to_f64(), t) + 0.5).to_u64()
+}
+
+pub fn blend(a: u64, b: u64, amount: f64) -> u64 {
+    let t = amount.clamp(0.0, 1.0)
+    let r = colour_channel(a / 65536, b / 65536, t)
+    let g = colour_channel(a / 256, b / 256, t)
+    let blue = colour_channel(a, b, t)
+    r * 65536 + g * 256 + blue
+}
+
+fn corner(mut v: Batch, mut out: [f32], p: Point, colour: u64) {
+    if v.used + 6 <= out.len() {
+        put_point(mut out, v.used, p)
+        out[v.used + 3] = colour.to_f32()
+        out[v.used + 4] = v.material.to_f32()
+        out[v.used + 5] = v.aux.to_f32()
+    }
+    v.used += 6
+}
+
+pub fn facet(mut v: Batch, mut out: [f32], a: Point, b: Point, c: Point, colour: u64) {
+    corner(mut v, mut out, a, colour)
+    corner(mut v, mut out, b, colour)
+    corner(mut v, mut out, c, colour)
+}
+
+pub fn quad(mut v: Batch, mut out: [f32], a: Point, b: Point, c: Point, d: Point, colour: u64) {
+    facet(mut v, mut out, a, b, c, colour)
+    facet(mut v, mut out, a, c, d, colour)
+}
+
+fn written(v: Batch, count: u64) -> u32 {
+    if v.used > count { return 0u32 }
+    v.used.to_u32()
+}

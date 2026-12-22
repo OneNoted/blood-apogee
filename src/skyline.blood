@@ -1,0 +1,54 @@
+namespace apogee
+
+const RIDGE_SPANS: u64 = 160
+
+fn ridge_point(seed: u64, band: u64, index: u64, layer: u64) -> Point {
+    let i = index % RIDGE_SPANS
+    let n = field_id(seed + band * 1193, i, 88)
+    let t = 2.0 * PI * i.to_f64() / RIDGE_SPANS.to_f64()
+    let ring = band.to_f64()
+    let spread = 3940.0 + ring * 2150.0
+    let spur = (n % 83).to_f64() / 83.0
+    let wave = 0.032 * (t * 6.0 - 1.0 + ring).sin() + 0.027 * (t * 13.0 + ring * 3.0).sin()
+    let slope = 0.175 + ring * 0.015 + wave + spur * 0.056
+    let peak = spread * slope
+    let turn = t
+    let radius = spread + (n % 520).to_f64()
+    let h = peak
+    if layer == 0 {
+        radius = spread - 1540.0
+        h = -140.0
+    } else if layer == 1 {
+        radius -= 770.0
+        turn += 0.008 - spur * 0.012
+        h = peak * (0.36 + 0.19 * spur)
+    } else if layer == 2 {
+        radius -= 218.0 + 120.0 * spur
+        turn -= 0.015 * spur
+        h = peak * (0.84 - 0.24 * spur)
+    }
+    xyz(radius * turn.sin(), h, -radius * turn.cos())
+}
+
+fn skyline(mut v: Batch, mut out: [f32], seed: u64) {
+    v.material = HORIZON
+    for band in 0..3 {
+        v.aux = band.to_f64()
+        for i in 0..RIDGE_SPANS {
+            let a = ridge_point(seed, band, i, 0)
+            let b = ridge_point(seed, band, i + 1, 0)
+            for layer in 1..4 {
+                let c = ridge_point(seed, band, i + 1, layer)
+                let d = ridge_point(seed, band, i, layer)
+                let n = field_id(seed + layer, band, i)
+                let value = (n % 54).to_f64() / 54.0
+                let base = if layer == 3 { 0xE2F0F1u64 } else if layer == 2 { 0x8898A7u64 } else { 0x587782u64 }
+                let paint = blend(base, 0xDDD9EB, value * 0.25)
+                facet(mut v, mut out, a, b, c, paint)
+                facet(mut v, mut out, a, c, d, blend(paint, 0xA1B2C7, 0.16 * value))
+                a = d
+                b = c
+            }
+        }
+    }
+}

@@ -83,3 +83,9 @@ Advice IDs in order from zero are cruise, launch, charge, left, right, brake, de
 Offsets 0 and 16 contain column-major world transforms for the camera and craft respectively. The columns are right, up, back and position. Both look along local negative z. Transform the difference between a world point and the eye by the transpose of the camera rotation. Perspective uses the horizontal and vertical half-angle tangents at 32 and 33. Near and far distances are at 34 and 35.
 
 Offsets 36–53 are six triples of normalized screen x and y and signed depth for the landing pads. The origin is top left. Positive depth faces the viewer. Offsets 54 and 57 hold the same projections for the courier and an elevated destination marker. A point behind the camera retains its directional offsets for edge indicators. Run `mise run test-camera` to check the projections independently.
+
+## Draw a landscape
+
+Allocate `landscape_words()` floats and call `landscape(seed, buffer, length)`. The return value counts **32-bit floats written**. Zero indicates bad input. Divide the count by six for the vertex count. Vertices are ordered in unindexed triangles with x, y, z, a packed 24-bit RGB colour, a material ID and an auxiliary float. Each colour is an exact integer stored as a float.
+
+Material 0 is the collision mesh. Material 1 is the lake sheet. Its final float stores signed water depth relative to the terrain vertex below or above it. Interpolate this value across each triangle to shade the shore. A depth buffer hides submerged ground and the dry portions of the lake sheet. Material 2 forms three rings of mountains beyond the playable area. Its last float is the band number. Run `mise run test-landscape` to compare all ground faces to the OBJ export.

@@ -33,3 +33,7 @@ run = "node tools/director_checks.mjs"
 [tasks.test-camera]
 depends = ["wasm"]
 run = "node tools/camera_checks.mjs"
+
+[tasks.test-landscape]
+depends = ["wasm"]
+run = "node tools/landscape_checks.mjs"
