@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { alloc, bytes, e, expand, json, native, read, row, same } from "./engine.mjs"
 
 const tape = alloc(18000), file = alloc(54012), first = row(), second = row()
-const points = alloc(24 * 8)
+const points = alloc(24 * 8), path = alloc(270 * 8)
 assert.equal(e.frame_words(), 80)
 
 function compare(address, data) {
@@ -112,6 +112,18 @@ for (const seed of [0, 27, 65535]) {
     const pads = json("pads", seed, "--json").pads
     const out = new Float64Array(e.memory.buffer, points, 24)
     pads.forEach((p, i) => assert.deepEqual([...out.slice(i * 4, i * 4 + 3)], [p.x, p.y, p.z]))
+    assert.equal(e.flight(seed, 0, tape, 0, first, 80), 0)
+    for (const dest of [1, 3, 4, 5]) {
+        const r = json("route", seed, 0, dest, "--json")
+        const buffer = new Float64Array(e.memory.buffer, path, 270)
+        assert.equal(e.flight_path(first, 80, dest, path, 270), 0)
+        assert.equal(buffer[0], r.steps + 1)
+        same(buffer[3], r.peak, "Highest ground")
+        for (let i = 0; i <= r.steps; i++) {
+            same(buffer[11 + i * 4], r.level[i], "Route altitude")
+            same(buffer[13 + i * 4], r.floor[i], "Route floor")
+        }
+    }
     for (const query of [[0, 100, 0, 0, 0, 0], [-820, 360, -1320, 585, 430, -1560], [2400, 1180, 2400, -2400, 900, -2400]]) {
         const s = json("probe", seed, ...query)
         assert.equal(e.segment(seed, ...query, points, 12), 0)
@@ -120,7 +132,7 @@ for (const seed of [0, 27, 65535]) {
         list.forEach((x, i) => same(out[i], x, "Probe " + i))
     }
 }
-console.log("Station positions, surface gradients and segment contacts agree on all three charts")
+console.log("Routes, station positions, surface gradients and segment contacts agree on all three charts")
 
 const twin = expand("r50w120")
 bytes(tape, twin.length).set(twin)

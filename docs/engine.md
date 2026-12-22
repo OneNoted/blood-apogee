@@ -41,3 +41,9 @@ Each following record is one input byte and a two-byte positive repeat count. Id
 | Collective | 16 climb, 32 descend |
 
 Zero means neutral. The decoder rejects unknown flags, inconsistent lengths and durations beyond the job limit. `pack_flight` and `unpack_flight` implement the envelope. Replay the decoded tape with `run_post` and reject a count that differs from `post.elapsed`, as the native file reader does. This catches extra input beyond a terminal result.
+
+## Corridor planning
+
+Use `route(region, start, end, load)` to plan a direct corridor. Each section covers at most 120 metres along track, with 25 metres either side. The half-width contracts when necessary to stay within the chart. The highest point of a clipped triangle lies on the rectangle boundary or at an interior vertex. The planner sweeps all four boundary edges and visits the enclosed grid points to find the full terrain maximum, including water.
+
+At each station along the course the floor is the higher of its two neighbouring section maxima, bounded below by the lower of the two terminal surfaces. Start with a 42-metre margin above these floors. A forward pass limits descent to 0.135 metres per horizontal metre and a reverse pass limits climb to 0.205 at zero load or 0.165 fully laden. Linear interpolation between the resulting recommended elevations clears every section. Call `height_at` with metres flown along the route. The initial climb from the pad and the final descent are separate manoeuvres.

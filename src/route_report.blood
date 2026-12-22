@@ -1,0 +1,50 @@
+namespace apogee
+
+fn describe_path(path: Corridor) -> str {
+    let line = "${path.length.round().to_u64()} m   /   bearing ${bearing(path.origin, path.goal)}   /   ${(path.width * 2.0).floor().to_u64()} m wide"
+    line.push("\nHighest ground ${path.peak.ceil().to_u64()} m   /   margin ${MARGIN.to_u64()} m")
+    line.push("\nAlong (m)    Fly at (m)")
+    for i in 0..(path.steps + 1) {
+        let along = (i.to_f64() * path.stride).round().to_u64()
+        let height = path.level[i].ceil().to_u64()
+        line.push("\n  $along          $height")
+    }
+    line
+}
+
+fn route_report(a: Reach, from: u64, to: u64, mode: str) -> str fails { Invalid } {
+    let path = route(a, a.pads[from], a.pads[to], 0.0)
+    if mode == "--json" { return std.json.encode(path) }
+    if mode != "" { fail Invalid { why: "expected route SEED FROM TO [--json]" } }
+    "${station(from)} to ${station(to)}\n${describe_path(path)}"
+}
+
+@export
+pub fn flight_path(row: [f64], dest: u32, mut out: [f64]) -> u32 {
+    if out.len() < 270 { return BAD_BUFFER }
+    if dest.to_u64() >= PAD_COUNT { return BAD_RANGE }
+    if !valid_frame(row) { return BAD_FRAME }
+    let a = reach(row[1].to_u64())
+    let m = read_frame(row)
+    let q = a.pads[dest.to_u64()]
+    let path = route(a, m.craft.position, q, payload(m))
+    out[0] = (path.steps + 1).to_f64()
+    out[1] = path.length
+    out[2] = path.width
+    out[3] = path.peak
+    out[4] = path.stride
+    out[5] = path.climb
+    out[6] = path.descent
+    out[7] = MARGIN
+    out[8] = path.dx
+    out[9] = path.dz
+    for i in 0..(path.steps + 1) {
+        let v = route_point(path, i)
+        let k = 10 + i * 4
+        out[k] = v.x
+        out[k + 1] = v.y
+        out[k + 2] = v.z
+        out[k + 3] = path.floor[i]
+    }
+    API_OK
+}

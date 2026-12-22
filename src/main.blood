@@ -23,6 +23,7 @@ fn usage() -> str {
     help.push("\n  apogee probe SEED X Y Z X Y Z     sweep a segment in metres and print JSON")
     help.push("\n  apogee map SEED                  print a relief chart")
     help.push("\n  apogee pads SEED [--json]        list names, locations and elevations")
+    help.push("\n  apogee route SEED FROM TO [--json]    plan a terrain-following corridor")
     help.push("\n  apogee clearance SEED FROM TO HEIGHT    sweep the crossing at 0–1500 m above both pads")
     help.push("\n  apogee profile SEED FROM TO      measure a straight crossing")
     help.push("\n  apogee profile SEED FROM TO --csv    sample terrain every 20 m or less")
@@ -69,10 +70,11 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
         if cmd == "map" { return atlas(a) }
         if cmd == "pads" { return directory(a) }
     }
-    if (cmd == "profile" || cmd == "clearance") && std.sys.Env.arg(5) is std.Option.None {
+    if (cmd == "route" || cmd == "profile" || cmd == "clearance") && std.sys.Env.arg(5) is std.Option.None {
         let from = number(std.sys.Env.arg(2) ?? "", PAD_COUNT - 1)?
         let to = number(std.sys.Env.arg(3) ?? "", PAD_COUNT - 1)?
         if from == to { fail Invalid { why: "choose two different pads" } }
+        if cmd == "route" { return route_report(a, from, to, std.sys.Env.arg(4) ?? "")? }
         if cmd == "clearance" {
             let altitude = number(std.sys.Env.arg(4) ?? "", 1500)?
             return hazard_report(a, from, to, altitude)

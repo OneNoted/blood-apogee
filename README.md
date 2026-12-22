@@ -15,6 +15,7 @@ mise run run -- map 27
 mise run run -- pads 27
 mise run run -- profile 27 3 4
 mise run run -- clearance 27 3 4 5
+mise run run -- route 27 5 4
 mise run run -- profile 27 0 1 --csv
 ```
 
@@ -95,6 +96,10 @@ Query `node(region, i, j)` for a bed elevation with grid indices 0 through 120. 
 `clearance 27 3 4 5` joins points five metres above each strip. On the way to Old Chime the rising track clips a slope after 1,203 metres. With eleven metres above both strips the line clears the ground.
 
 `sweep(region, p, q)` traverses cell edges and the diagonal dividing each pair of terrain triangles. Its result gives the first contact time as a fraction of the segment, and the lowest clearance anywhere along the line. A graze is a hit. For repeated queries on the same chart, use `sweep_cached(region, mut cell, p, q)` with a `Cell {}` initialized once. Both endpoints must lie inside the chart. The query tracks a single point, so allow room for wings and landing gear.
+
+## Plan a mountain crossing
+
+`route 27 5 4` gives a climb schedule for Rookstead to Old Chime. The planner checks a strip 50 metres wide, keeps 42 metres above the highest ground in each section and begins climbing early enough to clear the next crest. Follow the recommended altitudes from the top of your initial climb until you are ready to land. These are geometric limits. Allow time to turn, slow down and correct for drift.
 
 ## Embed the simulator
 

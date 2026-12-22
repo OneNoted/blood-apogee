@@ -1,0 +1,116 @@
+namespace apogee
+
+const MARGIN: f64 = 42.0
+const SHOULDER: f64 = 25.0
+const STRIP_LENGTH: f64 = 120.0
+
+pub copy struct Corridor {
+    origin: Point,
+    goal: Point,
+    length: f64,
+    width: f64,
+    dx: f64,
+    dz: f64,
+    steps: u64,
+    stride: f64,
+    climb: f64,
+    descent: f64 = 0.135,
+    peak: f64 = 0.0,
+    floor: [f64; 65] = [0.0; 65],
+    level: [f64; 65] = [0.0; 65],
+}
+
+fn strip_width(p: Point, q: Point, dx: f64, dz: f64) -> f64 {
+    let width = SHOULDER
+    if dz.abs() > 0.000001 { width = width.min((EDGE - p.x.abs().max(q.x.abs())) / dz.abs()) }
+    if dx.abs() > 0.000001 { width = width.min((EDGE - p.z.abs().max(q.z.abs())) / dx.abs()) }
+    width.max(0.0)
+}
+
+pub fn along_strip(path: Corridor, distance: f64, right: f64) -> Point {
+    let x = path.origin.x + distance * path.dx - right * path.dz
+    let z = path.origin.z + distance * path.dz + right * path.dx
+    xyz(x.clamp(-EDGE, EDGE), ROOF, z.clamp(-EDGE, EDGE))
+}
+
+fn edge_summit(a: Reach, path: Corridor, index: u64) -> f64 {
+    let start = path.stride * index.to_f64()
+    let end = start + path.stride
+    let left_start = along_strip(path, start, -path.width)
+    let right_start = along_strip(path, start, path.width)
+    let left_end = along_strip(path, end, -path.width)
+    let right_end = along_strip(path, end, path.width)
+    let height = ROOF - sweep(a, left_start, left_end).clearance
+    if path.width == 0.0 { return height }
+    height = height.max(ROOF - sweep(a, right_start, right_end).clearance)
+    height = height.max(ROOF - sweep(a, left_start, right_start).clearance)
+    height.max(ROOF - sweep(a, left_end, right_end).clearance)
+}
+
+fn strip_summit(a: Reach, path: Corridor, index: u64) -> f64 {
+    let height = edge_summit(a, path, index)
+    if path.width == 0.0 { return height }
+    let distance = path.stride * index.to_f64()
+    let p = along_strip(path, distance, 0.0)
+    let q = along_strip(path, distance + path.stride, 0.0)
+    let hx = path.width * path.dz.abs()
+    let hz = path.width * path.dx.abs()
+    let first = grid_index(p.x.min(q.x) - hx).ceil().to_u64()
+    let last = grid_index(p.x.max(q.x) + hx).floor().to_u64()
+    let top = grid_index(p.z.min(q.z) - hz).ceil().to_u64()
+    let bottom = grid_index(p.z.max(q.z) + hz).floor().to_u64()
+    for i in first..(last + 1) {
+        let x = grid_position(i) - p.x
+        for j in top..(bottom + 1) {
+            let z = grid_position(j) - p.z
+            let along = x * path.dx + z * path.dz
+            let across = z * path.dx - x * path.dz
+            if along >= 0.0 && along <= path.stride && across.abs() <= path.width {
+                height = height.max(node(a, i, j))
+            }
+        }
+    }
+    height
+}
+
+pub fn route(a: Reach, p: Point, q: Point, load: f64) -> Corridor {
+    let length = distance_xz(p, q)
+    let steps = (length / STRIP_LENGTH).ceil().to_u64().max(1).min(64)
+    let dx = if length == 0.0 { 0.0 } else { (q.x - p.x) / length }
+    let dz = if length == 0.0 { 0.0 } else { (q.z - p.z) / length }
+    let width = if length == 0.0 { 0.0 } else { strip_width(p, q, dx, dz) }
+    let path = Corridor {
+        origin: p, goal: q, dx: dx, dz: dz, length: length, width: width,
+        stride: length / steps.to_f64(), steps: steps, climb: 0.205 - 0.04 * load.clamp(0.0, 1.0),
+    }
+    let base = surface(a, p.x, p.z).height.min(surface(a, q.x, q.z).height)
+    for i in 0..steps {
+        let highest = strip_summit(a, path, i)
+        path.peak = path.peak.max(highest)
+        let limit = base.max(highest)
+        path.floor[i] = path.floor[i].max(limit)
+        path.floor[i + 1] = limit
+    }
+    path.level[0] = path.floor[0] + MARGIN
+    for i in 1..(steps + 1) {
+        path.level[i] = (path.floor[i] + MARGIN).max(path.level[i - 1] - path.stride * path.descent)
+    }
+    for i in 0..steps {
+        let j = steps - i - 1
+        path.level[j] = path.level[j].max(path.level[j + 1] - path.stride * path.climb)
+    }
+    path
+}
+
+pub fn height_at(path: Corridor, distance: f64) -> f64 {
+    if path.stride == 0.0 { return path.level[0] }
+    let section = distance.clamp(0.0, path.length) / path.stride
+    let i = section.floor().to_u64().min(path.steps - 1)
+    mix(path.level[i], path.level[i + 1], section - i.to_f64())
+}
+
+pub fn route_point(path: Corridor, i: u64) -> Point {
+    let p = along_strip(path, i.to_f64() * path.stride, 0.0)
+    p.y = path.level[i]
+    p
+}

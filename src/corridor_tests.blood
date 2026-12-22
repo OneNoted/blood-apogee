@@ -1,0 +1,79 @@
+namespace apogee
+
+test "a level valley crossing has a constant recommended altitude and no unnecessary climb" {
+    let a = reach(27)
+    let path = route(a, a.pads[0], a.pads[1], 0.0)
+    assert path.steps == 8 && path.length == 960.0 && path.width == 25.0
+    assert path.peak == 120.0
+    for i in 0..(path.steps + 1) {
+        assert close(path.level[i], 120.0 + MARGIN)
+        assert close(route_point(path, i).z, 1440.0 - 120.0 * i.to_f64())
+    }
+    assert height_at(path, -1.0) == path.level[0]
+    assert height_at(path, 2000.0) == path.level[path.steps]
+}
+
+test "all heights meet the climb cone of every floor in the plan" {
+    let a = reach(27)
+    let path = route(a, a.pads[5], a.pads[4], 1.0)
+    let empty = route(a, a.pads[5], a.pads[4], 0.0)
+    assert path.climb < empty.climb
+    let raised = false
+    for i in 0..(path.steps + 1) {
+        let minimum = 0.0
+        for j in 0..(path.steps + 1) {
+            let span = (j.to_f64() - i.to_f64()) * path.stride
+            let loss = if span >= 0.0 { span * path.climb } else { -span * path.descent }
+            minimum = minimum.max(path.floor[j] + MARGIN - loss)
+        }
+        assert close(path.level[i], minimum)
+        if path.level[i] > empty.level[i] + 1.0 { raised = true }
+    }
+    assert raised
+}
+
+test "the shoulders and interior of an oblique ridge stay below the planned altitude" {
+    let a = reach(412)
+    let path = route(a, xyz(-1763.0, 400.0, 1073.0), xyz(1770.0, 640.0, -1846.0), 0.7)
+    for i in 0..41 {
+        let along = path.length * i.to_f64() / 40.0
+        for offset in [-25.0, -13.0, 0.0, 8.0, 25.0] {
+            let p = along_strip(path, along, offset)
+            let g = surface(a, p.x, p.z)
+            assert height_at(path, along) >= g.height + MARGIN - 0.0001
+            assert g.height <= path.peak + 0.0001
+        }
+    }
+}
+
+test "a strip encloses a summit even when no edge of the strip touches the vertex" {
+    let a = reach(27)
+    let x = grid_position(28)
+    let z = grid_position(100)
+    let path = route(a, xyz(x - 30.0, 600.0, z), xyz(x + 30.0, 600.0, z), 0.0)
+    assert node(a, 28, 100) == 220.0 && path.peak == 220.0
+    assert edge_summit(a, path, 0) < 205.0
+}
+
+test "a route clipping the chart edge narrows safely and coincident pads stay finite" {
+    let a = reach(17)
+    let edge = route(a, xyz(2394.0, 750.0, 0.0), xyz(2394.0, 500.0, -800.0), 0.0)
+    assert close(edge.width, 6.0)
+    let point = route(a, a.pads[4], a.pads[4], 0.0)
+    assert point.length == 0.0 && point.steps == 1
+    assert height_at(point, 11.0) == a.pads[4].y + MARGIN
+}
+
+test "a live route exports the exact remaining distance, and buffer errors are atomic" {
+    let frame = [0.0; 80]
+    let out = [12.0; 270]
+    let small = [12.0; 30]
+    assert flight(27u32, 0u32, controls("r50w400")?.view_of(), mut frame) == API_OK
+    assert flight_path(frame.view_of(), 1u32, mut small) == BAD_BUFFER && small[1] == 12.0
+    assert flight_path(frame.view_of(), 6u32, mut out) == BAD_RANGE && out[3] == 12.0
+    assert flight_path(frame.view_of(), 1u32, mut out) == API_OK
+    assert close(out[1], frame[63]) && out[0] > 1.0 && out[0] <= 65.0
+    let k = 10 + (out[0].to_u64() - 1) * 4
+    assert close(out[k], 0.0) && close(out[k + 2], 480.0)
+    assert close(out[k + 1], 120.0 + MARGIN)
+}

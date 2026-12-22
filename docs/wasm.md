@@ -52,3 +52,7 @@ Six means no pad. Position uses x east, y elevation, z south. Angles in the prim
 ## Survey
 
 `stations(seed, output, 24)` returns six groups of x, y, z and a charger flag. `segment(seed, x, y, z, u, v, w, output, 12)` tests the straight path connecting two points. Its 12 doubles give a hit flag, contact fraction, point x y z, ground height, slope in x and z, fraction at nearest approach, minimum clearance, water flag and interval count. Use the same limits as the [command line probes](engine.md).
+
+## Plan a corridor
+
+`flight_path(row, count, destination, output, 270)` computes a [clearance profile](engine.md) from the current position to any landing ground, using the current payload. The first ten doubles give the waypoint count, length, half-width, highest surface, spacing, climb gradient, descent gradient, clearance margin, unit direction x and unit direction z. Each following group of four holds waypoint x, recommended elevation, z and the local floor. Read only the indicated number of waypoints.
