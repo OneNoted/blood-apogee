@@ -25,9 +25,8 @@ pub fn atmosphere(row: [f64], mut out: [f64]) -> u32 {
     let id = destination(m)
     let q = if id < PAD_COUNT { a.pads[id] } else { p }
     let offset = crab_angle(p, q, wind.flow, payload(m))
-    let heading = (q.x - p.x).atan2(p.z - q.z) + offset
     out[12] = offset * 180.0 / PI
-    out[13] = ((360.5 + heading * 180.0 / PI).floor().to_u64() % 360).to_f64()
+    out[13] = aim(p, q, offset).to_f64()
     if id == NO_PAD { out[13] = heading_degrees(m.craft).to_f64() }
     out[14] = upper.speed
     out[15] = upper.bearing.to_f64()

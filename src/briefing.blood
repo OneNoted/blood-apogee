@@ -1,0 +1,99 @@
+namespace apogee
+
+pub copy struct WindMark {
+    position: Point,
+    tick: u64,
+    tail: f64,
+    across: f64,
+    vertical: f64,
+    speed: f64,
+    heading: u64,
+}
+
+pub struct Briefing {
+    destination: u64,
+    sky: u64,
+    bearing: u64,
+    distance: f64,
+    departure: u64,
+    duration: f64,
+    marks: Vec<WindMark>,
+}
+
+fn aim(p: Point, q: Point, offset: f64) -> u64 {
+    let heading = (q.x - p.x).atan2(p.z - q.z) + offset
+    (360.5 + heading * 180.0 / PI).floor().to_u64() % 360
+}
+
+fn wind_mark(a: Reach, m: Post, path: Corridor, tick: u64, along: f64) -> WindMark {
+    let p = along_strip(path, along, 0.0)
+    p.y = height_at(path, along)
+    let w = wind_at(a, m.job.sky, tick, p).flow
+    let tail = w.x * path.dx + w.z * path.dz
+    let across = w.z * path.dx - w.x * path.dz
+    let offset = crab_angle(path.origin, path.goal, w, payload(m))
+    WindMark {
+        position: p, tick: tick, tail: tail, across: across, vertical: w.y,
+        speed: cruise_speed(payload(m)) * offset.cos() + tail,
+        heading: aim(path.origin, path.goal, offset),
+    }
+}
+
+pub fn briefing(a: Reach, m: Post, delay: u64) -> Briefing fails { Invalid } {
+    if m.result != ACTIVE { fail Invalid { why: "this flight has ended" } }
+    if delay > 0 && m.craft.state != DOCKED { fail Invalid { why: "delays require a parked courier" } }
+    if delay > MAX_TICKS / HZ || m.elapsed + delay * HZ >= m.job.limit {
+        fail Invalid { why: "departure would miss the deadline" }
+    }
+    let id = destination(m)
+    let path = route(a, m.craft.position, a.pads[id], payload(m))
+    if path.length < 1.0 { fail Invalid { why: "already above the field" } }
+    let departure = m.elapsed + delay * HZ
+    let step = path.length / 4.0
+    let seconds = 0.0
+    let marks: Vec<WindMark> = []
+    for i in 0..5 {
+        let tick = departure + (seconds * HZ.to_f64()).round().to_u64()
+        if tick > MAX_TICKS { fail Invalid { why: "crossing extends beyond forecast range" } }
+        let mark = wind_mark(a, m, path, tick, i.to_f64() * step)
+        marks.push(mark)
+        if i < 4 { seconds += step / mark.speed }
+    }
+    Briefing {
+        destination: id, sky: m.job.sky, bearing: bearing(path.origin, path.goal),
+        distance: path.length, departure: departure, duration: seconds, marks: marks,
+    }
+}
+
+fn weather_text(a: Reach, m: Post) -> str {
+    let p = m.craft.position
+    let local = wind_at(a, m.job.sky, m.elapsed, p)
+    let label = weather_name(m.job.sky)
+    let q = a.pads[destination(m)]
+    if m.craft.state == DOCKED {
+        let upper = wind_at(a, m.job.sky, m.elapsed, above(p, 48.0))
+        return "$label   Aloft ${upper.speed.round().to_u64()} m/s toward ${upper.bearing} degrees at +48 m"
+    }
+    let heading = aim(p, q, crab_angle(p, q, local.flow, payload(m)))
+    let out = "$label   ${local.speed.round().to_u64()} m/s toward ${local.bearing} degrees"
+    if distance_xz(p, q) >= 120.0 { out.push("   Aim $heading degrees at cruise") }
+    out
+}
+
+fn brief_report(b: Logbook, delay: u64, mode: str) -> str fails { Invalid } {
+    let plan = briefing(b.a, b.post, delay)?
+    if mode == "--json" { return std.json.encode(plan) }
+    if mode != "" { fail Invalid { why: "expected brief SEED JOB SCRIPT DELAY [--json]" } }
+    let name = station(plan.destination)
+    let out = "${weather_name(plan.sky)} to $name   Bearing ${plan.bearing}   Delay $delay s"
+    out.push("\nPositive tail pushes ahead. Positive cross pushes right. All speeds in m/s.")
+    for i in 0..plan.marks.len() {
+        let w = plan.marks[i]
+        let stamp = ((w.tick - plan.departure).to_f64() * DT).round().to_u64()
+        out.push("\n${i * 25}%   +$stamp s   ${w.position.y.round().to_u64()} m")
+        out.push("   Tail ${w.tail.round().to_i64()}   Cross ${w.across.round().to_i64()}   Up ${w.vertical.round().to_i64()}")
+        out.push("   Aim ${w.heading}   Ground ${w.speed.round().to_u64()}")
+    }
+    out.push("\nCruise only   ${plan.duration.round().to_u64()} s   Allow extra time for climb, turns and landing.")
+    out
+}

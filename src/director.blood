@@ -28,11 +28,13 @@ fn heading_error(c: Craft, goal: Point) -> f64 {
     wrap_angle(turn - c.heading - 0.18 * c.yaw_rate)
 }
 
+pub fn cruise_speed(load: f64) -> f64 { 68.0 - 8.0 * load.clamp(0.0, 1.0) }
+
 pub fn crab_angle(p: Point, q: Point, flow: Point, load: f64) -> f64 {
     let range = distance_xz(p, q)
     if range < 1.0 { return 0.0 }
     let across = (flow.x * (p.z - q.z) + flow.z * (q.x - p.x)) / range
-    let airspeed = 68.0 - 8.0 * load
+    let airspeed = cruise_speed(load)
     -(across / airspeed).clamp(-0.65, 0.65).asin()
 }
 

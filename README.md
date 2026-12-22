@@ -93,6 +93,18 @@ The first job ends at Lark Island. The second brings a signed permit back to Spa
 
 A complete contract earns 250 points per delivery, two per second left and a 100-point bonus for beating or matching the board time. Each landing adds up to 100 more. Half the landing score depends on distance from the centre, a quarter on ground speed and a quarter on sink rate. On chart 27 the example return flight earns 891 points.
 
+## Read the wind along a route
+
+```sh
+mise run run -- brief 27 4 '' 0
+mise run run -- brief 27 4 '' 15
+mise run run -- brief 27 5 r80w120 0 --json
+```
+
+The first two briefings compare leaving Spar Quay now with waiting 15 seconds. The third starts in the air. In the cockpit type `weather` to sample the remaining route, or `weather 15` to consider a delay while parked. These queries leave the clock and controls alone.
+
+Five marks span the next crossing at the suggested altitudes. Tail is positive when the wind pushes you forward, cross when it pushes you right. Aim is the compass heading that counters drift at the loaded cruising speed. Plan extra time to turn, climb, slow down and land. The model samples each quarter at the estimated time of arrival using the ground speed at the previous mark. Run `mise run test-briefing` to compare each mark with a fresh wind sample.
+
 ## Time the approach
 
 `mise run run -- forecast 27 0 r50w780 w` projects three more seconds at full thrust. It also checks a separate braking manoeuvre. On this approach, braking now would leave you two metres from the island pad. In the cockpit use `check w`, `check sf` or `check .` to look ahead without changing the flight. The lookout warns of ground, water, boundary and landing hazards.

@@ -1,0 +1,59 @@
+namespace apogee
+
+test "a calm ferry preflight estimates the cruise crossing at 68 metres per second" {
+    let a = reach(27)
+    let m = new_post(a, 0)
+    let plan = briefing(a, m, 0)?
+    assert plan.distance == 960.0 && plan.bearing == 0 && plan.departure == 0
+    assert (plan.duration - 960.0 / 68.0).abs() < 0.0001
+    assert plan.marks.len() == 5
+    for i in 0..5 {
+        let w = plan.marks[i]
+        assert w.position.x == 0.0 && w.position.z == 1440.0 - 240.0 * i.to_f64()
+        assert w.tail == 0.0 && w.across == 0.0 && w.heading == 0
+        assert w.speed == 68.0 && w.position.y == 162.0
+    }
+}
+
+test "a departure delay shifts the front without moving the courier or its schedule" {
+    let a = reach(27)
+    let b = pilot(a, 4, "")?
+    let now = briefing(a, b.post, 0)?
+    let later = briefing(a, b.post, 21)?
+    assert now.marks[0].heading > 330 && later.marks[2].across > 1.0
+    assert now.marks[0].across != later.marks[0].across && now.duration != later.duration
+    assert later.departure == 21 * HZ && b.post.elapsed == 0 && b.tape.len() == 0
+    let report = weather_text(a, b.post)
+    assert report.replace("Aloft", "") != report
+}
+
+test "reported speed includes the wind and the component of cruise speed along track" {
+    let a = reach(27)
+    let m = play_mail(a, 6, "r150w30")?
+    let plan = briefing(a, m, 0)?
+    assert plan.departure == 180
+    for i in 0..5 {
+        let w = plan.marks[i]
+        let fix = wind_at(a, SUNSET, w.tick, w.position)
+        let track = a.pads[5]
+        let range = distance_xz(m.craft.position, track)
+        let unit_x = (track.x - m.craft.position.x) / range
+        let unit_z = (track.z - m.craft.position.z) / range
+        let east = w.speed * unit_x - fix.flow.x
+        let south = w.speed * unit_z - fix.flow.z
+        assert ((east * east + south * south).sqrt() - 64.8).abs() < 0.0001
+        assert bearing(Point {}, xyz(east, 0.0, south)) == w.heading
+    }
+    let report = debrief(a, m)
+    assert report.replace("Aim", "") != report
+}
+
+test "the briefing refuses midair delays, expired departures and terminal flights" {
+    let a = reach(27)
+    let rise = play_mail(a, 4, "r100")?
+    let lost = play_mail(a, 0, ".3500")?
+    let air = try { let _ = briefing(a, rise, 1)?; false } catch { Invalid { why } => true }
+    let expired = try { let _ = briefing(a, new_post(a, 0), 70)?; false } catch { Invalid { why } => true }
+    let ended = try { let _ = briefing(a, lost, 0)?; false } catch { Invalid { why } => true }
+    assert air && expired && ended
+}

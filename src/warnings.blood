@@ -27,6 +27,7 @@ fn forecast_text(b: Logbook, chord: str) -> str fails { Invalid } {
     let p = s.hold.position
     let north = -p.z
     let out = callout(s.advice)
+    if b.post.job.sky != STILL { out.push("\n${weather_text(b.a, b.post)}") }
     out.push("\nHolding $chord for ${s.hold.ticks} ticks reaches east ${p.x.round().to_i64()}, north ${north.round().to_i64()}, elevation ${p.y.round().to_i64()} m.")
     let note = if s.brake.stopped { "Stop" } else { "End of brake forecast" }
     out.push("\n$note after ${s.braking.round().to_u64()} m, ${s.miss.round().to_u64()} m from ${station(destination(b.post))}.")

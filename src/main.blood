@@ -17,6 +17,7 @@ fn usage() -> str {
     help.push("\n  apogee jobs                       list available contracts")
     help.push("\n  apogee bulletin                   export field and job cards in JSON")
     help.push("\n  apogee approach SEED JOB SCRIPT CHORD [--json]    inspect a landing")
+    help.push("\n  apogee brief SEED JOB SCRIPT DELAY [--json]    winds along the next leg after DELAY seconds")
     help.push("\n  apogee forecast SEED JOB SCRIPT CHORD    preview a hold and a brake")
     help.push("\n  apogee director SEED JOB [--tape|--json]    fly a demonstration")
     help.push("\n  apogee post SEED JOB SCRIPT [--json]    fly a timed delivery")
@@ -64,6 +65,12 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
         let b = pilot(a, id, std.sys.Env.arg(3) ?? fail Invalid { why: usage() })?
         return panel_report(b, std.sys.Env.arg(4) ?? fail Invalid { why: usage() }, std.sys.Env.arg(5) ?? "")?
+    }
+    if cmd == "brief" && std.sys.Env.arg(6) is std.Option.None {
+        let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
+        let b = pilot(a, id, std.sys.Env.arg(3) ?? fail Invalid { why: usage() })?
+        let delay = number(std.sys.Env.arg(4) ?? "", MAX_TICKS / HZ)?
+        return brief_report(b, delay, std.sys.Env.arg(5) ?? "")?
     }
     if cmd == "forecast" && std.sys.Env.arg(5) is std.Option.None {
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?

@@ -66,6 +66,7 @@ pub fn debrief(a: Reach, m: Post) -> str {
         let p = m.craft.position
         out.push("\nNext ${station(id)}   ${distance_xz(p, q).round().to_u64()} m   Bearing ${bearing(p, q)}")
         out.push("   Elevation ${q.y.to_u64()} m   Payload ${(payload(m) * 100.0).round().to_u64()}%")
+        if m.job.sky != STILL { out.push("\n${weather_text(a, m)}") }
     }
     out
 }
