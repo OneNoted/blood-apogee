@@ -1,0 +1,75 @@
+namespace apogee
+
+pub fn job_name(id: u64) -> str {
+    match id {
+        0 => "First ferry",
+        1 => "Signed and sealed",
+        2 => "The winter lens",
+        _ => "The bell circuit",
+    }
+}
+
+pub fn job_notice(id: u64) -> str {
+    match id {
+        0 => "Get the first post to Lark Island before the ferry casts off.",
+        1 => "Return with a permit signed by the ferry master.",
+        2 => "Collect the new lens on Lark Island. Bring the old glass back from Blueglass.",
+        _ => "Take a clapper up to Old Chime and trade ore for a bronze sleeve on the way home.",
+    }
+}
+
+fn itinerary(job: Manifest) -> str {
+    let line = station(0)
+    for i in 0..job.count { line.push(" > ${station(job.route[i])}") }
+    line
+}
+
+fn job_board() -> str {
+    let out = "KITEFALL MOUNTAIN POST    /    Jobs from Spar Quay"
+    for id in 0..JOB_COUNT {
+        let job = manifest(id)
+        out.push("\n\n$id  ${job_name(id)}    ${job.limit / HZ} s limit    ${job.par / HZ} s bonus time")
+        out.push("\n   ${itinerary(job)}\n   ${job_notice(id)}")
+    }
+    out.push("\n\nHold s while docked at Spar Quay, Rookstead or Blueglass to charge.")
+    out
+}
+
+fn outcome(m: Post) -> str {
+    if m.result == COMPLETE { return "Delivered" }
+    if m.result == LATE { return "Deadline missed" }
+    if m.result == WRECK { return "Flight lost" }
+    if m.result == STRANDED { return "Stranded" }
+    "On duty"
+}
+
+pub fn debrief(a: Reach, m: Post) -> str {
+    let out = "${job_name(m.job.id)}    /    ${outcome(m)}    /    ${m.delivered} of ${m.job.count} stops"
+    out.push("\n${instruments(a, m.craft)}")
+    let ms = m.elapsed * (1000 / HZ)
+    out.push("\nElapsed $ms ms    Limit ${m.job.limit / HZ} s    Recharged ${m.charged.round().to_u64()} units")
+    for i in 0..m.delivered {
+        let r = m.log[i]
+        out.push("\n  ${station(r.pad)}   frame ${r.elapsed}   ${r.offset.round().to_u64()} m from centre   ${r.quality}/100")
+    }
+    if m.result == COMPLETE {
+        out.push("\nScore ${post_score(m)} points")
+    } else if m.result == ACTIVE {
+        let id = destination(m)
+        let q = a.pads[id]
+        let p = m.craft.position
+        out.push("\nNext ${station(id)}   ${distance_xz(p, q).round().to_u64()} m   Bearing ${bearing(p, q)}")
+        out.push("   Elevation ${q.y.to_u64()} m   Payload ${(payload(m) * 100.0).round().to_u64()}%")
+    }
+    out
+}
+
+struct Report { seed: u64, post: Post, score: u64 }
+
+fn post_report(a: Reach, id: u64, script: str, mode: str) -> str fails { Invalid } {
+    let tape = controls(script)?
+    let m = run_post(a, id, tape.view_of())
+    if mode == "--json" { return std.json.encode(Report { seed: a.seed, post: m, score: post_score(m) }) }
+    if mode != "" { fail Invalid { why: "choose --json for numeric delivery details" } }
+    debrief(a, m)
+}

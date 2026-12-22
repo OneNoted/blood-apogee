@@ -10,6 +10,8 @@ fn number(text: str, high: u64) -> u64 fails { Invalid } {
 
 fn usage() -> str {
     let help = "APOGEE    /    Kitefall mountain post"
+    help.push("\n  apogee jobs                       list available contracts")
+    help.push("\n  apogee post SEED JOB SCRIPT [--json]    fly a timed delivery")
     help.push("\n  apogee fly SEED SCRIPT [--csv|--json]    fly the courier from Spar Quay")
     help.push("\nControl chords use w thrust, s brake, a/d turn, r rise, f descend, x reverse and . coast.")
     help.push("\nAdd a tick count to each chord. At 50 Hz, r50wr100s75 climbs, accelerates and brakes.")
@@ -26,8 +28,14 @@ fn usage() -> str {
 fn dispatch() -> str needs { std.sys.Env } fails { Invalid } {
     let cmd = std.sys.Env.arg(0) ?? "--help"
     if cmd == "--help" && std.sys.Env.arg(1) is std.Option.None { return usage() }
+    if cmd == "jobs" && std.sys.Env.arg(1) is std.Option.None { return job_board() }
     let seed = number(std.sys.Env.arg(1) ?? fail Invalid { why: usage() }, 65535)?
     let a = reach(seed)
+    if cmd == "post" && std.sys.Env.arg(5) is std.Option.None {
+        let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
+        let log = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
+        return post_report(a, id, log, std.sys.Env.arg(4) ?? "")?
+    }
     if cmd == "fly" && std.sys.Env.arg(4) is std.Option.None {
         let tape = controls(std.sys.Env.arg(2) ?? fail Invalid { why: usage() })?
         let mode = std.sys.Env.arg(3) ?? ""

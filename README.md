@@ -38,6 +38,21 @@ Raise the collective before trying to move. The flight computer holds altitude i
 
 Use `--json` for the final craft state or `--csv` for every frame through first impact. In CSV the `frame` column counts all commands, including time spent parked. The craft counts active flight ticks. Angles are in radians clockwise from north for heading, right bank positive and nose down positive. The engine tracks a point at skid height. The console uses calm air and an empty hold.
 
+## Take a contract
+
+```sh
+mise run run -- jobs
+mise run run -- post 27 0 r50w780s170f260
+mise run run -- post 27 1 r50w780s170f260rd50d51s40w780s170f260
+mise run run -- post 27 2 r50w780s170f260 --json
+```
+
+The board lists each itinerary and time limit. Fly to each marked pad in order. Landing elsewhere is a legal stop. The timer keeps running on the ground. Hold **s** while parked at Spar Quay, Rookstead or Blueglass to charge five units a second. A full pack holds 180 units and powers a light hover for three minutes. A laden courier accelerates and climbs more slowly.
+
+The two short jobs run north and back with letter bags. **The winter lens** adds a heavy case at Lark Island and an uphill approach to Blueglass. **The bell circuit** visits the other four stations and finishes back at Spar Quay. Include time for charging on the long run. A flat pack away from a charger strands a parked courier. In flight, the rotors spin down and the courier falls.
+
+A complete contract earns 250 points per delivery, two per second left and a 100-point bonus for beating or matching the board time. Each landing adds up to 100 more. Half the landing score depends on distance from the centre, a quarter on ground speed and a quarter on sink rate. On chart 27 the example return flight earns 891 points.
+
 ## Use the terrain
 
 Call `reach(seed)` to build a region. A point has x east, y elevation, z south in metres. The CSV and pilot's directory print northing, the negative of z. The lake surface is at 24 metres. Valid x and z positions run from −2400 to 2400 inclusive.
