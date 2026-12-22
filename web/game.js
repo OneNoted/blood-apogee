@@ -341,8 +341,11 @@ function play(wasm, shaders, board) {
         el("chart-popup").close()
         choose(job)
     })
-    for (const btn of document.querySelectorAll(".close")) btn.addEventListener("click",() => btn.closest("dialog").close())
-    for (const dialog of document.querySelectorAll("dialog")) dialog.addEventListener("close",resetClock)
+    for (const btn of document.querySelectorAll(".close")) btn.addEventListener("click",() => {
+        btn.closest("dialog").close()
+        resetClock()
+    })
+    el("instructions").addEventListener("cancel",resetClock)
     el("log").addEventListener("cancel",event => {
         event.preventDefault()
         if (frame[4]) home()
