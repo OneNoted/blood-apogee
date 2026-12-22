@@ -166,3 +166,9 @@ Slot 10 is 1 when a ring is due on this leg. Otherwise slots 10 to 15 are zero, 
 The book caches the filed course. Keep it together with its own flight frame. Validation checks matching clocks, identifiers, positions, receipt order, geometry bounds and scoring totals. It cannot prove a flight's history. Recreate results from controls before comparing records. Malformed pairs or inputs leave both arrays untouched.
 
 `mise run test-trials` measures crossings between consecutive ordinary flight frames and independently scores them. It compares with native reports, incremental trials, full replays and vertical probes around each rim.
+
+## Render the post rings
+
+`ring_mesh(row, 80, book, 170, output, ring_words())` returns the number of 32-bit floats written, or zero when no marks remain, the state is invalid or the output is too small. Draw as a world-space triangle list. Material 11 is the ring and carries its zero-based index as detail. Material 12 is a burst of coloured paper with normalized age in the detail channel. Both can use unlit vertex colours with mild haze.
+
+A winged striped hoop leads the leg. Dashed hoops show the next two openings. The inner edge is tangent to the scoring circle. The front and back faces of the lead ring sit 85 centimetres from the crossing plane. Each burst lasts 0.65 seconds. Use `mise run test-rings` to check aperture sizes and active-leg selection.

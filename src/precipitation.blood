@@ -27,10 +27,6 @@ pub fn drop_position(seed: u64, sky: u64, i: u64, seconds: f64, eye: Point) -> P
         near_eye(z * 120.0 + south, eye.z))
 }
 
-fn read_vector(view: [f32], k: u64) -> Point {
-    xyz(view[k].to_f64(), view[k + 1].to_f64(), view[k + 2].to_f64())
-}
-
 fn storm_lens(view: [f32]) -> Lens {
     let pose = Pose {
         side: read_vector(view, 0), top: read_vector(view, 4),

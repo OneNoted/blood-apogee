@@ -1,0 +1,99 @@
+namespace apogee
+
+const POSTAL_RIM: u64 = 11
+const POSTAL_BURST: u64 = 12
+
+fn ring_point(g: Ring, angle: f64, radius: f64, depth: f64) -> Point {
+    let edge = above(times(ring_right(g), angle.cos() * radius), angle.sin() * radius)
+    plus(plus(g.centre, edge), times(g.normal, depth))
+}
+
+fn paper_wing(mut v: Batch, mut out: [f32], g: Ring, sign: f64, width: f64) {
+    let outward = times(ring_right(g), sign)
+    let start = plus(g.centre, times(outward, g.radius + width * 0.84))
+    for j in 0..3 {
+        let rank = j.to_f64()
+        let p = above(start, 2.8 - 2.7 * rank)
+        let q = above(plus(p, times(outward, 10.0 - 2.0 * rank)), 1.8)
+        let tail = minus(above(q, -2.0), times(outward, 1.7))
+        let paint = if j == 1 { 0xFFE7AEu64 } else { 0xF1542Cu64 }
+        quad(mut v, mut out, p, q, tail, above(p, -1.96), paint)
+    }
+}
+
+fn stamp_hoop(mut v: Batch, mut out: [f32], g: Ring, lead: bool, range: f64, seconds: f64) {
+    let step = PI / 24.0
+    let aperture = g.radius / (step * 0.5).cos()
+    let width = if lead { 1.65 + 1.35 * fade(100.0, 600.0, range) } else { 1.2 + fade(180.0, 800.0, range) }
+    let depth = if lead { 0.85 } else { 0.0 }
+    let signal = 0.5 + 0.5 * (seconds * 4.0).sin()
+    let hot = blend(0xF05224, 0xFF8529, signal)
+    v.material = POSTAL_RIM
+    for i in 0..48 {
+        if !lead && i % 4 >= 2 { continue }
+        let start = i.to_f64() * step
+        let end = start + step
+        let a = ring_point(g, start, aperture, -depth)
+        let b = ring_point(g, end, aperture, -depth)
+        let c = ring_point(g, end, aperture + width, -depth)
+        let d = ring_point(g, start, aperture + width, -depth)
+        let paint = if !lead { 0x87E5DCu64 } else if (i / 3) % 2 == 0 { hot } else { 0xFFF9CCu64 }
+        quad(mut v, mut out, a, b, c, d, paint)
+        if lead {
+            let ea = ring_point(g, start, aperture, depth)
+            let eb = ring_point(g, end, aperture, depth)
+            let ec = ring_point(g, end, aperture + width, depth)
+            let ed = ring_point(g, start, aperture + width, depth)
+            quad(mut v, mut out, a, b, eb, ea, 0x18505B)
+            quad(mut v, mut out, d, c, ec, ed, 0x892F25)
+            quad(mut v, mut out, ea, eb, ec, ed, paint)
+        }
+    }
+    if lead {
+        paper_wing(mut v, mut out, g, -1.0, width)
+        paper_wing(mut v, mut out, g, 1.0, width)
+    }
+}
+
+fn seal_flash(mut v: Batch, mut out: [f32], g: Ring, points: f64, seconds: f64) {
+    if seconds < 0.0 || seconds >= 0.65 { return }
+    let fade = seconds / 0.65
+    let speed = 28.0 * fade
+    let size = 0.38 * (1.0 - fade)
+    let hit = points > 0.0
+    let colour = if !hit { 0xFF6041u64 } else if points >= 90.0 { 0xFFDA61u64 } else { 0x9EFFCCu64 }
+    v.material = POSTAL_BURST
+    v.aux = fade
+    for i in 0..24 {
+        let t = PI * i.to_f64() / 12.0 + fade * 0.33
+        let radius = 4.0 + (6.0 + (i % 5).to_f64()) * fade
+        let distance = 3.0 + speed + (i % 3).to_f64()
+        let p = ring_point(g, t - size / radius, radius, distance)
+        let q = ring_point(g, t + size / radius, radius, distance)
+        let r = ring_point(g, t, radius + size * 4.0, distance - 1.0)
+        facet(mut v, mut out, p, q, r, colour)
+    }
+}
+
+@export
+pub fn ring_words() -> u32 { 12288u32 }
+
+@export
+pub fn ring_mesh(row: [f64], data: [f64], mut out: [f32]) -> u32 {
+    if out.len() < ring_words().to_u64() || !valid_stamps(row, data) || row[4] != 0.0 { return 0u32 }
+    let v = Batch {}
+    let next = data[6].to_u64()
+    let leg = data[4].to_u64()
+    let p = xyz(row[10], row[11], row[12])
+    for i in next..((leg + 1) * RINGS_PER_LEG) {
+        let gate = read_ring(data, i)
+        v.aux = i.to_f64()
+        stamp_hoop(mut v, mut out, gate, i == next, distance_xz(gate.centre, p), data[3] * DT)
+    }
+    if next > leg * RINGS_PER_LEG {
+        let k = ring_slot(next - 1)
+        let age = (data[3] - data[k + 6]) * DT
+        seal_flash(mut v, mut out, read_ring(data, next - 1), data[k + 9], age)
+    }
+    written(v, out.len())
+}

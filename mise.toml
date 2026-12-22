@@ -77,3 +77,7 @@ run = "node tools/briefing_checks.mjs"
 [tasks.test-trials]
 depends = ["wasm"]
 run = "node tools/trial_checks.mjs"
+
+[tasks.test-rings]
+depends = ["wasm"]
+run = "node tools/ring_checks.mjs"

@@ -40,6 +40,10 @@ fn put_point(mut out: [f32], at: u64, p: Point) {
     out[at + 2] = p.z.to_f32()
 }
 
+fn read_vector(view: [f32], k: u64) -> Point {
+    xyz(view[k].to_f64(), view[k + 1].to_f64(), view[k + 2].to_f64())
+}
+
 fn pose_matrix(mut out: [f32], at: u64, pose: Pose) {
     put_point(mut out, at, pose.side)
     put_point(mut out, at + 4, pose.top)
