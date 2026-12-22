@@ -75,3 +75,11 @@ Guidance anticipates yaw response and the time needed to brake. It selects a loa
 | 14–19 | Horizontal brake distance, distance from brake endpoint to destination, closing speed, stopped flag, brake craft state and result |
 
 Advice IDs in order from zero are cruise, launch, charge, left, right, brake, descend, hard landing, terrain, water, range limit, low charge, climb and flight ended. The endpoint can be a predicted crash. Read the projected states before treating a distance as a safe stop.
+
+## Project the world
+
+`camera_rig(row, count, mode, aspect, swing, tilt, zoom, output, 60)` prepares 60 **32-bit floats**. Modes 0 through 3 are chase, nose, orbit and overhead. Use viewport width divided by height for aspect (0.2 to 6), radians for swing and tilt, and 0.5 to 2 for zoom. The default chase uses 0, 0 and 1 for the last three controls. A terrain probe raises the eye if a slope blocks the subject.
+
+Offsets 0 and 16 contain column-major world transforms for the camera and craft respectively. The columns are right, up, back and position. Both look along local negative z. Transform the difference between a world point and the eye by the transpose of the camera rotation. Perspective uses the horizontal and vertical half-angle tangents at 32 and 33. Near and far distances are at 34 and 35.
+
+Offsets 36–53 are six triples of normalized screen x and y and signed depth for the landing pads. The origin is top left. Positive depth faces the viewer. Offsets 54 and 57 hold the same projections for the courier and an elevated destination marker. A point behind the camera retains its directional offsets for edge indicators. Run `mise run test-camera` to check the projections independently.

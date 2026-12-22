@@ -1,0 +1,91 @@
+namespace apogee
+
+test "the body frame is right-handed and orthonormal through a banked turn" {
+    let c = at_pad(reach(27), 0)
+    for i in 0..15 {
+        c.heading = i.to_f64() * 0.75 - PI
+        c.pitch = (c.heading * 1.8).sin() * 0.56
+        c.roll = (c.heading * 3.2).cos() * 0.87
+        let pose = airframe(c)
+        assert close(dot(pose.side, pose.side), 1.0) && close(dot(pose.top, pose.top), 1.0)
+        assert close(dot(pose.back, pose.back), 1.0)
+        assert close(dot(pose.side, pose.top), 0.0) && close(dot(pose.side, pose.back), 0.0)
+        assert close(dot(cross(pose.side, pose.top), pose.back), 1.0)
+        let local = xyz(3.0, 1.1, -3.2)
+        let back = local_point(pose, world_point(pose, local))
+        assert close(local.x, back.x) && close(local.y, back.y) && close(local.z, back.z)
+    }
+}
+
+test "eastward flight points the nose east and drops the right wing in a right bank" {
+    let c = at_pad(reach(27), 0)
+    c.heading = PI / 2.0
+    c.roll = 0.65
+    c.pitch = 0.2
+    let pose = airframe(c)
+    let nose = world_point(pose, xyz(0.0, 0.0, -4.0))
+    let wing = world_point(pose, xyz(6.0, 0.0, 0.0))
+    assert nose.x > 3.9 && nose.y < c.position.y
+    assert wing.z > c.position.z && wing.y < c.position.y
+}
+
+test "the chase camera frames the skids below centre and leaves the next pad visible" {
+    let a = reach(27)
+    let c = at_pad(a, 0)
+    for aspect in [0.48, 1.0, 1.777, 2.2] {
+        let view = camera(a, c, CHASE, aspect, 0.0, 0.0, 1.0)
+        let craft = project(view, above(c.position, 1.8))
+        let island = project(view, a.pads[1])
+        assert close(craft.x, 0.5) && craft.y > 0.54 && craft.y < 0.83 && craft.z > 0.0
+        assert close(island.x, 0.5) && island.y > 0.1 && island.y < 0.5 && island.z > craft.z
+        let wing = project(view, xyz(6.0, 122.0, 1440.0))
+        assert wing.x > 0.5 && wing.x < 0.95
+    }
+}
+
+test "the north-up chart fits every pad in portrait and landscape" {
+    let a = reach(772)
+    for aspect in [0.4, 1.7] {
+        let view = camera(a, at_pad(a, 3), OVERHEAD, aspect, 0.0, 0.0, 1.0)
+        for i in 0..PAD_COUNT {
+            let at = project(view, a.pads[i])
+            assert at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0 && at.z > 0.0
+        }
+        assert project(view, a.pads[4]).y < project(view, a.pads[0]).y
+    }
+}
+
+test "a camera backed into a steep slope keeps sight of its subject" {
+    let a = reach(27)
+    for i in 0..20 {
+        let p = xyz(grid_position(21 + i), 0.0, grid_position(18 + i))
+        p.y = surface(a, p.x, p.z).height + 0.5
+        let c = airborne(a, p, Point {})
+        let view = camera(a, c, ORBIT, 1.77, i.to_f64(), -0.25, 0.55)
+        let eye = view.pose.origin
+        assert eye.y > surface(a, eye.x, eye.z).height
+        assert !sweep(a, above(p, 2.0), eye).hit
+    }
+}
+
+test "the cockpit looks forward, points behind the camera have negative depth" {
+    let a = reach(27)
+    let view = camera(a, at_pad(a, 0), NOSE, 1.77, 0.0, 0.0, 1.0)
+    assert project(view, a.pads[0]).z < 0.0 && project(view, a.pads[1]).z > 0.0
+    let centre = world_point(view.pose, xyz(0.0, 0.0, -90.0))
+    let mark = project(view, centre)
+    assert close(mark.x, 0.5) && close(mark.y, 0.5) && close(mark.z, 90.0)
+}
+
+test "the renderer gets column-major transforms and safe lens bounds" {
+    let frame = [0.0; 80]
+    let out = [51.0f32; 60]
+    assert flight(27u32, 0u32, b"", mut frame) == API_OK
+    assert camera_rig(frame.view_of(), 7u32, 1.6, 0.0, 0.0, 1.0, mut out) == BAD_RANGE
+    assert camera_rig(frame.view_of(), 1u32, 0.0, 0.0, 0.0, 1.0, mut out) == BAD_RANGE
+    assert camera_rig(frame.view_of(), 1u32, 1.6, std.f64.NAN, 0.0, 1.0, mut out) == BAD_RANGE
+    assert out[0] == 51.0f32 && out[59] == 51.0f32
+    assert camera_rig(frame.view_of(), 0u32, 1.6, 0.0, 0.0, 1.0, mut out) == API_OK
+    assert out[28] == 0.0f32 && out[29] == 120.0f32 && out[30] == 1440.0f32 && out[31] == 1.0f32
+    assert out[39] == 0.5f32 && out[41] > 900.0f32
+}

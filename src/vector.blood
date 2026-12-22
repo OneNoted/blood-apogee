@@ -35,3 +35,21 @@ pub fn between(p: Point, q: Point, t: f64) -> Point {
 }
 
 pub fn above(p: Point, metres: f64) -> Point { xyz(p.x, p.y + metres, p.z) }
+
+pub fn plus(p: Point, q: Point) -> Point { xyz(p.x + q.x, p.y + q.y, p.z + q.z) }
+
+pub fn minus(p: Point, q: Point) -> Point { xyz(p.x - q.x, p.y - q.y, p.z - q.z) }
+
+pub fn times(p: Point, t: f64) -> Point { xyz(p.x * t, p.y * t, p.z * t) }
+
+pub fn dot(p: Point, q: Point) -> f64 { p.x * q.x + p.y * q.y + p.z * q.z }
+
+pub fn cross(p: Point, q: Point) -> Point {
+    xyz(p.y * q.z - p.z * q.y, p.z * q.x - p.x * q.z, p.x * q.y - p.y * q.x)
+}
+
+pub fn unit(p: Point) -> Point {
+    let len = dot(p, p).sqrt()
+    if len <= 0.0000001 { return Point {} }
+    times(p, 1.0 / len)
+}

@@ -29,3 +29,7 @@ run = "node tools/differential.mjs"
 [tasks.test-director]
 depends = ["wasm"]
 run = "node tools/director_checks.mjs"
+
+[tasks.test-camera]
+depends = ["wasm"]
+run = "node tools/camera_checks.mjs"
