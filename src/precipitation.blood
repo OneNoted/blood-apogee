@@ -1,0 +1,88 @@
+namespace apogee
+
+const DROPS: u64 = 3456
+const FLAKE: u64 = 9
+const RAIN: u64 = 10
+
+fn near_eye(value: f64, eye: f64) -> f64 {
+    value - 120.0 * ((value - eye + 60.0) / 120.0).floor()
+}
+
+fn flurry_noise(seed: u64, i: u64, salt: u64) -> f64 {
+    field_id(seed, i, salt).to_f64() / 65521.0
+}
+
+pub fn drop_position(seed: u64, sky: u64, i: u64, seconds: f64, eye: Point) -> Point {
+    let x = flurry_noise(seed, i, 19)
+    let y = flurry_noise(seed, i, 83)
+    let z = flurry_noise(seed, i, 141)
+    let speed = 0.75 + flurry_noise(seed, i, 231) * 0.5
+    let t = seconds * speed
+    let rain = sky == SUNSET
+    let sway = (t + z * 23.0).sin()
+    let east = if rain { 10.0 * t } else { -7.5 * t + sway }
+    let south = if rain { 9.0 * t } else { 6.0 * t + 0.7 * sway }
+    let fall = if rain { 28.0 * t } else { 3.0 * t + 0.45 * sway }
+    xyz(near_eye(x * 120.0 + east, eye.x), near_eye(y * 120.0 - fall, eye.y),
+        near_eye(z * 120.0 + south, eye.z))
+}
+
+fn read_vector(view: [f32], k: u64) -> Point {
+    xyz(view[k].to_f64(), view[k + 1].to_f64(), view[k + 2].to_f64())
+}
+
+fn storm_lens(view: [f32]) -> Lens {
+    let pose = Pose {
+        side: read_vector(view, 0), top: read_vector(view, 4),
+        back: read_vector(view, 8), origin: read_vector(view, 12),
+    }
+    Lens { pose: pose, horizontal: view[32].to_f64(), vertical: view[33].to_f64() }
+}
+
+fn fleck(mut v: Batch, mut out: [f32], lens: Lens, p: Point, intensity: f64, gust: Point) {
+    let local = local_point(lens.pose, p)
+    let depth = -local.z
+    if depth < 2.0 || depth >= 59.0 { return }
+    if local.x.abs() > depth * lens.horizontal + 1.0 || local.y.abs() > depth * lens.vertical + 1.0 { return }
+    let r = dot(local, local).sqrt()
+    if r >= 59.0 { return }
+    let fade_in = fade(2.0, 8.0, depth)
+    let fade_out = 1.0 - fade(39.0, 59.0, r)
+    let along = if v.material == RAIN { gust } else { times(lens.pose.top, 0.12) }
+    let wide = if v.material == RAIN { 0.038 } else { 0.096 }
+    let radius = wide * (0.50 + r / 60.0)
+    let side = times(lens.pose.side, radius)
+    let head = minus(p, times(along, 0.5))
+    v.aux = fade_in * fade_out * intensity
+    let rgb = if v.material == RAIN { 0xD6E6FFu64 } else { 0xFFFFFFu64 }
+    facet(mut v, mut out, minus(head, side), plus(head, side), plus(head, along), rgb)
+}
+
+@export
+pub fn storm_words() -> u32 { (DROPS * 18).to_u32() }
+
+@export
+pub fn precipitation(row: [f64], view: [f32], seconds: f64, mut out: [f32]) -> u32 {
+    if out.len() < storm_words().to_u64() || view.len() < 60 || !valid_frame(row) { return 0u32 }
+    if !seconds.is_finite() || seconds.abs() > 10000000.0 { return 0u32 }
+    let m = read_frame(row)
+    if m.job.sky < FLURRY { return 0u32 }
+    for i in 0..16 {
+        let v = view[i].to_f64()
+        if !v.is_finite() || v.abs() > 100000.0 { return 0u32 }
+    }
+    let lens = storm_lens(view)
+    if !(lens.horizontal > 0.0 && lens.horizontal <= 20.0) { return 0u32 }
+    if !(lens.vertical > 0.0 && lens.vertical <= 4.0) { return 0u32 }
+    let a = reach(row[1].to_u64())
+    let weather = wind_at(a, m.job.sky, m.elapsed, m.craft.position)
+    let rain = m.job.sky == SUNSET
+    let v = Batch { material: if rain { RAIN } else { FLAKE } }
+    let intensity = if rain { 0.32 + 0.44 * weather.rain } else { 0.5 + 0.5 * weather.snow }
+    let gust = times(above(weather.flow, -27.0), 0.033)
+    for i in 0..DROPS {
+        let p = drop_position(a.seed, m.job.sky, i, seconds, lens.pose.origin)
+        fleck(mut v, mut out, lens, p, intensity, gust)
+    }
+    written(v, out.len())
+}

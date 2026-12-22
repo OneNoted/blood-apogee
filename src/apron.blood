@@ -63,20 +63,20 @@ fn apron(mut v: Batch, mut out: [f32], p: Point, id: u64) {
     }
 }
 
-fn windsock(mut v: Batch, mut out: [f32], p: Point) {
+fn windsock(mut v: Batch, mut out: [f32], p: Point, id: u64) {
     spar(mut v, mut out, p, above(p, 17.0), 0.21, 0.15, 6, METAL)
     let head = above(p, 16.4)
+    v.material = 8
+    v.aux = id.to_f64()
+    strut(mut v, mut out, head, plus(head, xyz(1.4, 0.0, 0.0)), 0.16, INK)
     for i in 0..5 {
         let t = i.to_f64()
-        let a = plus(head, xyz(1.0 + t * 1.35, -0.07 * t * t, 0.35 * t))
-        let b = plus(head, xyz(2.35 + t * 1.35, -0.07 * square(t + 1.0), 0.35 * (t + 1.0)))
-        v.material = 8
-        v.aux = t
+        let a = plus(head, xyz(1.0 + t * 1.35, -0.07 * t * t, 0.0))
+        let b = plus(head, xyz(2.35 + t * 1.35, -0.07 * square(t + 1.0), 0.0))
         spar(mut v, mut out, a, b, 1.42 - 0.17 * t, 1.25 - 0.17 * t, 8, if i % 2 == 0 { CORAL } else { PARCHMENT })
     }
     v.material = ENAMEL
     v.aux = 0.0
-    strut(mut v, mut out, head, plus(head, xyz(1.4, 0.0, 0.0)), 0.16, INK)
 }
 
 fn charging_bay(mut v: Batch, mut out: [f32], p: Point) {

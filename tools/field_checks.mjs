@@ -32,6 +32,10 @@ for (const seed of [0, 27, 429, 1227, 2460, 21009, 65535]) {
             const d = Math.hypot(dx, dz)
             if (d > 135) continue
             inside = true
+            if (material === 8) {
+                assert.equal(fields[k+5], j)
+                assert(Math.hypot(dx-35, dz+49)<10)
+            }
             if (d < 46) assert(h < 0.21, `${j} has an obstruction at ${dx},${dz}`)
             if (Math.abs(d - 46) < .001) rims[j].add(Math.round(Math.atan2(dz, dx) * 32 / Math.PI))
             landmark[j] = Math.max(landmark[j], h)

@@ -1,0 +1,36 @@
+namespace apogee
+
+fn sock_site(p: Point) -> Point { plus(p, xyz(35.0, 0.0, -49.0)) }
+
+fn vane(a: Reach, m: Post, id: u64, mut out: [f64]) {
+    let p = sock_site(a.pads[id])
+    let wind = wind_profile(a.seed, m.job.sky, m.elapsed, above(p, 16.4), p.y)
+    let k = 16 + 4 * id
+    out[k] = p.x
+    out[k + 1] = p.z
+    out[k + 2] = if wind.speed > 0.0 { wind.flow.x / wind.speed } else { 1.0 }
+    out[k + 3] = if wind.speed > 0.0 { wind.flow.z / wind.speed } else { 0.0 }
+}
+
+@export
+pub fn atmosphere(row: [f64], mut out: [f64]) -> u32 {
+    if out.len() < 40 { return BAD_BUFFER }
+    if !valid_frame(row) { return BAD_FRAME }
+    let a = reach(row[1].to_u64())
+    let m = read_frame(row)
+    let p = m.craft.position
+    let wind = wind_at(a, m.job.sky, m.elapsed, p)
+    let upper = wind_profile(a.seed, m.job.sky, m.elapsed, above(p, 48.0.min(ROOF - p.y)), wind.floor)
+    write_wind(wind, mut out)
+    let id = destination(m)
+    let q = if id < PAD_COUNT { a.pads[id] } else { p }
+    let offset = crab_angle(p, q, wind.flow, payload(m))
+    let heading = (q.x - p.x).atan2(p.z - q.z) + offset
+    out[12] = offset * 180.0 / PI
+    out[13] = ((360.5 + heading * 180.0 / PI).floor().to_u64() % 360).to_f64()
+    if id == NO_PAD { out[13] = heading_degrees(m.craft).to_f64() }
+    out[14] = upper.speed
+    out[15] = upper.bearing.to_f64()
+    for i in 0..PAD_COUNT { vane(a, m, i, mut out) }
+    API_OK
+}

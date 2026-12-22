@@ -100,7 +100,7 @@ Use the second matrix from `camera_rig` to place the aircraft in world coordinat
 
 ## Airfields and the tree line
 
-Allocate a shared scratch buffer for `landscape_words()`, `settlement_words()`, `forest_words()` and `courier_words()` using the largest value times four bytes. Upload the returned word counts from `settlements(seed, ptr, count)` and `forest(seed, ptr, count)` as separate static batches before reusing that storage. Build both only when the chart changes. Material 8 is the fabric on the windsocks. A small displacement based on world x and time makes each stripe follow the next.
+Allocate a shared scratch buffer for `landscape_words()`, `settlement_words()`, `forest_words()` and `courier_words()` using the largest value times four bytes. Upload the returned word counts from `settlements(seed, ptr, count)` and `forest(seed, ptr, count)` as separate static batches before reusing that storage. Build both only when the chart changes. Material 8 is the moving part of each windsock. Its detail value identifies the field. Rotate the windsock around its mast using the corresponding pair of axes from `atmosphere`.
 
 The outer gold ring is the 46 m landing boundary. Lights sit outside it. Tall structures, mixed conifers and larches are visual landmarks. Only the terrain and water participate in contact. The windsocks add motion in the calm flight model. Run `mise run test-fields` to check clearances and place sample trunks against vertical traces.
 
@@ -140,3 +140,11 @@ Draw a circle centred on the destination. Positive x points right and positive z
 `sample_air(seed, sky, tick, x, y, z, output, 12)` returns a local reading at a world position. Use a sky from 0 to 3, a tick from 0 to 18,000 and a position between ground and ceiling. The 12 doubles give the velocity x, y, z in m/s, horizontal speed, bearing toward motion, gust strength, exposure, haze, snow, rain, dusk and the ground height. Factors from strength through dusk lie between 0 and 1.
 
 The practice CSV appends the three wind velocity components applied during each step. The initial row reports zero. The craft senses the air at the start of the step, then updates its velocity and sweeps a movement segment. The brake damps horizontal ground velocity. `mise run test-wind` checks the force balance from the reported controls and verifies the last partial step of seven hill strikes.
+
+## Wind instrument and moving weather
+
+`atmosphere(row, 80, readings, 40)` fills 40 doubles. The first 12 words are the current local wind sample. The next four give the heading correction in degrees, recommended compass bearing at cruise, horizontal speed and direction 48 metres above the skids. The upper reading stops at the ceiling. At a sheltered pad it shows the air ahead of a climb. For each of the six stations the last 24 words hold mast x, mast z and a unit direction x, z. Use that direction for the local positive x axis of the sock. In clear weather all six point east.
+
+`precipitation(row, 80, rig, 60, seconds, output, storm_words())` fills 32-bit floats in the same format as the terrain. Use the same camera as the main view. The return value is a word count, zero in clear weather, a dry crosswind or on invalid input. Draw material 9 as snow and 10 as rain. The sixth float of each vertex gives opacity. Use ordinary alpha blending with depth testing and disable depth writes for this layer. In replay, pass the elapsed ticks divided by 50 as seconds.
+
+Particles occupy a periodic 120-metre cube in world space with the nearest copy of each particle selected for the camera. Particle positions use the prevailing airflow and local wind tilts rain streaks. Opacity falls to zero before a particle wraps. `mise run test-atmosphere` checks the headings against ground velocities and projects the triangle centres back through the camera at three aspect ratios.
