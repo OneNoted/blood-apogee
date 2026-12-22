@@ -1,0 +1,54 @@
+# Embed Apogee
+
+Build the import-free module with `mise run wasm`. Load `build/apogee.wasm` as bytes. The engine keeps each position in a caller-owned array, so two pilots can share an instance without sharing a clock. A tick lasts 20 milliseconds. All functions are synchronous.
+
+```js
+const e = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports
+const count = e.frame_words()
+const address = e.blood_alloc(count * 8, 8)
+const input = e.blood_alloc(18000, 8)
+const frame = new Float64Array(e.memory.buffer, address, count)
+const tape = new Uint8Array(e.memory.buffer, input, 18000)
+tape.fill(16, 0, 50)
+tape.fill(1, 50, 830)
+tape.fill(2, 830, 1000)
+tape.fill(32, 1000, 1232)
+if (e.flight(27, 0, input, 830, address, count)) throw Error("Cannot start")
+if (e.advance_flight(address, count, input + 830, 402)) throw Error("Cannot fly")
+console.log(frame[3], frame[4], frame[59])
+```
+
+This prints 1232, 1 and 526. Make the allocations before constructing typed views. Rebind views after any growth of the linear memory. Use disjoint, aligned buffers. Pointers are byte addresses, lengths count elements. A row is an array of 80 little-endian 64-bit floats. A tape is an array of [input bytes](engine.md), one per tick.
+
+## Replay and fly
+
+* `flight(seed, job, tape, length, row, count)` starts at Spar Quay and runs up to the first result. A zero-length tape starts a new job.
+* `advance_flight(row, count, tape, length)` continues the row in place. The number of controls consumed is the change in slot 3. A finished job remains unchanged, even if the input continues.
+* `export_flight(seed, job, tape, length, file, capacity)` returns a byte count. Provide up to 54,012 bytes. Pass only the controls through slot 3. An invalid tape, trailing controls after the end or insufficient capacity return zero.
+* `import_flight(file, length, tape, capacity, row, count)` checks the file and replays its contents before writing either destination. Use slot 3 for the decoded tape length.
+
+With the exception of `export_flight` and size queries, zero means success. Errors 1, 2, 3 and 5 indicate an out-of-range request, a short buffer, a malformed frame or a bad log. A rejected control at one-based tick N returns `256*N + 4`. Input errors leave outputs intact.
+
+Use rows produced by the engine for live stepping. The frame reader checks bounds and structure. Only a replay verifies how the flight reached its current state. Use APG1 files for persistence.
+
+## Read the frame
+
+| Indices | Values in order |
+| --- | --- |
+| 0–6 | Frame format, seed, job ID, elapsed ticks, result, completed stops, units recharged |
+| 7–9 | Aircraft state, pad ID, ticks in flight |
+| 10–15 | Position x y z, velocity x y z |
+| 16–21 | Heading, yaw rate, bank, pitch, collective, remaining charge |
+| 22–24 | Metres flown horizontally, last touchdown ground speed, sink rate |
+| 25–54 | Five receipts of six numbers each. Pad, elapsed ticks, radial error, ground speed, sink, quality |
+| 55–59 | Destination, payload fraction, bonus time in ticks, limit in ticks, score |
+| 60–64 | Ground clearance, ground speed, nearest pad, destination range, signed angle to target in radians |
+| 65–69 | Heading and bearing in degrees, destination altitude, required change in elevation, inside target circle |
+| 70–75 | Up to five destination IDs followed by their count |
+| 76–79 | Nearest pad distance, charger available here, battery percent, seconds left |
+
+Six means no pad. Position uses x east, y elevation, z south. Angles in the primary state are radians. Receipts and routes can have unused entries. Respect the counts in slots 5 and 75.
+
+## Survey
+
+`stations(seed, output, 24)` returns six groups of x, y, z and a charger flag. `segment(seed, x, y, z, u, v, w, output, 12)` tests the straight path connecting two points. Its 12 doubles give a hit flag, contact fraction, point x y z, ground height, slope in x and z, fraction at nearest approach, minimum clearance, water flag and interval count. Use the same limits as the [command line probes](engine.md).

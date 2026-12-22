@@ -18,3 +18,10 @@ run = "transfusion run --"
 
 [tasks.oracle]
 run = ["python3 tools/mesh_oracle.py", "python3 tools/flight_checks.py"]
+
+[tasks.wasm]
+run = ["mkdir -p build", "transfusion build apogee.main --target wasm32-unknown-unknown -o build/apogee.wasm"]
+
+[tasks.differential]
+depends = ["wasm"]
+run = "node tools/differential.mjs"

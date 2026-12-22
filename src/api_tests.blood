@@ -1,0 +1,82 @@
+namespace apogee
+
+test "slice batches and complete tapes produce the same reusable snapshot" {
+    let tape = controls("r50w780s170f260")?
+    let all = [0.0; 80]
+    let part = [0.0; 80]
+    assert frame_words() == 80u32
+    assert flight(27u32, 0u32, tape.view_of(), mut all) == 0u32
+    assert flight(27u32, 0u32, tape[0..500], mut part) == 0u32
+    assert advance_flight(mut part, tape[500..755]) == API_OK
+    assert advance_flight(mut part, tape[755..tape.len()]) == API_OK
+    for i in 0..80 { assert close(all[i], part[i]) }
+    assert all[3] == 1232.0 && all[4] == 1.0 && all[5] == 1.0
+    assert all[55] == NO_PAD.to_f64() && all[59] == 526.0
+    assert advance_flight(mut part, [RISE].view_of()) == API_OK
+    assert part[3] == 1232.0
+}
+
+test "state restoration carries the entire log and updates navigation data" {
+    let m = play_mail(reach(99), 1, "r50w780s170f260")?
+    let words = [0.0; 80]
+    write_frame(reach(99), m, mut words)
+    assert valid_frame(words.view_of())
+    let post = read_frame(words.view_of())
+    assert post.elapsed == m.elapsed && post.delivered == 1
+    assert post.craft.position.z == m.craft.position.z && post.log[0].quality == m.log[0].quality
+    assert words[55] == 0.0 && words[63] > 950.0 && words[66] == 180.0
+    assert advance_flight(mut words, controls("rd50d51s40w780s170f260")?.view_of()) == API_OK
+    assert words[4] == 1.0 && words[5] == 2.0 && words[59] == 891.0
+}
+
+test "malformed calls leave state and short outputs untouched" {
+    let row = [33.0; 80]
+    assert flight(65536u32, 0u32, b"", mut row) == BAD_RANGE
+    assert flight(1u32, 4u32, b"", mut row) == BAD_RANGE
+    assert flight(1u32, 0u32, [RISE, 128u8].view_of(), mut row) == 516u32
+    assert row[0] == 33.0
+    let tiny = [19.0; 79]
+    assert flight(1u32, 1u32, b"", mut tiny) == BAD_BUFFER && tiny[78] == 19.0
+    assert flight(1u32, 1u32, b"", mut row) == API_OK
+    assert advance_flight(mut row, [RISE, DRIVE, 7u8].view_of()) == 772u32 && row[3] == 0.0
+    for i in [0u64, 1u64, 2u64, 3u64, 4u64, 5u64, 7u64, 8u64, 9u64, 10u64, 18u64, 21u64] {
+        let copy = row
+        copy[i] = 10000000.0
+        assert advance_flight(mut copy, b"") == BAD_FRAME
+        assert copy[i] == 10000000.0
+    }
+    row[10] = std.f64.NAN
+    assert advance_flight(mut row, b"") == BAD_FRAME
+}
+
+test "the binary API rejects extra frames and damaged logs before writing" {
+    let data = [80u8; 64]
+    let row = [7.0; 80]
+    let output = [47u8; 1500]
+    let tape = controls("r50w780s170f260")?
+    assert export_flight(27u32, 0u32, tape.view_of(), mut data) == 0u32
+    assert data[0] == 80u8
+    let n = export_flight(27u32, 0u32, tape[0..1232], mut data).to_u64()
+    assert n == 24
+    assert import_flight(data[0..n - 1], mut output, mut row) == BAD_LOG
+    assert output[0] == 47u8 && row[0] == 7.0
+    assert import_flight(data[0..n], mut output, mut row) == API_OK
+    assert row[3] == 1232.0 && row[4] == 1.0
+    for i in 0..1232 { assert output[i] == tape[i] }
+    assert output[1232] == 47u8
+}
+
+test "numeric atlas calls agree with the flight surface" {
+    let out = [0.0; 24]
+    let a = reach(27)
+    assert stations(27u32, mut out) == API_OK
+    for id in 0..PAD_COUNT {
+        assert out[id * 4] == a.pads[id].x && out[id * 4 + 1] == a.pads[id].y
+        assert out[id * 4 + 2] == a.pads[id].z && (out[id * 4 + 3] == 1.0) == charger(id)
+    }
+    assert segment(27u32, 0.0, 60.0, 0.0, 0.0, 0.0, 0.0, mut out) == API_OK
+    assert out[0] == 1.0 && close(out[1], 0.6) && out[3] == LAKE
+    assert segment(27u32, 0.0, std.f64.NAN, 0.0, 0.0, 0.0, 0.0, mut out) == BAD_RANGE
+    assert segment(27u32, -2500.0, 60.0, 0.0, 0.0, 0.0, 0.0, mut out) == BAD_RANGE
+    assert out[0] == 1.0 && close(out[1], 0.6)
+}

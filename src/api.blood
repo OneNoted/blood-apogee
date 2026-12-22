@@ -1,0 +1,106 @@
+namespace apogee
+
+const API_OK: u32 = 0u32
+const BAD_RANGE: u32 = 1u32
+const BAD_BUFFER: u32 = 2u32
+const BAD_FRAME: u32 = 3u32
+const BAD_LOG: u32 = 5u32
+
+fn check_tape(tape: [u8]) -> u32 {
+    if tape.len() > MAX_TICKS { return BAD_RANGE }
+    for i in 0..tape.len() {
+        if !compatible(tape[i]) { return (256 * (i + 1) + 4).to_u32() }
+    }
+    API_OK
+}
+
+@export
+pub fn frame_words() -> u32 { FRAME_SIZE.to_u32() }
+
+@export
+pub fn flight(seed: u32, job: u32, tape: [u8], mut out: [f64]) -> u32 {
+    if seed > 65535u32 || job.to_u64() >= JOB_COUNT { return BAD_RANGE }
+    if out.len() < FRAME_SIZE { return BAD_BUFFER }
+    let error = check_tape(tape)
+    if error != API_OK { return error }
+    let a = reach(seed.to_u64())
+    let m = run_post(a, job.to_u64(), tape)
+    write_frame(a, m, mut out)
+    API_OK
+}
+
+@export
+pub fn advance_flight(mut row: [f64], tape: [u8]) -> u32 {
+    if row.len() < FRAME_SIZE { return BAD_BUFFER }
+    if !valid_frame(row) { return BAD_FRAME }
+    let error = check_tape(tape)
+    if error != API_OK { return error }
+    let a = reach(row[1].to_u64())
+    let m = read_frame(row)
+    let cell = Cell {}
+    for i in 0..tape.len() {
+        if m.result != ACTIVE { break }
+        post_tick(a, mut cell, mut m, tape[i])
+    }
+    write_frame(a, m, mut row)
+    API_OK
+}
+
+@export
+pub fn stations(seed: u32, mut out: [f64]) -> u32 {
+    if seed > 65535u32 { return BAD_RANGE }
+    if out.len() < PAD_COUNT * 4 { return BAD_BUFFER }
+    let a = reach(seed.to_u64())
+    for i in 0..PAD_COUNT {
+        let p = a.pads[i]
+        out[i * 4] = p.x
+        out[i * 4 + 1] = p.y
+        out[i * 4 + 2] = p.z
+        out[i * 4 + 3] = flag(charger(i))
+    }
+    API_OK
+}
+
+@export
+pub fn segment(seed: u32, x: f64, y: f64, z: f64, u: f64, v: f64, w: f64, mut out: [f64]) -> u32 {
+    if out.len() < 12 { return BAD_BUFFER }
+    if seed > 65535u32 || !in_bounds(x, z) || !in_bounds(u, w) { return BAD_RANGE }
+    if !y.is_finite() || !v.is_finite() || y.abs() > 10000.0 || v.abs() > 10000.0 { return BAD_RANGE }
+    let s = sweep(reach(seed.to_u64()), xyz(x, y, z), xyz(u, v, w))
+    out[0] = flag(s.hit)
+    out[1] = s.t
+    out[2] = s.point.x
+    out[3] = s.point.y
+    out[4] = s.point.z
+    out[5] = s.ground.height
+    out[6] = s.ground.dx
+    out[7] = s.ground.dz
+    out[8] = s.nearest
+    out[9] = s.clearance
+    out[10] = flag(s.ground.water)
+    out[11] = s.pieces.to_f64()
+    API_OK
+}
+
+@export
+pub fn export_flight(seed: u32, job: u32, tape: [u8], mut out: [u8]) -> u32 {
+    if seed > 65535u32 || job.to_u64() >= JOB_COUNT || check_tape(tape) != API_OK { return 0u32 }
+    let m = run_post(reach(seed.to_u64()), job.to_u64(), tape)
+    if m.elapsed != tape.len() { return 0u32 }
+    pack_flight(seed.to_u64(), job.to_u64(), tape, mut out).to_u32()
+}
+
+@export
+pub fn import_flight(data: [u8], mut tape: [u8], mut out: [f64]) -> u32 {
+    if out.len() < FRAME_SIZE { return BAD_BUFFER }
+    let scratch = [0u8; 18000]
+    let stamp = unpack_flight(data, mut scratch)
+    if !stamp.ok { return BAD_LOG }
+    if stamp.count > tape.len() { return BAD_BUFFER }
+    let a = reach(stamp.seed)
+    let m = run_post(a, stamp.id, scratch[0..stamp.count])
+    if m.elapsed != stamp.count { return BAD_LOG }
+    for i in 0..stamp.count { tape[i] = scratch[i] }
+    write_frame(a, m, mut out)
+    API_OK
+}

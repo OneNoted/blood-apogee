@@ -95,3 +95,7 @@ Query `node(region, i, j)` for a bed elevation with grid indices 0 through 120. 
 `clearance 27 3 4 5` joins points five metres above each strip. On the way to Old Chime the rising track clips a slope after 1,203 metres. With eleven metres above both strips the line clears the ground.
 
 `sweep(region, p, q)` traverses cell edges and the diagonal dividing each pair of terrain triangles. Its result gives the first contact time as a fraction of the segment, and the lowest clearance anywhere along the line. A graze is a hit. For repeated queries on the same chart, use `sweep_cached(region, mut cell, p, q)` with a `Cell {}` initialized once. Both endpoints must lie inside the chart. The query tracks a single point, so allow room for wings and landing gear.
+
+## Embed the simulator
+
+`mise run wasm` builds an import-free WebAssembly module. The [embedding guide](docs/wasm.md) shows how to step two independent flights, read instruments, measure a route and exchange APG1 logs with the cockpit. Run `mise run differential` with Node.js 22 or newer to compare flight frames, probe results and file bytes with native Blood.
