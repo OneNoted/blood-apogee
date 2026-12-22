@@ -5,9 +5,11 @@ const live = row(), replay = row(), input = alloc(18000), leg = alloc(18000)
 const seeds = [0, 1, 27, 65535, 412, 97]
 for (let i = 0; i < 250; i++) seeds.push((i * 13337 + 371) % 65536)
 assert.equal(new Set(seeds).size, seeds.length)
+const cards = json("bulletin").jobs
+assert.deepEqual(cards.map(card=>card.sky), [0,0,0,0,1,2,3])
 let jobs = 0, deliveries = 0, ticks = 0, energy = 180, longest = 0
 for (const seed of seeds) {
-    for (let id = 0; id < 4; id++) {
+    for (let id = 0; id < cards.length; id++) {
         const tag = "Chart " + seed + " job " + id
         assert.equal(e.flight(seed, id, input, 0, live, 80), 0)
         const n = e.guide_flight(live, 80, 5, input, 18000)

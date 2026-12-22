@@ -17,12 +17,31 @@ pub fn planned_charge(a: Reach, m: Post) -> f64 {
         if charger(id) { break }
         point = q
     }
+    if m.job.sky != STILL {
+        need = need * 1.19 + 6.0
+    }
     need.min(CAPACITY)
 }
 
 fn heading_error(c: Craft, goal: Point) -> f64 {
     let turn = (goal.x - c.position.x).atan2(c.position.z - goal.z)
     wrap_angle(turn - c.heading - 0.18 * c.yaw_rate)
+}
+
+pub fn crab_angle(p: Point, q: Point, flow: Point, load: f64) -> f64 {
+    let range = distance_xz(p, q)
+    if range < 1.0 { return 0.0 }
+    let across = (flow.x * (p.z - q.z) + flow.z * (q.x - p.x)) / range
+    let airspeed = 68.0 - 8.0 * load
+    -(across / airspeed).clamp(-0.65, 0.65).asin()
+}
+
+fn course_error(a: Reach, m: Post, goal: Point) -> f64 {
+    let c = m.craft
+    let yaw = heading_error(c, goal)
+    if m.job.sky == STILL { return yaw }
+    let wind = wind_at(a, m.job.sky, m.elapsed, c.position)
+    wrap_angle(yaw + crab_angle(c.position, goal, wind.flow, payload(m)))
 }
 
 fn flight_level(path: Corridor, distance: f64, speed: f64) -> f64 {
@@ -37,9 +56,12 @@ fn flight_level(path: Corridor, distance: f64, speed: f64) -> f64 {
 }
 
 pub fn guidance(path: Corridor, c: Craft) -> u8 {
+    steer_course(path, c, heading_error(c, path.goal))
+}
+
+fn steer_course(path: Corridor, c: Craft, yaw: f64) -> u8 {
     let d = distance_xz(c.position, path.goal)
     let speed = flat_speed(c)
-    let yaw = heading_error(c, path.goal)
     let level = flight_level(path, d, speed)
     let offset = level - c.position.y - c.velocity.y * 0.52
     let mask = 0u8
@@ -73,7 +95,7 @@ pub fn direct(a: Reach, start: Post, legs: u64, mut tape: [u8]) -> Post {
             let frame = m.elapsed - start.elapsed
             if frame >= tape.len() { return m }
             let charging = m.craft.state == DOCKED && charger(m.craft.pad) && m.craft.battery < need
-            let key = if charging { BRAKE } else { guidance(path, m.craft) }
+            let key = if charging { BRAKE } else { steer_course(path, m.craft, course_error(a, m, path.goal)) }
             tape[frame] = key
             post_tick(a, mut cell, mut m, key)
         }

@@ -5,7 +5,10 @@ pub fn job_name(id: u64) -> str {
         0 => "First ferry",
         1 => "Signed and sealed",
         2 => "The winter lens",
-        _ => "The bell circuit",
+        3 => "The bell circuit",
+        4 => "Paper kites",
+        5 => "Frost line",
+        _ => "Last light",
     }
 }
 
@@ -14,7 +17,10 @@ pub fn job_notice(id: u64) -> str {
         0 => "Get the first post to Lark Island before the ferry casts off.",
         1 => "Return with a permit signed by the ferry master.",
         2 => "Collect the new lens on Lark Island. Bring the old glass back from Blueglass.",
-        _ => "Take a clapper up to Old Chime and trade ore for a bronze sleeve on the way home.",
+        3 => "Take a clapper up to Old Chime and trade ore for a bronze sleeve on the way home.",
+        4 => "Collect the island kites. Ride the west wind to the orchard festival at Rookstead.",
+        5 => "Carry ice picks to the quarry. Follow the snowplough lamps back to the lake.",
+        _ => "Lift a new lamp to Old Chime. Outrun the squall on the long crossing to Blueglass.",
     }
 }
 
@@ -29,7 +35,7 @@ fn job_board() -> str {
     for id in 0..JOB_COUNT {
         let job = manifest(id)
         out.push("\n\n$id  ${job_name(id)}    ${job.limit / HZ} s limit    ${job.par / HZ} s bonus time")
-        out.push("\n   ${itinerary(job)}\n   ${job_notice(id)}")
+        out.push("    ${weather_name(job.sky)}\n   ${itinerary(job)}\n   ${job_notice(id)}")
     }
     out.push("\n\nHold s while docked at Spar Quay, Rookstead or Blueglass to charge.")
     out

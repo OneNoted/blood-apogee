@@ -87,6 +87,8 @@ The board lists each itinerary and time limit. Fly to each marked pad in order. 
 
 The first job ends at Lark Island. The second brings a signed permit back to Spar Quay. **The winter lens** adds a heavy case at Lark Island and an uphill approach to Blueglass. **The bell circuit** visits the other four stations and finishes back at Spar Quay. Include time for charging on the long run. A flat pack away from a charger strands a parked courier. In flight, the rotors spin down and the courier falls.
 
+**Paper kites** takes you north into a crosswind, then east with the air behind you. **Frost line** sends ice picks up the quarry road in driving snow. **Last light** follows the evening squall to Old Chime, then heads west into the wind. Charge at Rookstead before climbing to the bell and at Blueglass before heading home. Try `mise run run -- director 27 6` to see the last route in full.
+
 A complete contract earns 250 points per delivery, two per second left and a 100-point bonus for beating or matching the board time. Each landing adds up to 100 more. Half the landing score depends on distance from the centre, a quarter on ground speed and a quarter on sink rate. On chart 27 the example return flight earns 891 points.
 
 ## Time the approach
@@ -106,7 +108,7 @@ The director surveys each remaining leg and flies it using ordinary inputs. See 
 
 In the cockpit, type `route` to see the rest of the approach. Use `auto` to take the next delivery or `demo` for the whole contract. The director tries the route in a copy of the current flight. If the attempt would miss the deadline or hit the terrain, you keep the original position. You can still try a different approach. Use `undo` or `back` to practise the end of a flight yourself.
 
-`mise run test-director` checks all four routes on 256 charts, compares full runs with single-leg guidance and replays the generated inputs independently.
+`mise run test-director` checks all seven routes on 256 charts, compares full runs with single-leg guidance and replays the generated inputs independently.
 
 ## Pause between moves
 

@@ -1,6 +1,6 @@
 namespace apogee
 
-const JOB_COUNT: u64 = 4
+const JOB_COUNT: u64 = 7
 const ACTIVE: u64 = 0
 const COMPLETE: u64 = 1
 const WRECK: u64 = 2
@@ -9,6 +9,7 @@ const STRANDED: u64 = 4
 
 pub copy struct Manifest {
     id: u64,
+    sky: u64 = 0,
     count: u64,
     route: [u64; 5],
     load: [f64; 5],
@@ -35,9 +36,27 @@ pub fn manifest(id: u64) -> Manifest {
             limit: 195 * HZ, par: 130 * HZ,
         }
     }
+    if id == 3 {
+        return Manifest {
+            id: 3, count: 5, route: [5, 4, 3, 2, 0], load: [0.55, 1.0, 0.4, 0.75, 0.1],
+            limit: 320 * HZ, par: 244 * HZ,
+        }
+    }
+    if id == 4 {
+        return Manifest {
+            id: 4, sky: CROSSWIND, count: 2, route: [1, 5, 0, 0, 0], load: [0.0, 0.36, 0.0, 0.0, 0.0],
+            limit: 106 * HZ, par: 63 * HZ,
+        }
+    }
+    if id == 5 {
+        return Manifest {
+            id: 5, sky: FLURRY, count: 4, route: [2, 3, 5, 0, 0], load: [0.35, 0.8, 0.60, 0.15, 0.0],
+            limit: 264 * HZ, par: 189 * HZ,
+        }
+    }
     Manifest {
-        id: 3, count: 5, route: [5, 4, 3, 2, 0], load: [0.55, 1.0, 0.4, 0.75, 0.1],
-        limit: 320 * HZ, par: 244 * HZ,
+        id: 6, sky: SUNSET, count: 4, route: [5, 4, 2, 0, 0], load: [0.4, 1.0, 0.46, 0.12, 0.0],
+        limit: 267 * HZ, par: 196 * HZ,
     }
 }
 

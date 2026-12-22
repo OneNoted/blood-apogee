@@ -34,7 +34,8 @@ pub fn post_tick(a: Reach, mut cell: Cell, mut m: Post, mask: u8) {
         plug_in(mut m)
     } else {
         let c = m.craft
-        step(a, mut cell, mut c, input, Air { load: payload(m) })
+        let air = weather_air(a, mut cell, m.job.sky, m.elapsed - 1, payload(m), c.position)
+        step(a, mut cell, mut c, input, air)
         m.craft = c
     }
     if m.craft.state > FLYING { m.result = WRECK; return }

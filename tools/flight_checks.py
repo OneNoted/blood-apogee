@@ -102,7 +102,7 @@ def files():
         assert blank.read_bytes() == encode(65535, 3, [])
         for bad in [
             expected[:11], expected + b"x", expected[:-1] + b"\x01",
-            encode(0, 4, []), encode(0, 0, [(3, 17)]), encode(0, 0, [(16, 0)]),
+            encode(0, 255, []), encode(0, 0, [(3, 17)]), encode(0, 0, [(16, 0)]),
             encode(27, 0, [(16, 50), (1, 780), (2, 170), (32, 233)]),
         ]:
             inbound.write_bytes(bad)

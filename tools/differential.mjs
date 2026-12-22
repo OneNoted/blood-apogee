@@ -96,6 +96,7 @@ console.log(snapshots + " per-tick snapshots match native flight instruments")
 for (const [seed, job, script] of [
     [0, 0, ""], [27, 0, hop], [11, 1, round], [65535, 2, hop + "ra140s230w90"],
     [31, 3, "r180wr90dw20f120"], [0, 0, ".3500"],
+    [27, 4, "r150w300"], [65535, 5, "r200dw210"], [0, 6, "r140.350a280f360"],
     [27, 0, "r50w350s150f650"], [65535, 2, "r50w3000"], [49, 3, "r4200"],
 ]) {
     const folder = mkdtempSync(join(tmpdir(), "apogee-"))
@@ -105,7 +106,7 @@ for (const [seed, job, script] of [
         rmSync(folder, { recursive: true, force: true })
     }
 }
-console.log("Nine APG1 exchanges agree byte-for-byte, including scores, receipts, endings and rejected damage")
+console.log("Twelve APG1 exchanges agree byte-for-byte, including scores, receipts, endings and rejected damage")
 
 for (const seed of [0, 27, 65535]) {
     assert.equal(e.stations(seed, points, 24), 0)

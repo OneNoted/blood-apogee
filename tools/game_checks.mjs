@@ -72,6 +72,8 @@ async function layout({ draw, read, open, press, snap, evaluate }) {
     }
     await snap("dispatch")
     await press("ArrowLeft")
+    assert.equal(await read("job-name"), "Last light")
+    for (let i=0; i<3; i++) await press("ArrowLeft")
     assert.equal(await read("job-name"), "The bell circuit")
     for (const [w,h] of sizes) {
         await draw(w,h)
@@ -226,7 +228,7 @@ async function tour({ draw, read, open, press, snap, command, evaluate, ticks, p
     await command("Emulation.setTouchEmulationEnabled",{enabled:false})
     await press("Escape")
     await open("return")
-    await open("previous")
+    for (let i=0; i<3; i++) await open("next")
     await draw(568,360)
     await open("demo")
     await press("t")

@@ -71,7 +71,7 @@ fn instruction(a: Reach, m: Post, future: Projection, range: f64, braking: f64, 
     if c.position.y < q.y + 23.0 || c.position.y - surface(a, c.position.x, c.position.z).height < 16.0 {
         return CLIMB
     }
-    let error = heading_error(c, q)
+    let error = course_error(a, m, q)
     if error < -0.24 { return PORT }
     if error > 0.24 { return STARBOARD }
     CRUISE

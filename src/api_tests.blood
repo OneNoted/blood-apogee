@@ -32,7 +32,7 @@ test "state restoration carries the entire log and updates navigation data" {
 test "malformed calls leave state and short outputs untouched" {
     let row = [33.0; 80]
     assert flight(65536u32, 0u32, b"", mut row) == BAD_RANGE
-    assert flight(1u32, 4u32, b"", mut row) == BAD_RANGE
+    assert flight(1u32, JOB_COUNT.to_u32(), b"", mut row) == BAD_RANGE
     assert flight(1u32, 0u32, [RISE, 128u8].view_of(), mut row) == 516u32
     assert row[0] == 33.0
     let tiny = [19.0; 79]

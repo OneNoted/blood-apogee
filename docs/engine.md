@@ -42,6 +42,14 @@ Each following record is one input byte and a two-byte positive repeat count. Id
 
 Zero means neutral. The decoder rejects unknown flags, inconsistent lengths and durations beyond the job limit. `pack_flight` and `unpack_flight` implement the envelope. Replay the decoded tape with `run_post` and reject a count that differs from `post.elapsed`, as the native file reader does. This catches extra input beyond a terminal result.
 
+## Wind and guidance
+
+A delivery takes its weather from `manifest(id).sky`. Jobs 0 through 3 always fly in still air. Jobs 4 through 6 use crosswind, flurries and the evening squall respectively. Weather depends on chart, tick and position. Pause, fast-forward and log transfer preserve exactly the same front. Older readers reject the new job numbers.
+
+Use `wind_at(region, sky, tick, point)` for the local reading. Supply a position between ground and ceiling. The field combines a long valley wave, a faster wave with a vertical gradient and a slowly travelling front. Surface shelter fades out over 29 metres for drift and 40 metres for vertical drafts. The vertical component changes both relative drag and lift. The brake uses the ground frame and damps lateral and forward motion independently.
+
+`crab_angle(p, q, flow, load)` returns a heading correction in radians. It projects the wind onto a horizontal axis pointing to the right of track and turns the nose into the wind to cancel that component at estimated cruise speed. The director recomputes this angle every tick along the approach. At slow speeds, use the brake over the landing circle to arrest drift. Allow extra charge for headwinds and manoeuvring.
+
 ## Corridor planning
 
 Use `route(region, start, end, load)` to plan a direct corridor. Each section covers at most 120 metres along track, with 25 metres either side. The half-width contracts when necessary to stay within the chart. The highest point of a clipped triangle lies on the rectangle boundary or at an interior vertex. The planner sweeps all four boundary edges and visits the enclosed grid points to find the full terrain maximum, including water.

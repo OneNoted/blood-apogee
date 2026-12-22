@@ -11,6 +11,8 @@ struct JobCard {
     name: str,
     notice: str,
     level: str,
+    sky: u64,
+    weather: str,
     legs: Vec<u64>,
     deadline: u64,
     par: u64,
@@ -36,7 +38,10 @@ fn grade(id: u64) -> str {
         0 => "Training",
         1 => "Local",
         2 => "Uphill",
-        _ => "Endurance",
+        3 => "Endurance",
+        4 => "Crosswind",
+        5 => "Flurries",
+        _ => "Squall",
     }
 }
 
@@ -58,6 +63,7 @@ fn bulletin() -> Bulletin {
         for i in 0..job.count { legs.push(job.route[i]) }
         jobs.push(JobCard {
             name: job_name(id), notice: job_notice(id), level: grade(id),
+            sky: job.sky, weather: weather_name(job.sky),
             legs: legs, deadline: job.limit / HZ, par: job.par / HZ,
         })
     }

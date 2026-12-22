@@ -7,7 +7,7 @@ const points = new Float64Array(e.memory.buffer, fields, 24)
 const deck = new Float64Array(e.memory.buffer, panel, 24)
 const board = json("bulletin")
 assert.equal(board.fields.length, 6)
-assert.equal(board.jobs.length, 4)
+assert.equal(board.jobs.length, 7)
 assert.equal(board.hz, 50)
 for (let mask = 0; mask < 128; mask++) {
     const turn = (mask & 12) === 12 ? 0 : mask & 12
@@ -17,6 +17,7 @@ for (let mask = 0; mask < 128; mask++) {
 }
 
 for (const [seed, job, script, key] of [[27,0,"r50w780","w"], [27,0,"r50w780s170","sf"],
+    [27,4,"r130.250","w"], [412,5,"r110a20","s"], [0,6,"r160w55","d"],
     [0,2,"rd130w100","w"], [65535,3,"r26aw26","d"], [332,0,"r50w780s170f260","."]]) {
     const raw = expand(script)
     bytes(tape, raw.length).set(raw)
