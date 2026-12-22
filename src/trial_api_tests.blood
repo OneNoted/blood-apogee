@@ -1,0 +1,64 @@
+namespace apogee
+
+test "per-batch stamps match replay, the original flight row and every ring crossing" {
+    let tape = controls("r75w780s170f320")?
+    let row = [0.0; 80]
+    let book = [73.0; 171]
+    assert stamp_words() == 170u32
+    assert trial_flight(27u32, 0u32, b"", mut row, mut book) == API_OK
+    assert book[170] == 73.0 && book[5] == 3.0 && book[10] == 1.0
+    assert book[11] == 240.0 && book[12] == 0.0 && book[13] == 34.0
+    assert book[14] == 0.0 && book[15] == 240.0
+    assert advance_trial(mut row, mut book, tape[0..410]) == API_OK
+    assert book[6] == 1.0 && book[7] == 1.0 && book[8] == 100.0
+    assert book[26] > 390.0 && book[26] < 391.0
+    assert advance_trial(mut row, mut book, tape[410..tape.len()]) == API_OK
+    assert book[8] == 300.0 && book[9] == 3.0 && book[10] == 0.0
+    assert book[170] == 73.0 && book[19] == 1.0
+    let replay = [0.0; 80]
+    let second = [0.0; 170]
+    assert trial_flight(27u32, 0u32, tape.view_of(), mut replay, mut second) == API_OK
+    for i in 0..170 { assert book[i] == second[i] }
+    assert flight(27u32, 0u32, tape.view_of(), mut replay) == API_OK
+    for i in 0..80 { assert row[i] == replay[i] }
+    assert advance_trial(mut row, mut book, b" ") == API_OK
+    for i in 0..170 { assert book[i] == second[i] }
+}
+
+test "flight and stamp buffers reject malformed pairs and partial input atomically" {
+    let row = [73.0; 80]
+    let short = [73.0; 169]
+    let book = [73.0; 170]
+    assert trial_flight(0u32, 0u32, b"", mut row, mut short) == BAD_BUFFER
+    assert trial_flight(0u32, 80u32, b"", mut row, mut book) == BAD_RANGE
+    assert trial_flight(0u32, 4u32, [RISE, 3u8].view_of(), mut row, mut book) == 516u32
+    assert row[0] == 73.0 && book[0] == 73.0 && short[0] == 73.0
+    let tape = controls("r75w500")?
+    assert trial_flight(27u32, 0u32, tape.view_of(), mut row, mut book) == API_OK
+    let before = row
+    let clean = book
+    assert advance_trial(mut row, mut book, [DRIVE, 255u8].view_of()) == 516u32
+    for i in 0..170 { assert book[i] == clean[i] }
+    for k in [0u64, 1u64, 2u64, 3u64, 4u64, 5u64, 6u64, 8u64, 9u64, 10u64, 16u64, 19u64, 23u64, 29u64, 46u64, 169u64] {
+        let copy = book
+        copy[k] += 1.0
+        assert advance_trial(mut row, mut copy, [DRIVE].view_of()) == BAD_FRAME
+        for i in 0..80 { assert row[i] == before[i] }
+        assert copy[k] == book[k] + 1.0
+    }
+    let fork = controls("r150w425")?
+    assert flight(27u32, 0u32, fork.view_of(), mut row) == API_OK
+    assert row[3] == book[3] && advance_trial(mut row, mut book, b"") == BAD_FRAME
+}
+
+test "no additional ring is due during the descent and the next leg appears on touchdown" {
+    let row = [0.0; 80]
+    let book = [0.0; 170]
+    let tape = controls("r50w780s170f260")?
+    assert trial_flight(0u32, 1u32, tape[0..1020], mut row, mut book) == API_OK
+    assert book[4] == 0.0 && book[6] == 3.0 && book[10] == 0.0
+    assert advance_trial(mut row, mut book, tape[1020..1232]) == API_OK
+    assert book[4] == 1.0 && book[6] == 3.0 && book[10] == 1.0
+    assert book[11] > 230.0 && book[12] > 170.0 && book[12] < 190.0
+    assert bulletin().badges[3] == "Gold"
+}

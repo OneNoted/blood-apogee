@@ -24,6 +24,7 @@ struct Bulletin {
     calls: Vec<str>,
     results: Vec<str>,
     conditions: Vec<str>,
+    badges: Vec<str>,
     hz: u64,
     radius: f64,
     slide: f64,
@@ -51,6 +52,8 @@ fn bulletin() -> Bulletin {
     let calls: Vec<str> = []
     let results: Vec<str> = []
     let conditions: Vec<str> = []
+    let badges: Vec<str> = []
+    for i in 0..4 { badges.push(badge_name(i)) }
     for id in 0..PAD_COUNT {
         fields.push(FieldCard {
             name: station(id), district: district(id),
@@ -80,7 +83,7 @@ fn bulletin() -> Bulletin {
     Bulletin {
         fields: fields, jobs: jobs, calls: calls, results: results, conditions: conditions,
         hz: HZ, radius: PAD_RADIUS, slide: MAX_SLIDE, sink: MAX_SINK, bank: MAX_ROLL,
-        ticks: MAX_TICKS, file: MAX_FILE,
+        ticks: MAX_TICKS, file: MAX_FILE, badges: badges,
     }
 }
 

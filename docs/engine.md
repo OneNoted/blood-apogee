@@ -55,3 +55,11 @@ Use `wind_at(region, sky, tick, point)` for the local reading. Supply a position
 Use `route(region, start, end, load)` to plan a direct corridor. Each section covers at most 120 metres along track, with 25 metres either side. The half-width contracts when necessary to stay within the chart. The highest point of a clipped triangle lies on the rectangle boundary or at an interior vertex. The planner sweeps all four boundary edges and visits the enclosed grid points to find the full terrain maximum, including water.
 
 At each station along the course the floor is the higher of its two neighbouring section maxima, bounded below by the lower of the two terminal surfaces. Start with a 42-metre margin above these floors. A forward pass limits descent to 0.135 metres per horizontal metre and a reverse pass limits climb to 0.205 at zero load or 0.165 fully laden. Linear interpolation between the resulting recommended elevations clears every section. Call `height_at` with metres flown along the route. The initial climb from the pad and the final descent are separate manoeuvres.
+
+## Sky stamps
+
+`filed_rings(region, manifest(id))` builds three rings per leg at one quarter, half and three quarters of its filed length. Their planes are vertical and face along the route from the previous landing ground. Offsets and radii fit inside the surveyed strip. The lowest rim lies at least ten metres above the highest applicable section floor.
+
+`intersect_ring(gate, p, q, tick)` tests whether a segment starts strictly behind the plane and ends on or ahead of it. Interpolate between the two recorded positions by the fraction of total normal displacement needed to reach the plane. The result is a time in ticks and two signed offsets in metres, right and up. A crossing outside the rim consumes the attempt. A later reverse crossing cannot undo it.
+
+Use `run_trial(region, id, tape)` for a full replay or `trial_tick` to update a post and book in place. Points fall from 100 at the centre to 20 on the rim in proportion to squared distance. Only a completed delivery earns a badge. Even an unranked flight can earn a full delivery score.

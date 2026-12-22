@@ -1,0 +1,32 @@
+namespace apogee
+
+@export
+pub fn stamp_words() -> u32 { STAMP_SIZE.to_u32() }
+
+@export
+pub fn trial_flight(seed: u32, job: u32, tape: [u8], mut row: [f64], mut data: [f64]) -> u32 {
+    if seed > 65535u32 || job.to_u64() >= JOB_COUNT { return BAD_RANGE }
+    if row.len() < FRAME_SIZE || data.len() < STAMP_SIZE { return BAD_BUFFER }
+    let error = check_tape(tape)
+    if error != API_OK { return error }
+    let a = reach(seed.to_u64())
+    let t = run_trial(a, job.to_u64(), tape)
+    write_frame(a, t.post, mut row)
+    write_book(a, t.post, t.book, mut data)
+    API_OK
+}
+
+@export
+pub fn advance_trial(mut row: [f64], mut data: [f64], tape: [u8]) -> u32 {
+    if row.len() < FRAME_SIZE || data.len() < STAMP_SIZE { return BAD_BUFFER }
+    if !valid_stamps(row, data) { return BAD_FRAME }
+    let error = check_tape(tape)
+    if error != API_OK { return error }
+    let a = reach(row[1].to_u64())
+    let m = read_frame(row)
+    let book = read_book(data)
+    trial_batch(a, mut m, mut book, tape)
+    write_frame(a, m, mut row)
+    write_book(a, m, book, mut data)
+    API_OK
+}

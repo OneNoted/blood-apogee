@@ -73,3 +73,7 @@ run = "node tools/atmosphere_checks.mjs"
 [tasks.test-briefing]
 depends = ["wasm"]
 run = "node tools/briefing_checks.mjs"
+
+[tasks.test-trials]
+depends = ["wasm"]
+run = "node tools/trial_checks.mjs"

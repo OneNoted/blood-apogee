@@ -148,3 +148,21 @@ The practice CSV appends the three wind velocity components applied during each 
 `precipitation(row, 80, rig, 60, seconds, output, storm_words())` fills 32-bit floats in the same format as the terrain. Use the same camera as the main view. The return value is a word count, zero in clear weather, a dry crosswind or on invalid input. Draw material 9 as snow and 10 as rain. The sixth float of each vertex gives opacity. Use ordinary alpha blending with depth testing and disable depth writes for this layer. In replay, pass the elapsed ticks divided by 50 as seconds.
 
 Particles occupy a periodic 120-metre cube in world space with the nearest copy of each particle selected for the camera. Particle positions use the prevailing airflow and local wind tilts rain streaks. Opacity falls to zero before a particle wraps. `mise run test-atmosphere` checks the headings against ground velocities and projects the triangle centres back through the camera at three aspect ratios.
+
+## Score sky stamps
+
+Keep an optional stamp array next to each flight row. Allocate `stamp_words()` doubles, currently 170. `trial_flight(seed, job, tape, length, row, 80, book, 170)` reconstructs both arrays from a control tape. Use this for a new flight, seeking or after importing an APG1 file. Use `advance_trial(row, 80, book, 170, more, count)` to continue. The regular flight row and delivery score match an ordinary flight.
+
+| Book slots | Values |
+| --- | --- |
+| 0–4 | Format 1, chart, job, elapsed ticks, completed stops |
+| 5–9 | Ring count, crossings so far, hits, stamp points, badge index in the bulletin |
+| 10–15 | Next ring on this leg, horizontal range, bearing, height to climb, lateral displacement to the right, distance to its plane |
+| 16–19 | Current position x, y, z and delivery result |
+| 20–169 | Up to fifteen entries of ten words each |
+
+Slot 10 is 1 when a ring is due on this leg. Otherwise slots 10 to 15 are zero, including on the approach after the third ring. At offset `20 + 10*i` read the centre x, y, z, forward axis x and z, radius, fractional tick of crossing, rightward error, height error and points. A zero tick marks a pending ring. A positive tick with no points marks a miss. Unused entries are zero.
+
+The book caches the filed course. Keep it together with its own flight frame. Validation checks matching clocks, identifiers, positions, receipt order, geometry bounds and scoring totals. It cannot prove a flight's history. Recreate results from controls before comparing records. Malformed pairs or inputs leave both arrays untouched.
+
+`mise run test-trials` measures crossings between consecutive ordinary flight frames and independently scores them. It compares with native reports, incremental trials, full replays and vertical probes around each rim.

@@ -1,0 +1,127 @@
+namespace apogee
+
+const STAMP_SIZE: u64 = 170
+const STAMP_HEADER: u64 = 20
+
+fn ring_slot(i: u64) -> u64 { STAMP_HEADER + i * 10 }
+
+fn read_ring(data: [f64], i: u64) -> Ring {
+    let k = ring_slot(i)
+    Ring {
+        centre: xyz(data[k], data[k + 1], data[k + 2]),
+        normal: xyz(data[k + 3], 0.0, data[k + 4]), radius: data[k + 5],
+    }
+}
+
+fn read_book(data: [f64]) -> StampBook {
+    let book = StampBook {
+        count: data[5].to_u64(), next: data[6].to_u64(), hits: data[7].to_u64(), points: data[8].to_u64(),
+    }
+    for i in 0..book.count {
+        let k = ring_slot(i)
+        book.rings[i] = read_ring(data, i)
+        book.cuts[i] = Impression {
+            tick: data[k + 6], side: data[k + 7], high: data[k + 8], points: data[k + 9].to_u64(),
+        }
+    }
+    book
+}
+
+fn show_ring(m: Post, book: StampBook) -> bool {
+    m.result == ACTIVE && book.next < book.count && book.next / RINGS_PER_LEG == m.delivered
+}
+
+fn write_book(a: Reach, m: Post, book: StampBook, mut data: [f64]) {
+    data[0] = FORMAT
+    data[1] = a.seed.to_f64()
+    data[2] = m.job.id.to_f64()
+    data[3] = m.elapsed.to_f64()
+    data[4] = m.delivered.to_f64()
+    data[5] = book.count.to_f64()
+    data[6] = book.next.to_f64()
+    data[7] = book.hits.to_f64()
+    data[8] = book.points.to_f64()
+    data[9] = badge(Trial { post: m, book: book }).to_f64()
+    let p = m.craft.position
+    if show_ring(m, book) {
+        let gate = book.rings[book.next]
+        data[10] = 1.0
+        data[11] = distance_xz(gate.centre, p)
+        data[12] = bearing(p, gate.centre).to_f64()
+        data[13] = gate.centre.y - p.y
+        data[14] = dot(minus(p, gate.centre), ring_right(gate))
+        data[15] = dot(minus(gate.centre, p), gate.normal)
+    } else {
+        for i in 10..16 { data[i] = 0.0 }
+    }
+    data[16] = p.x
+    data[17] = p.y
+    data[18] = p.z
+    data[19] = m.result.to_f64()
+    for i in 0..book.count {
+        let k = ring_slot(i)
+        let g = book.rings[i]
+        let cut = book.cuts[i]
+        data[k] = g.centre.x
+        data[k + 1] = g.centre.y
+        data[k + 2] = g.centre.z
+        data[k + 3] = g.normal.x
+        data[k + 4] = g.normal.z
+        data[k + 5] = g.radius
+        data[k + 6] = cut.tick
+        data[k + 7] = cut.side
+        data[k + 8] = cut.high
+        data[k + 9] = cut.points.to_f64()
+    }
+    for k in ring_slot(book.count)..STAMP_SIZE { data[k] = 0.0 }
+}
+
+fn valid_ring(g: Ring) -> bool {
+    if !in_bounds(g.centre.x, g.centre.z) || g.centre.y < LAKE || g.centre.y > ROOF { return false }
+    if g.radius < 1.0 || g.radius > SHOULDER { return false }
+    (dot(g.normal, g.normal) - 1.0).abs() <= 0.000001
+}
+
+fn valid_stamps(row: [f64], data: [f64]) -> bool {
+    if data.len() < STAMP_SIZE || !valid_frame(row) { return false }
+    for i in 0..STAMP_SIZE {
+        if !data[i].is_finite() || data[i].abs() > 1000000.0 { return false }
+    }
+    for i in 0..4 { if data[i] != row[i] { return false } }
+    for i in 0..3 { if data[16 + i] != row[10 + i] { return false } }
+    if data[4] != row[5] || data[19] != row[4] { return false }
+    let job = manifest(row[2].to_u64())
+    let count = job.count * RINGS_PER_LEG
+    let delivered = data[4].to_u64()
+    if data[5] != count.to_f64() || !whole(data[6], count) { return false }
+    let next = data[6].to_u64()
+    if next < delivered * RINGS_PER_LEG || next > (delivered + 1) * RINGS_PER_LEG { return false }
+    if !whole(data[7], next) || !whole(data[8], next * 100) || !whole(data[9], 3) { return false }
+    let pending = row[4] == 0.0 && next < count && next / RINGS_PER_LEG == delivered
+    if data[10] != flag(pending) { return false }
+    let hits = 0.0
+    let points = 0.0
+    let last = 0.0
+    for i in 0..count {
+        let gate = read_ring(data, i)
+        if !valid_ring(gate) { return false }
+        let k = ring_slot(i)
+        if i < next {
+            let at = data[k + 6]
+            let leg = i / RINGS_PER_LEG
+            if at <= last || at > row[3] { return false }
+            if leg > 0 && at <= row[26 + (leg - 1) * 6] { return false }
+            if leg < delivered && at > row[26 + leg * 6] { return false }
+            let award = ring_points(gate.radius, data[k + 7], data[k + 8])
+            if data[k + 9] != award.to_f64() { return false }
+            if award != 0 { hits += 1.0 }
+            points += data[k + 9]
+            last = at
+        } else {
+            for j in (k + 6)..(k + 10) { if data[j] != 0.0 { return false } }
+        }
+    }
+    for k in ring_slot(count)..STAMP_SIZE { if data[k] != 0.0 { return false } }
+    let rank = badge_rank(row[4].to_u64(), count, hits.to_u64(), points.to_u64())
+    data[7] == hits && data[8] == points && data[9] == rank.to_f64()
+}

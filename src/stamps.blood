@@ -13,24 +13,31 @@ pub fn trial_tick(a: Reach, mut cell: Cell, mut m: Post, mut book: StampBook, ma
     record_pass(mut book, leg, from, m.craft.position, m.elapsed)
 }
 
-pub fn run_trial(a: Reach, id: u64, tape: [u8]) -> Trial {
-    let m = new_post(a, id)
-    let book = filed_rings(a, m.job)
+fn trial_batch(a: Reach, mut m: Post, mut book: StampBook, tape: [u8]) {
     let cell = Cell {}
     for i in 0..tape.len() {
         trial_tick(a, mut cell, mut m, mut book, tape[i])
         if m.result != ACTIVE { break }
     }
+}
+
+pub fn run_trial(a: Reach, id: u64, tape: [u8]) -> Trial {
+    let m = new_post(a, id)
+    let book = filed_rings(a, m.job)
+    trial_batch(a, mut m, mut book, tape)
     Trial { post: m, book: book }
 }
 
-pub fn badge(t: Trial) -> u64 {
-    if t.post.result != COMPLETE { return 0 }
-    let b = t.book
-    if b.hits == b.count && b.points >= 90 * b.count { return 3 }
-    if b.points >= 65 * b.count { return 2 }
-    if b.hits * 2 >= b.count { return 1 }
+fn badge_rank(result: u64, count: u64, hits: u64, points: u64) -> u64 {
+    if result != COMPLETE || count == 0 { return 0 }
+    if hits == count && points >= 90 * count { return 3 }
+    if points >= 65 * count { return 2 }
+    if hits * 2 >= count { return 1 }
     0
+}
+
+pub fn badge(t: Trial) -> u64 {
+    badge_rank(t.post.result, t.book.count, t.book.hits, t.book.points)
 }
 
 pub fn badge_name(rank: u64) -> str {
