@@ -20,6 +20,7 @@ fn usage() -> str {
     help.push("\n  apogee brief SEED JOB SCRIPT DELAY [--json]    winds along the next leg after DELAY seconds")
     help.push("\n  apogee forecast SEED JOB SCRIPT CHORD    preview a hold and a brake")
     help.push("\n  apogee director SEED JOB [--tape|--json]    fly a demonstration")
+    help.push("\n  apogee race SEED JOB PILOT RIVAL [--json]    compare a script, @FILE or director")
     help.push("\n  apogee stamps SEED JOB SCRIPT [--json]    score optional precision rings")
     help.push("\n  apogee post SEED JOB SCRIPT [--json]    fly a timed delivery")
     help.push("\n  apogee fly SEED SCRIPT [--csv|--json]    fly the courier from Spar Quay")
@@ -87,6 +88,7 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
         let b = pilot(a, id, std.sys.Env.arg(3) ?? "")?
         return cockpit(mut b)?
     }
+    if cmd == "race" && std.sys.Env.arg(6) is std.Option.None { return race_command(a)? }
     if cmd == "stamps" && std.sys.Env.arg(5) is std.Option.None {
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
         let tape = controls(std.sys.Env.arg(3) ?? fail Invalid { why: usage() })?

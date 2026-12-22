@@ -1,0 +1,86 @@
+namespace apogee
+
+struct RaceReport {
+    seed: u64,
+    job: u64,
+    verdict: u64,
+    result: u64,
+    elapsed: u64,
+    rival: u64,
+    score: u64,
+    rival_score: u64,
+    marks: Vec<Split>,
+}
+
+fn race_caption(verdict: u64) -> str {
+    match verdict {
+        RACE_LIVE => "In flight",
+        RACE_WON => "Won",
+        RACE_LOST => "Lost",
+        RACE_TIE => "Tie",
+        _ => "Did not finish",
+    }
+}
+
+fn gap_text(delta: i64) -> str {
+    if delta == 0 { return "Level" }
+    if delta < 0 { return "${-delta} ms ahead" }
+    "$delta ms behind"
+}
+
+fn race_report(left: Trial, right: Trial, mode: str) -> str fails { Invalid } {
+    let race = compare_trials(left, right)
+    if race.verdict == RACE_INVALID { fail Invalid { why: "choose a rival who finished this job" } }
+    let id = left.post.job.id
+    if mode == "--json" {
+        let marks: Vec<Split> = []
+        for i in 0..race.count { marks.push(race.marks[i]) }
+        return std.json.encode(RaceReport {
+            seed: left.seed, job: id, verdict: race.verdict, result: left.post.result,
+            elapsed: left.post.elapsed, rival: right.post.elapsed,
+            score: post_score(left.post), rival_score: post_score(right.post), marks: marks,
+        })
+    }
+    if mode != "" { fail Invalid { why: "expected race SEED JOB PILOT RIVAL [--json]" } }
+    let out = "${job_name(id)}   Chart ${left.seed}   ${race_caption(race.verdict)}"
+    out.push("\nPilot ${left.post.elapsed * 1000 / HZ} ms   Rival ${right.post.elapsed * 1000 / HZ} ms")
+    if left.post.result == COMPLETE {
+        out.push("\nDelivery ${post_score(left.post)}/${post_score(right.post)}   Stamps ${left.book.points}/${right.book.points}")
+    }
+    for i in 0..race.count {
+        let cut = race.marks[i]
+        if cut.gate == 1 { out.push("\nTo ${station(left.post.job.route[cut.leg - 1])}") }
+        let name = if cut.gate == CHECKS_PER_LEG { "Landed" } else { "Ring ${cut.gate}" }
+        out.push("\n  $name   ${cut.pilot_ms} ms   ${gap_text(cut.gap_ms)}")
+        out.push("   Sector ${cut.sector_ms} ms   Stamp margin ${cut.stamps}")
+    }
+    out
+}
+
+fn race_input(a: Reach, id: u64, source: str) -> Trial needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    if source.starts_with("@") {
+        if source.len() == 1 { fail Invalid { why: "include a flight log name after @" } }
+        let b = open_flight(source[1..source.len()])?
+        if b.a.seed != a.seed || b.post.job.id != id {
+            fail Invalid { why: "that flight belongs to chart ${b.a.seed}, job ${b.post.job.id}" }
+        }
+        return run_trial(a, id, b.tape.view_of())
+    }
+    if source == "director" {
+        let b = pilot(a, id, "")?
+        let legs = b.post.job.count
+        assist(mut b, legs)?
+        return run_trial(a, id, b.tape.view_of())
+    }
+    let keys = controls(source)?
+    run_trial(a, id, keys.view_of())
+}
+
+fn race_command(a: Reach) -> str needs { std.sys.Env, std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
+    let p = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
+    let q = std.sys.Env.arg(4) ?? fail Invalid { why: usage() }
+    let left = race_input(a, id, p)?
+    let right = race_input(a, id, q)?
+    race_report(left, right, std.sys.Env.arg(5) ?? "")?
+}

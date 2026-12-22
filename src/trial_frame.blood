@@ -41,7 +41,7 @@ fn write_book(a: Reach, m: Post, book: StampBook, mut data: [f64]) {
     data[6] = book.next.to_f64()
     data[7] = book.hits.to_f64()
     data[8] = book.points.to_f64()
-    data[9] = badge(Trial { post: m, book: book }).to_f64()
+    data[9] = badge(Trial { seed: a.seed, post: m, book: book }).to_f64()
     let p = m.craft.position
     if show_ring(m, book) {
         let gate = book.rings[book.next]

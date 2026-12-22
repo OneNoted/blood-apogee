@@ -109,6 +109,19 @@ On the first crossing the centres are 154 metres above sea level, 34 metres abov
 
 Complete the delivery with at least half the rings collected for Bronze. Average 65 points per ring including misses for Silver. Collect every ring and average 90 for Gold.
 
+## Race a replay
+
+```sh
+mise run run -- race 27 0 r50w780s170f260 r75w780s170f320
+mise run run -- race 27 0 r50w780s170f260 director --json
+mise run run -- save quick.apg 27 0 r50w780s170f260
+mise run run -- race 27 0 director @quick.apg
+```
+
+Either entry can be a script, a log prefixed with `@`, or `director`. The rival on the right must have completed the same chart and job. The pilot on the left can be partway through. Each row gives the elapsed time at that ring or delivery, the overall lead, time gained or lost since the previous row and the difference in stamp points. A negative time is faster. A positive stamp margin means better aim. Time decides the race, including time on the ground.
+
+In the last example the director is 200 ms behind through the three rings but makes up 1,960 ms on the descent. A miss still counts for timing. You need a successful delivery to win.
+
 ## Read the wind along a route
 
 ```sh

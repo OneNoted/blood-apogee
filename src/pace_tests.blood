@@ -1,0 +1,92 @@
+namespace apogee
+
+fn training_trial(id: u64, script: str) -> Trial fails { Invalid } {
+    let tape = controls(script)?
+    run_trial(reach(27), id, tape.view_of())
+}
+
+test "the quicker ferry clocks a faster finish while giving up 75 stamp points" {
+    let fast = training_trial(0, "r50w780s170f260")?
+    let high = training_trial(0, "r75w780s170f320")?
+    let card = compare_trials(fast, high)
+    assert card.verdict == RACE_WON && card.count == 4
+    let first = card.marks[0]
+    assert first.leg == 1 && first.gate == 1 && first.pilot_ms == 7317 && first.rival_ms == 7817
+    assert first.gap_ms == -500 && first.sector_ms == -500 && first.stamps == -25
+    let last = card.marks[3]
+    assert last.leg == 1 && last.gate == 4 && last.pilot_ms == 24640 && last.rival_ms == 26080
+    assert last.stamps == -75 && last.gap_ms == -1440 && last.sector_ms == -940
+    let other = compare_trials(high, fast)
+    assert other.verdict == RACE_LOST && other.count == 4
+    for i in 0..4 {
+        assert other.marks[i].gap_ms == -card.marks[i].gap_ms
+        assert other.marks[i].sector_ms == -card.marks[i].sector_ms
+        assert other.marks[i].stamps == -card.marks[i].stamps
+    }
+}
+
+test "every split arrives on the first crossing even if the replay is still en route" {
+    let tape = controls("r50w780s170f260")?
+    let rival = training_trial(0, "r75w780s170f320")?
+    for count in 0..4 {
+        let times = [366u64, 552u64, 729u64, 1232u64]
+        let tick = times[count]
+        let before = run_trial(reach(27), 0, tape[0..(tick - 1)])
+        let after = run_trial(reach(27), 0, tape[0..tick])
+        let waiting = compare_trials(before, rival)
+        let crossed = compare_trials(after, rival)
+        assert waiting.count == count && waiting.verdict == RACE_LIVE
+        assert crossed.count == count + 1
+        assert crossed.marks[count].pilot_ms <= tick * 20
+        assert crossed.marks[count].rival_ms > tick * 20
+        if count == 3 { assert crossed.verdict == RACE_WON }
+    }
+}
+
+test "stopping away from the destination never turns a lead into a win" {
+    let rival = training_trial(0, "r75w780s170f320")?
+    let failure = training_trial(0, "r50w350s150f650")?
+    let card = compare_trials(failure, rival)
+    assert card.verdict == RACE_DNF && card.count == 1
+    assert card.marks[0].gap_ms < 0 && card.marks[1].pilot_ms == 0
+    let late = training_trial(0, ".3500")?
+    assert compare_trials(late, rival).verdict == RACE_DNF
+    assert compare_trials(rival, late).verdict == RACE_INVALID
+    assert compare_trials(rival, failure).verdict == RACE_INVALID
+    assert compare_trials(failure, failure).count == 0
+}
+
+test "the clock includes a turnaround stop and a miss still gets a time" {
+    let clean = training_trial(1, "r50w780s170f260rd50d51s40w780s170f260")?
+    let held = training_trial(1, "r50w780s170f260.50rd50d51s40w780s170f260")?
+    let card = compare_trials(held, clean)
+    assert card.count == 8 && card.verdict == RACE_LOST
+    assert card.marks[3].gate == 4 && card.marks[3].gap_ms == 0
+    assert card.marks[4].leg == 2 && card.marks[4].gate == 1 && card.marks[4].sector_ms == 1000
+    assert card.marks[7].gap_ms == 1000 && card.marks[7].sector_ms == 0
+    let high = training_trial(0, "r140w780s170f470")?
+    let low = training_trial(0, "r75w780s170f320")?
+    let miss = compare_trials(high, low)
+    assert miss.count == 4 && miss.marks[0].pilot_ms > 0 && miss.marks[3].stamps == -300
+    assert compare_trials(clean, low).verdict == RACE_INVALID
+    let other = run_trial(reach(99), 0, b"")
+    assert compare_trials(other, low).verdict == RACE_INVALID
+}
+
+test "a tie on the five stop circuit covers twenty markers including all receipts" {
+    let a = reach(27)
+    let tape = [0u8; 18000]
+    let end = direct(a, new_post(a, 3), 5, mut tape)
+    let run = run_trial(a, 3, tape[0..end.elapsed])
+    let card = compare_trials(run, run)
+    assert card.count == 20 && card.verdict == RACE_TIE
+    let previous = 0u64
+    for i in 0..20 {
+        let mark = card.marks[i]
+        assert mark.leg == i / 4 + 1 && mark.gate == i % 4 + 1
+        assert mark.gap_ms == 0 && mark.sector_ms == 0 && mark.stamps == 0
+        assert mark.pilot_ms > previous
+        if mark.gate == 4 { assert mark.pilot_ms == 20 * end.log[i / 4].elapsed }
+        previous = mark.pilot_ms
+    }
+}

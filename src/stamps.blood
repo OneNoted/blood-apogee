@@ -1,6 +1,7 @@
 namespace apogee
 
 pub copy struct Trial {
+    seed: u64,
     post: Post,
     book: StampBook,
 }
@@ -25,7 +26,7 @@ pub fn run_trial(a: Reach, id: u64, tape: [u8]) -> Trial {
     let m = new_post(a, id)
     let book = filed_rings(a, m.job)
     trial_batch(a, mut m, mut book, tape)
-    Trial { post: m, book: book }
+    Trial { seed: a.seed, post: m, book: book }
 }
 
 fn badge_rank(result: u64, count: u64, hits: u64, points: u64) -> u64 {

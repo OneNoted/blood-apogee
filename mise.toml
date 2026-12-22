@@ -17,7 +17,7 @@ run = "transfusion test"
 run = "transfusion run --"
 
 [tasks.oracle]
-run = ["python3 tools/mesh_oracle.py", "python3 tools/path_oracle.py", "python3 tools/flight_checks.py", "python3 tools/stamp_checks.py"]
+run = ["python3 tools/mesh_oracle.py", "python3 tools/path_oracle.py", "python3 tools/flight_checks.py", "python3 tools/stamp_checks.py", "python3 tools/race_oracle.py"]
 
 [tasks.wasm]
 run = ["mkdir -p build", "transfusion build apogee.main --target wasm32-unknown-unknown -o build/apogee.wasm"]
