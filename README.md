@@ -54,6 +54,10 @@ The first job ends at Lark Island. The second brings a signed permit back to Spa
 
 A complete contract earns 250 points per delivery, two per second left and a 100-point bonus for beating or matching the board time. Each landing adds up to 100 more. Half the landing score depends on distance from the centre, a quarter on ground speed and a quarter on sink rate. On chart 27 the example return flight earns 891 points.
 
+## Time the approach
+
+`mise run run -- forecast 27 0 r50w780 w` projects three more seconds at full thrust. It also checks a separate braking manoeuvre. On this approach, braking now would leave you two metres from the island pad. In the cockpit use `check w`, `check sf` or `check .` to look ahead without changing the flight. The lookout warns of ground, water, boundary and landing hazards.
+
 ## Fly with the director
 
 ```sh

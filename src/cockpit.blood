@@ -3,6 +3,7 @@ namespace apogee
 fn panel_help() -> str {
     let line = "Enter controls with ticks at 50 Hz. Try r50 to rise, then w780 to fly north."
     line.push("\n  w thrust    a/d turn    s brake or charge    x reverse    r/f rise or sink    . coast")
+    line.push("\n  check w to preview a chord and estimate stopping distance")
     line.push("\n  auto to fly the next leg    demo to finish the contract    route for the remaining climb")
     line.push("\n  status    pads    map    jobs    tape    back N    undo    retry    save FILE    quit")
     line
@@ -12,6 +13,7 @@ fn panel_command(mut b: Logbook, line: str) -> str needs { std.sys.Fs } fails { 
     if line == "help" { return panel_help() }
     if line == "map" { return atlas(b.a) }
     if line == "pads" { return directory(b.a) }
+    if line.starts_with("check ") { return forecast_text(b, line[6..line.len()])? }
     if line == "route" {
         let dest = destination(b.post)
         if dest == NO_PAD { fail Invalid { why: "all deliveries complete" } }

@@ -62,3 +62,16 @@ Six means no pad. Position uses x east, y elevation, z south. Angles in the prim
 `guide_flight(row, count, legs, output, capacity)` flies one to five deliveries in a copy of a live frame. It returns a byte count and writes one input mask per tick. The underlying row never changes. A zero return leaves the destination alone and means an invalid request, insufficient capacity or an unsuccessful demonstration. Provide 18,000 bytes for the longest possible run. Advance through the resulting bytes with `advance_flight`. Discard the unused suffix when a pilot intervenes. Request a fresh plan from the new live position.
 
 Guidance anticipates yaw response and the time needed to brake. It selects a loaded climb profile, slows before the pad and reserves enough charge for a chain of stops without chargers. This is a steering heuristic. A refusal does not establish that the job is impossible.
+
+## Check a manoeuvre
+
+`forecast(row, count, mask, output, 20)` evaluates a held chord for three seconds and a brake for up to 4.5 seconds. Each projection stops upon a delivery or a final result. The brake also stops at less than 0.5 m/s. The input row remains unchanged.
+
+| Indices | Values |
+| --- | --- |
+| 0 | Advice ID |
+| 1–8 | Held chord ticks, x, y, z, speed, craft state, pad, result |
+| 9–13 | Brake ticks, x, y, z, speed |
+| 14–19 | Horizontal brake distance, distance from brake endpoint to destination, closing speed, stopped flag, brake craft state and result |
+
+Advice IDs in order from zero are cruise, launch, charge, left, right, brake, descend, hard landing, terrain, water, range limit, low charge, climb and flight ended. The endpoint can be a predicted crash. Read the projected states before treating a distance as a safe stop.

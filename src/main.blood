@@ -15,6 +15,7 @@ fn usage() -> str {
     help.push("\n  apogee load FILE [SCRIPT|--json|--tape]    inspect a log or extend the flight")
     help.push("\n  apogee resume FILE                return to the cockpit")
     help.push("\n  apogee jobs                       list available contracts")
+    help.push("\n  apogee forecast SEED JOB SCRIPT CHORD    preview a hold and a brake")
     help.push("\n  apogee director SEED JOB [--tape|--json]    fly a demonstration")
     help.push("\n  apogee post SEED JOB SCRIPT [--json]    fly a timed delivery")
     help.push("\n  apogee fly SEED SCRIPT [--csv|--json]    fly the courier from Spar Quay")
@@ -47,6 +48,11 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
     }
     if cmd == "pads" && (std.sys.Env.arg(2) ?? "") == "--json" && std.sys.Env.arg(3) is std.Option.None {
         return std.json.encode(a)
+    }
+    if cmd == "forecast" && std.sys.Env.arg(5) is std.Option.None {
+        let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
+        let b = pilot(a, id, std.sys.Env.arg(3) ?? fail Invalid { why: usage() })?
+        return forecast_text(b, std.sys.Env.arg(4) ?? fail Invalid { why: usage() })?
     }
     if cmd == "director" && std.sys.Env.arg(4) is std.Option.None {
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?

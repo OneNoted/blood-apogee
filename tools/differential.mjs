@@ -146,6 +146,24 @@ compare(first, json("post", 0, 0, "r50w120", "--json"))
 compare(second, json("post", 65535, 3, "r50", "--json"))
 console.log("Interleaved flights retain independent cargo, clocks and inputs")
 
+for (const [prefix, key] of [["r50w780", 1], ["r50w780s170f180", 34], ["r50w350s150f300", 32], ["r2500", 16]]) {
+    const data = expand(prefix)
+    bytes(tape, data.length).set(data)
+    assert.equal(e.flight(27, 0, tape, data.length, first, 80), 0)
+    const original = read(first).slice()
+    assert.equal(e.forecast(first, 80, key, points, 20), 0)
+    const scan = new Float64Array(e.memory.buffer, points, 20)
+    assert.deepEqual(read(first), original)
+    for (const [slot, mask] of [[1, key], [9, 2]]) {
+        read(second).set(original)
+        bytes(tape, scan[slot]).fill(mask)
+        assert.equal(e.advance_flight(second, 80, tape, scan[slot]), 0)
+        for (let i = 0; i < 3; i++) same(read(second)[10 + i], scan[slot + 1 + i], "Projection")
+        same(read(second)[61], scan[slot + 4], "Projected speed")
+    }
+}
+console.log("Holding controls and braking independently reproduce both forecasts")
+
 read(first).fill(113)
 assert.equal(e.flight(-1, 0, tape, 0, first, 80), 1)
 assert.equal(e.flight(0, 0, tape, 0, first, 79), 2)

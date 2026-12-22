@@ -1,0 +1,124 @@
+namespace apogee
+
+const CRUISE: u64 = 0
+const LAUNCH: u64 = 1
+const REFILL: u64 = 2
+const PORT: u64 = 3
+const STARBOARD: u64 = 4
+const SLOW_DOWN: u64 = 5
+const SET_DOWN: u64 = 6
+const TOO_FAST: u64 = 7
+const ROCK: u64 = 8
+const SPLASH: u64 = 9
+const TURN_BACK: u64 = 10
+const RESERVE: u64 = 11
+const CLIMB: u64 = 12
+const ENDED: u64 = 13
+
+pub copy struct Projection {
+    position: Point,
+    ticks: u64,
+    result: u64,
+    state: u64,
+    pad: u64,
+    stopped: bool,
+    speed: f64,
+}
+
+pub copy struct Lookout {
+    hold: Projection,
+    brake: Projection,
+    braking: f64,
+    miss: f64,
+    closing: f64,
+    advice: u64,
+}
+
+fn predict(a: Reach, start: Post, mask: u8, stop: bool) -> Projection {
+    let m = start
+    let cell = Cell {}
+    let time = if stop { 225u64 } else { 150u64 }
+    for _ in 0..time {
+        if m.result != ACTIVE { break }
+        if stop && flat_speed(m.craft) < 0.5 { break }
+        post_tick(a, mut cell, mut m, mask)
+        if m.delivered > start.delivered { break }
+    }
+    let speed = flat_speed(m.craft)
+    Projection {
+        position: m.craft.position, ticks: m.elapsed - start.elapsed, result: m.result,
+        state: m.craft.state, pad: m.craft.pad, speed: speed,
+        stopped: speed < 0.5 && m.craft.state <= FLYING,
+    }
+}
+
+fn instruction(a: Reach, m: Post, future: Projection, range: f64, braking: f64, miss: f64, closing: f64) -> u64 {
+    if m.result != ACTIVE { return ENDED }
+    if future.state == WATER { return SPLASH }
+    if future.state == TERRAIN { return ROCK }
+    if future.state == LOST { return TURN_BACK }
+    if future.state == HARD_LANDING { return TOO_FAST }
+    let c = m.craft
+    if c.state == DOCKED {
+        if charger(c.pad) && c.battery < planned_charge(a, m) { return REFILL }
+        return LAUNCH
+    }
+    if range < PAD_RADIUS && flat_speed(c) <= MAX_SLIDE && miss <= PAD_RADIUS { return SET_DOWN }
+    if range <= braking + 27.0 && closing > 4.0 { return SLOW_DOWN }
+    if range < 77.0 && flat_speed(c) > MAX_SLIDE { return SLOW_DOWN }
+    if c.battery < 14.0 { return RESERVE }
+    let q = a.pads[destination(m)]
+    if c.position.y < q.y + 23.0 || c.position.y - surface(a, c.position.x, c.position.z).height < 16.0 {
+        return CLIMB
+    }
+    let error = heading_error(c, q)
+    if error < -0.24 { return PORT }
+    if error > 0.24 { return STARBOARD }
+    CRUISE
+}
+
+pub fn lookout(a: Reach, m: Post, mask: u8) -> Lookout {
+    let future = predict(a, m, mask, false)
+    let stop = predict(a, m, BRAKE, true)
+    let p = m.craft.position
+    let id = destination(m)
+    let q = if id < PAD_COUNT { a.pads[id] } else { p }
+    let range = distance_xz(p, q)
+    let v = m.craft.velocity
+    let closing = if range < 0.0001 { 0.0 } else { ((q.x - p.x) * v.x + (q.z - p.z) * v.z) / range }
+    let braking = distance_xz(p, stop.position)
+    let miss = distance_xz(q, stop.position)
+    Lookout {
+        hold: future, brake: stop, braking: braking, miss: miss, closing: closing,
+        advice: instruction(a, m, future, range, braking, miss, closing),
+    }
+}
+
+@export
+pub fn forecast(row: [f64], mask: u32, mut out: [f64]) -> u32 {
+    if out.len() < 20 { return BAD_BUFFER }
+    if mask > 255u32 || !compatible(mask.to_u8()) { return BAD_RANGE }
+    if !valid_frame(row) { return BAD_FRAME }
+    let s = lookout(reach(row[1].to_u64()), read_frame(row), mask.to_u8())
+    out[0] = s.advice.to_f64()
+    out[1] = s.hold.ticks.to_f64()
+    out[2] = s.hold.position.x
+    out[3] = s.hold.position.y
+    out[4] = s.hold.position.z
+    out[5] = s.hold.speed
+    out[6] = s.hold.state.to_f64()
+    out[7] = s.hold.pad.to_f64()
+    out[8] = s.hold.result.to_f64()
+    out[9] = s.brake.ticks.to_f64()
+    out[10] = s.brake.position.x
+    out[11] = s.brake.position.y
+    out[12] = s.brake.position.z
+    out[13] = s.brake.speed
+    out[14] = s.braking
+    out[15] = s.miss
+    out[16] = s.closing
+    out[17] = flag(s.brake.stopped)
+    out[18] = s.brake.state.to_f64()
+    out[19] = s.brake.result.to_f64()
+    API_OK
+}

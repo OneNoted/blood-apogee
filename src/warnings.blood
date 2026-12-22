@@ -1,0 +1,34 @@
+namespace apogee
+
+fn callout(id: u64) -> str {
+    match id {
+        0 => "Fly toward the beacon",
+        1 => "Climb off the pad",
+        2 => "Hold the brake to charge",
+        3 => "Turn left",
+        4 => "Turn right",
+        5 => "Brake for the pad",
+        6 => "Hold brake and descend",
+        7 => "Hard landing ahead",
+        8 => "Pull up · terrain",
+        9 => "Pull up · lake",
+        10 => "Turn back · range limit",
+        11 => "Low charge",
+        12 => "Gain altitude",
+        _ => "Flight complete",
+    }
+}
+
+fn forecast_text(b: Logbook, chord: str) -> str fails { Invalid } {
+    if b.post.result != ACTIVE { fail Invalid { why: "this flight has ended" } }
+    let one = controls("${chord}1")?
+    if one.len() != 1 { fail Invalid { why: "give one chord without a count" } }
+    let s = lookout(b.a, b.post, one[0])
+    let p = s.hold.position
+    let north = -p.z
+    let out = callout(s.advice)
+    out.push("\nHolding $chord for ${s.hold.ticks} ticks reaches east ${p.x.round().to_i64()}, north ${north.round().to_i64()}, elevation ${p.y.round().to_i64()} m.")
+    let note = if s.brake.stopped { "Stop" } else { "End of brake forecast" }
+    out.push("\n$note after ${s.braking.round().to_u64()} m, ${s.miss.round().to_u64()} m from ${station(destination(b.post))}.")
+    out
+}

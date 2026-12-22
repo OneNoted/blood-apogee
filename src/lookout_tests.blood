@@ -1,0 +1,58 @@
+namespace apogee
+
+test "braking over the water predicts a stop inside the delivery circle" {
+    let a = reach(27)
+    let m = play_mail(a, 0, "r50w780")?
+    let scan = lookout(a, m, DRIVE)
+    assert scan.advice == SLOW_DOWN && scan.braking > 90.0 && scan.braking < 110.0
+    assert scan.miss < 5.0 && scan.brake.stopped && scan.hold.ticks == 150
+    let coast = play_mail(a, 0, "r50w930")?
+    assert close(coast.craft.position.z, scan.hold.position.z)
+    assert m.elapsed == 830 && m.craft.position.z > 580.0
+}
+
+test "a stop just above the correct platform clears a controlled descent" {
+    let a = reach(27)
+    let m = play_mail(a, 0, "r50w780s170f180")?
+    let scan = lookout(a, m, SINK | BRAKE)
+    assert scan.advice == SET_DOWN
+    assert scan.hold.result == COMPLETE && scan.hold.pad == 1
+    assert scan.hold.ticks < 150 && scan.hold.state == DOCKED
+}
+
+test "a fast approach, lake strike, ridge strike and boundary exit carry distinct warnings" {
+    let a = reach(27)
+    let m = new_post(a, 1)
+    m.craft = airborne(a, above(a.pads[1], 0.1), xyz(30.0, -4.0, 0.0))
+    assert lookout(a, m, SINK).advice == TOO_FAST
+    m.craft = airborne(a, xyz(0.0, 25.0, 0.0), xyz(0.0, -5.0, 0.0))
+    assert lookout(a, m, SINK).advice == SPLASH
+    m.craft = airborne(a, xyz(75.0, 120.5, 1440.0), xyz(0.0, -4.0, 0.0))
+    assert lookout(a, m, SINK).advice == ROCK
+    m.craft = airborne(a, xyz(2394.0, 900.0, 0.0), xyz(25.0, 0.0, 0.0))
+    assert lookout(a, m, DRIVE).advice == TURN_BACK
+}
+
+test "a stationary courier gets a takeoff or charge prompt and a loss cannot be forecast" {
+    let a = reach(1)
+    let m = new_post(a, 3)
+    assert lookout(a, m, 0u8).advice == LAUNCH
+    m.craft.battery = 2.0
+    assert lookout(a, m, BRAKE).advice == REFILL
+    m.elapsed = m.job.limit - 1
+    assert lookout(a, m, RISE).hold.result == LATE
+    m.result = LATE
+    assert lookout(a, m, 0u8).advice == ENDED
+}
+
+test "numeric previews are pure and bad inputs leave the display untouched" {
+    let row = [0.0; 80]
+    let out = [90.0; 20]
+    assert flight(27u32, 0u32, controls("r50w780")?.view_of(), mut row) == API_OK
+    let prior = row
+    assert forecast(row.view_of(), 3u32, mut out) == BAD_RANGE && out[0] == 90.0
+    assert forecast(row.view_of(), 256u32, mut out) == BAD_RANGE && out[1] == 90.0
+    assert forecast(row.view_of(), 1u32, mut out) == API_OK
+    assert out[0] == SLOW_DOWN.to_f64() && out[1] == 150.0 && out[15] < 5.0
+    for i in 0..80 { assert prior[i] == row[i] }
+}
