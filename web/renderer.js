@@ -15,7 +15,8 @@ function renderer(canvas, e, shaders) {
         gl.linkProgram(handle)
         if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(handle))
         const get = key => gl.getUniformLocation(handle, key)
-        return { handle, eye: get("eye"), lens: get("lens"), model: get("model"), plane: get("plane"), time: get("time") }
+        return { handle, eye: get("eye"), lens: get("lens"), model: get("model"), plane: get("plane"), time: get("time"),
+            weather: get("weather"), socks: get("socks[0]"), airframe: get("airframe") }
     }
 
     const sky = program("cloud"), scene = program("range"), sun = program("shadow")
@@ -35,9 +36,10 @@ function renderer(canvas, e, shaders) {
 
     const camera = e.blood_alloc(60 * 4, 8)
     const capacity = Math.max(e.landscape_words(), e.forest_words(), e.settlement_words(),
-        e.cloud_words(), e.courier_words(), e.mark_words())
+        e.cloud_words(), e.courier_words(), e.mark_words(), e.storm_words())
     const scratch = e.blood_alloc(capacity * 4, 8)
     const rig = new Float32Array(e.memory.buffer, camera, 60)
+    const skyData = new Float32Array(40)
     const identity = new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])
 
     function mesh() {
@@ -53,6 +55,7 @@ function renderer(canvas, e, shaders) {
         return { vao, buffer, count: 0 }
     }
 
+    const rain = mesh()
     const range = mesh(), villages = mesh(), woods = mesh(), cloud = mesh(), marks = mesh(), craft = mesh()
     function upload(obj, n, dynamic = false) {
         if (!n || n > capacity || n % 18) throw Error("Incomplete triangle data")
@@ -85,7 +88,9 @@ function renderer(canvas, e, shaders) {
         chart = seed
     }
 
-    function paint(frame, seed, time, { mode, yaw, tilt, zoom, path, inset }) {
+    function paint(frame, seed, time, { mode, yaw, tilt, zoom, path, inset }, weather) {
+        skyData.set(weather)
+        if (mode === 3) skyData.fill(0,7,11)
         prepare(seed)
         const ratio = Math.min(6, Math.max(.2, canvas.width / canvas.height))
         const error = mode === 4 ? e.postcard(seed, time, ratio, camera, 60)
@@ -93,6 +98,8 @@ function renderer(canvas, e, shaders) {
         if (error) throw Error("Cannot place camera")
         const n = mode < 3 ? e.waymarks(frame, 80, time, +path, scratch, capacity) : 0
         if (n) upload(marks, n, true)
+        const drops = mode === 3 ? 0 : e.precipitation(frame, 80, camera, 60, time, scratch, capacity)
+        if (drops) upload(rain, drops, true)
         const visible = mode !== 1 && mode !== 3
         if (visible) upload(craft, e.courier(frame, 80, time, scratch, capacity), true)
         gl.viewport(0, 0, canvas.width, canvas.height)
@@ -101,6 +108,7 @@ function renderer(canvas, e, shaders) {
         gl.useProgram(sky.handle)
         gl.uniformMatrix4fv(sky.eye, false, rig, 0, 16)
         gl.uniform4fv(sky.lens, rig, 32, 4)
+        gl.uniform4fv(sky.weather, skyData, 7, 4)
         gl.bindVertexArray(null)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
         gl.enable(gl.DEPTH_TEST)
@@ -108,6 +116,9 @@ function renderer(canvas, e, shaders) {
         gl.uniformMatrix4fv(scene.eye, false, rig, 0, 16)
         gl.uniform4fv(scene.lens, rig, 32, 4)
         gl.uniform1f(scene.time, time)
+        gl.uniform4fv(scene.weather, skyData, 7, 4)
+        gl.uniform4fv(scene.socks, skyData, 16, 24)
+        gl.uniform1i(scene.airframe, 0)
         gl.uniformMatrix4fv(scene.plane, false, rig, 16, 16)
         gl.uniformMatrix4fv(scene.model, false, identity)
         draw(range)
@@ -117,7 +128,17 @@ function renderer(canvas, e, shaders) {
         if (n) draw(marks)
         if (visible) {
             gl.uniformMatrix4fv(scene.model, false, rig, 16, 16)
+            gl.uniform1i(scene.airframe, 1)
             draw(craft)
+        }
+        if (drops) {
+            gl.uniformMatrix4fv(scene.model, false, identity)
+            gl.enable(gl.BLEND)
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+            gl.depthMask(false)
+            draw(rain)
+            gl.depthMask(true)
+            gl.disable(gl.BLEND)
         }
         gl.bindVertexArray(null)
         return rig

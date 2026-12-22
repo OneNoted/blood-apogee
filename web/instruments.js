@@ -95,6 +95,20 @@ function instruments(engine, board, rig, state) {
     text("elevation",Math.round(frame[11]) + " m")
     text("vertical",(frame[14] > .05 ? "+" : "") + (Math.abs(frame[14]) < .05 ? "0" : frame[14].toFixed(1)) + " m/s")
     compass(frame[65],frame[64])
+    const windy = board.jobs[frame[2]].sky > 0 && !complete
+    visible("wind", windy)
+    if (windy) {
+        const { weather } = engine
+        const dock = frame[7] === 0
+        const speed = weather[dock ? 14 : 3]
+        const heading = weather[dock ? 15 : 4]
+        el("flow").style.transform = `rotate(${heading-frame[65]}deg)`
+        el("flow").style.opacity = speed >= .5 ? 1 : .35
+        text("strength",Math.round(speed)+" m/s")
+        const local = speed < .5 ? "Calm" : "Wind " + angle(heading)
+        const target = frame[63] < 120 ? local : "Aim " + angle(weather[13])
+        text("steer",dock ? "Aloft " + angle(heading) : target)
+    }
     beacon(frame,rig)
     visible("landing",!complete && frame[7] === 1 && frame[63] < 215)
     if (!el("landing").hidden) reticle(deck)

@@ -34,6 +34,28 @@
 .time span:first-child svg { color: var(--gold) }
 .time span:last-child svg { color: var(--mint) }
 .warn { color: #ff9a79 }
+#wind {
+    color: #9eedff;
+    border-top: 1px solid #fff4e851;
+    margin-top: 7px;
+    padding-top: 6px;
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    font: bold .76rem/1 var(--mono);
+}
+#wind span { margin-left: auto }
+#wind svg { height: 15px; width: 15px; fill: currentColor; stroke: transparent }
+@media (max-width: 720px), (max-height: 640px) {
+    #wind { font-size: .64rem; margin-top: 4px; padding-top: 4px; gap: 3px }
+    #wind svg { width: 13px; height: 13px }
+}
+@media (max-width: 720px) and (min-height: 641px) {
+    .flight-top:has(#wind:not([hidden])) .compass { top: 105px }
+}
+@media (max-height: 383px) {
+    #instruments:has(#landing:not([hidden])) #wind { display: none }
+}
 .compass { width: min(28vw, 320px); position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 56px; overflow: hidden }
 #rose { position: absolute; inset: 9px 0 auto; height: 23px }
 #rose i {

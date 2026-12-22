@@ -4,16 +4,21 @@ function flightEngine(canvas, wasm, shaders, board) {
     const alloc = bytes => e.blood_alloc(bytes, 8)
     const row = alloc(e.frame_words() * 8), panel = alloc(24 * 8), fields = alloc(24 * 8)
     const tape = alloc(board.ticks), plan = alloc(board.ticks), file = alloc(board.file)
+    const air = alloc(40 * 8)
     const paint = renderer(canvas, e, shaders)
     const doubles = (ptr, n) => new Float64Array(e.memory.buffer, ptr, n)
     const bytes = (ptr, n) => new Uint8Array(e.memory.buffer, ptr, n)
     const frame = doubles(row, e.frame_words()), deck = doubles(panel, 24), pads = doubles(fields, 24)
+    const weather = doubles(air, 40)
     const keys = bytes(tape, board.ticks), packet = bytes(file, board.file)
     let guidedUntil = 0, length = 0
     const check = value => { if (value) throw Error(`Flight input error (${value})`) }
     const sample = mask => check(e.deck(row, frame.length, mask, panel, deck.length))
     const manual = buttons => e.hand_controls(buttons)
-    const draw = (t, options) => paint(row, frame[1], t, options)
+    function draw(t, options) {
+        check(e.atmosphere(row, frame.length, air, weather.length))
+        return paint(row, frame[1], t, options, weather)
+    }
 
     function survey() {
         guidedUntil = 0
@@ -63,7 +68,7 @@ function flightEngine(canvas, wasm, shaders, board) {
         if (guidedUntil && frame[3] >= guidedUntil) release()
         return frame[3] > from ? keys[frame[3] - 1] : mask
     }
-    return { start, advance, manual, sample, guide, release, save, open, seek, draw, frame, deck, pads,
+    return { start, advance, manual, sample, guide, release, save, open, seek, draw, frame, deck, pads, weather,
         get guided() { return guidedUntil > frame[3] },
         get length() { return length },
     }

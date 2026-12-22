@@ -6,7 +6,7 @@ import { native } from "./engine.mjs"
 
 const saveShots = process.argv.includes("--shots")
 const group = process.argv.find(arg => arg.startsWith("--group="))?.slice(8)
-const cases = { layout, flight, archive, tour }
+const cases = { layout, flight, archive, tour, weather }
 
 for (const [name, run] of Object.entries(cases)) {
     if (group && name !== group) continue
@@ -75,6 +75,8 @@ async function layout({ draw, read, open, press, snap, evaluate }) {
     assert.equal(await read("job-name"), "Last light")
     for (let i=0; i<3; i++) await press("ArrowLeft")
     assert.equal(await read("job-name"), "The bell circuit")
+    await press("ArrowRight")
+    assert.equal(await read("job-name"), "Paper kites")
     for (const [w,h] of sizes) {
         await draw(w,h)
         await fit("Dispatch "+w, ".mast, h1, .ticket, #continue")
@@ -245,4 +247,72 @@ async function tour({ draw, read, open, press, snap, command, evaluate, ticks, p
     assert.equal(await evaluate("document.getElementById('receipts').children.length"),5)
     await snap("bell-circuit")
     console.log("Simultaneous touch controls and a five-stop guided circuit in 194.46 s for 1993 points.")
+}
+
+async function weather({ draw, read, open, press, snap, ticks, evaluate }) {
+    const sample = async () => evaluate(`(() => {
+        window.dispatchEvent(new Event('resize')); pulse()
+        const gl = document.getElementById("sky").getContext("webgl2")
+        const pixels = new Uint8Array(128*48*4)
+        const x = Math.floor(gl.drawingBufferWidth/2)-64
+        gl.readPixels(x, gl.drawingBufferHeight-52, 128,48,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+        const rgb = [0,0,0]
+        for (let i=0;i<pixels.length;i+=4) for(let j=0;j<3;j++) rgb[j]+=pixels[i+j]
+        return rgb.map(v=>Math.round(v/(128*48)))
+    })()`)
+    const show = async value => {
+        await evaluate(`(() => {
+            const slider=document.getElementById("seek")
+            slider.value=${value}
+            slider.dispatchEvent(new Event("input"))
+            pulse()
+        })()`)
+        return sample()
+    }
+    await draw(800,450)
+    await open("previous")
+    assert.equal(await read("job-name"),"Last light")
+    await snap("squall-card")
+    await open("demo")
+    assert.match(await read("steer"),/^Aloft /)
+    await press("t")
+    await press("t")
+    await ticks(90)
+    const early = await sample()
+    assert(early[0]>early[2], "expected a warm sunset, got "+early)
+    assert.match(await read("steer"),/^Aim /)
+    await snap("squall-wind")
+    await draw(568,320)
+    await ticks(420)
+    const late = await sample()
+    assert(late[2]>late[0] && late[0]<early[0]*.63, "dusk too bright "+late)
+    await snap("squall-night")
+    await ticks(290)
+    assert.equal(await read("log-title"),"Delivered")
+    assert.match(await read("summary-metrics"),/188\.34 s/)
+    assert.match(await read("summary"),/^1551 points/)
+    await open("replay-start")
+    const first = await show(6120)
+    const vane = await read("steer")
+    await show(7000)
+    assert.deepEqual(await show(6120),first)
+    assert.equal(await read("steer"),vane)
+    await open("exit-replay")
+    await open("return")
+    await open("previous")
+    assert.equal(await read("job-name"),"Frost line")
+    await snap("snow-card")
+    await draw(390,844)
+    await open("demo")
+    assert.match(await read("steer"),/^Aloft /)
+    await press("t")
+    await press("t")
+    await ticks(99)
+    const snow = await sample()
+    assert(snow[2]>snow[0] && snow[2]>late[2]+65,"expected a snow front, got "+snow)
+    assert.match(await read("steer"),/^Aim /)
+    await snap("flurries")
+    await draw(960,540)
+    await snap("snow-approach")
+    console.log("Squall delivery, drift instrument, dusk replay and flurries verified.",early,late,snow)
 }

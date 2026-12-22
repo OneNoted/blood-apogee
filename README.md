@@ -21,6 +21,8 @@ Pick **First ferry** and press **Start flight**. Hold R to rise 30 metres, then 
 
 On touch screens hold multiple controls with separate fingers. Release to coast and hold altitude. The clock starts on takeoff and keeps running during deliveries. The white arrow on the landing display shows your position relative to the pad. The hollow dot forecasts your stopping point. Green indicates a good brake or a steady approach. Cross the circle with care. The battery, bank and sink limits still apply.
 
+On the last three jobs the blue arrow shows which way the wind blows relative to your nose. The number beside it is horizontal wind speed. **Aloft** gives the reading 48 metres above the pad. Turn toward **Aim** at cruise to offset drift. On final approach, the bearing changes to the direction of local airflow. Use the brake to steady the ship above the circle.
+
 Paused and finished flights have a replay timeline, a five-second rewind and **Save log**. To branch from replay, scrub to the moment you want and choose **Take over**. The built-in log keeps the last active flight if local storage is available. Another flight can replace it. Save a separate `.apg` file before switching. **Open log** reads the same files as the command line. Assisted, imported and practice flights leave manual records intact.
 
 Run `mise run test-game` with Chromium available as `chromium` or set `CHROMIUM` to its executable. Add `-- --shots` to capture selected screens in `build/screens`. The checks use a disposable profile, local files, a controlled frame clock and real keyboard and pointer events.

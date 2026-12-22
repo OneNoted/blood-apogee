@@ -8,6 +8,8 @@ uniform mat4 eye;
 uniform mat4 plane;
 uniform highp sampler2DShadow canopy;
 uniform float time;
+uniform vec4 weather;
+uniform bool airframe;
 out vec4 colour;
 float noiseAt(vec2 xy){
     vec3 p=fract(vec3(xy.xyx)*.1031);
@@ -15,6 +17,10 @@ float noiseAt(vec2 xy){
     return fract((p.x+p.y)*p.z);
 }
 void main(){
+    if(surface==9||surface==10){
+        colour=vec4(base,detail);
+        return;
+    }
     vec3 n=normalize(cross(dFdx(where),dFdy(where)));
     vec3 light=normalize(vec3(.64,.81,-.32));
     vec3 toEye=eye[3].xyz-where;
@@ -65,6 +71,41 @@ void main(){
     rgb*=1.-vec3(.55,.44,.32)*shade;
     float fog=1.-exp(-max(0.,distance-100.)*.000255);
     vec3 haze=mix(vec3(.51,.72,.81),vec3(.93,.85,.73),smoothstep(2300.,9700.,distance));
+    float snow=weather.y;
+    float dusk=weather.w;
+    float night=smoothstep(.34,.91,dusk);
+    if(snow>0.){
+        haze=vec3(.79,.86,.92);
+        fog=1.-exp(-max(0.,distance-35.)*(.00067+.00113*weather.x));
+        if(surface==0||surface==3){
+            float level=surface==0?.56+.44*smoothstep(56.,210.,where.y):smoothstep(63.,216.,where.y);
+            float dust=smoothstep(.47,.97,n.y)*level;
+            if(!airframe)rgb=mix(rgb,vec3(.84,.91,.98)*diffuse,dust*(.78+.22*snow));
+        }
+        if(surface==1)rgb=mix(rgb,vec3(.28,.44,.55),.47);
+        if(surface!=4)rgb*=vec3(.80,.91,1.);
+    }
+    if(dusk>0.){
+        vec3 low=mix(vec3(.85,.51,.45),vec3(.35,.29,.49),night);
+        vec3 high=mix(vec3(.66,.36,.48),vec3(.14,.155,.33),night);
+        haze=mix(low,high,smoothstep(220.,1140.,where.y));
+        fog=1.-exp(-max(0.,distance-60.)*(.00031+.00048*weather.x));
+        vec3 blue=mix(vec3(.52,.55,.72),vec3(.17,.28,.53),night);
+        vec3 warm=mix(vec3(.70,.40,.20),vec3(.27,.13,.09),night);
+        vec3 horizon=normalize(vec3(.78,.12,-.72));
+        if(surface==1){
+            float shimmer=smoothstep(.7,1.,dot(normalize(v.xz),-horizon.xz));
+            rgb=rgb*blue+vec3(.83,.34,.14)*shimmer*(1.-night*.75);
+        }else if(surface==5&&!airframe){
+            rgb=mix(rgb,vec3(1.,.67,.24),.83);
+        }else if(surface!=4){
+            float facing=max(dot(n,horizon),0.);
+            vec3 tint=blue+warm*(facing+.28*sky);
+            rgb*=airframe?mix(tint,vec3(1.),.42):tint;
+            if(airframe)rgb+=warm*rim*rim*.53;
+        }
+    }
+    if(surface==4&&(snow>0.||dusk>0.))fog*=.47;
     if(eye[3].y>2000.){
         if(surface==2)rgb=vec3(.10,.18,.21);
         else rgb=mix(rgb,vec3(.99,.88,.69),.05);
@@ -72,6 +113,13 @@ void main(){
     if(surface==7){
         rgb=mix(base,vec3(1.,.945,.84),.22*sun);
         rgb=mix(rgb,vec3(.69,.82,.86),.33-.14*sky);
+        if(snow>0.)rgb*=vec3(.77,.85,.93)*(.89+.14*sky);
+        if(dusk>0.){
+            vec3 edge=mix(vec3(.985,.49,.31),vec3(.59,.32,.49),night);
+            vec3 shadow=mix(vec3(.40,.32,.49),vec3(.117,.14,.29),night);
+            rgb*=mix(shadow,edge,.57*sun+.41*(1.-sky));
+            rgb=mix(rgb,haze,.28);
+        }
     }
     colour=vec4(rgb,1.);
 }
