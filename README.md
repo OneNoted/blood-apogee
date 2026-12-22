@@ -16,7 +16,7 @@ Pick **First ferry** and press **Start flight**. Hold R to rise 30 metres, then 
 | S | Brake or charge |
 | E / T | Assist for one leg / change the speed of assistance or replay |
 | C | Cycle cameras. Drag to look around, scroll to zoom |
-| M / Q | Pause for a map / toggle the route marks |
+| M / Q | Pause for a map / toggle route marks and rings |
 | H / Esc | Read the flight guide / pause |
 
 On touch screens hold multiple controls with separate fingers. Release to coast and hold altitude. The clock starts on takeoff and keeps running during deliveries. The white arrow on the landing display shows your position relative to the pad. The hollow dot forecasts your stopping point. Green indicates a good brake or a steady approach. Cross the circle with care. The battery, bank and sink limits still apply.
@@ -95,7 +95,7 @@ A complete contract earns 250 points per delivery, two per second left and a 100
 
 ## Collect sky stamps
 
-Each leg has three optional rings. The striped one is next. The three dots below the destination show your progress and the number beside them gives the height correction. Q hides the rings and route marks. The game still scores the flight. The best manual badge for each job and chart appears on its ticket.
+Each leg has three optional rings. The striped one is next. Paired chevrons mark the sides of the route. The three dots below the destination show your progress and the number beside them gives the height correction. Q hides the rings and route marks. The game still scores the flight. The best manual badge for each job and chart appears on its ticket.
 
 Ring positions stay fixed if you take a detour. The first forward crossing is final. Pass the centre of your skids through the ring for up to 100 points. A touch on the rim earns 20 and a miss earns zero. All deliveries, elapsed times and regular scores stay the same.
 

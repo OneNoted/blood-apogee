@@ -131,7 +131,7 @@ Draw a circle centred on the destination. Positive x points right and positive z
 
 `clouds(seed, ptr, cloud_words())` returns the number of floats written to a static batch. Move material 7 slowly along x using the auxiliary phase. Its cloud bases sit above the flight ceiling.
 
-`waymarks(row, count, seconds, path, ptr, mark_words())` draws a sweeping ring and a marker above the current target. The floating marker disappears in the last 105 metres. Set path to 1 to add chevrons along the planned corridor from the previous scheduled stop. Set it to 0 for the target alone. The function returns zero for finished flights and bad requests. These landmarks describe the filed route, which stays put when a pilot detours. `flight_path` still computes from the actual position.
+`waymarks(row, count, seconds, path, ptr, mark_words())` draws a sweeping ring and a marker above the current target. The floating marker disappears in the last 105 metres. Set path to 1 to add paired chevrons to the sides of the planned corridor from the previous scheduled stop. They shrink near the aircraft, leave room for the rings and clear the final approach. Set it to 0 for the target alone. The function returns zero for finished flights and bad requests. These landmarks describe the filed route, which stays put when a pilot detours. `flight_path` still computes from the actual position.
 
 `mise run test-scene` projects the courier at 720 preview camera positions and follows a five-stop route through the moving beacons.
 

@@ -32,19 +32,33 @@ fn beacon(mut v: Batch, mut out: [f32], p: Point, time: f64, distance: f64) {
     }
 }
 
-fn lane(mut v: Batch, mut out: [f32], path: Corridor) {
+fn clear_of_rings(path: Corridor, along: f64) -> bool {
+    for i in 1..(RINGS_PER_LEG + 1) {
+        let centre = path.length * i.to_f64() / 4.0
+        if (along - centre).abs() < 45.0 { return false }
+    }
+    true
+}
+
+fn lane(mut v: Batch, mut out: [f32], path: Corridor, position: Point) {
     let fore = xyz(path.dx, 0.0, path.dz)
     let right = xyz(-path.dz, 0.0, path.dx)
+    let progress = dot(minus(position, path.origin), fore)
     v.material = LAMP
     for i in 1..path.steps {
+        let along = path.stride * i.to_f64()
+        let ahead = along - progress
+        if ahead < 70.0 || path.length - along < 165.0 || !clear_of_rings(path, along) { continue }
         let p = route_point(path, i)
+        let size = 0.28 + 0.72 * fade(70.0, 265.0, ahead)
         for side in [-1.0, 1.0] {
-            let a = plus(p, times(fore, 6.0))
-            let b = plus(p, times(right, side * 8.5))
-            let c = plus(b, times(fore, -3.4))
-            let d = plus(a, times(fore, -3.4))
+            let inner = plus(p, times(right, side * 13.0))
+            let a = plus(inner, times(fore, 6.0 * size))
+            let b = plus(inner, times(right, side * 8.5 * size))
+            let c = plus(b, times(fore, -3.4 * size))
+            let d = plus(a, times(fore, -3.4 * size))
             quad(mut v, mut out, a, b, c, d, 0x91EFCF)
-            quad(mut v, mut out, a, b, above(b, -1.6), above(a, -1.6), 0x5DFFC6)
+            quad(mut v, mut out, a, b, above(b, -1.6 * size), above(a, -1.6 * size), 0x5DFFC6)
         }
     }
 }
@@ -65,7 +79,7 @@ pub fn waymarks(row: [f64], seconds: f64, path: u32, mut out: [f32]) -> u32 {
     if path == 1u32 {
         let last = if m.delivered > 0 { m.job.route[m.delivered - 1] } else { 0u64 }
         let track = route(a, a.pads[last], q, payload(m))
-        lane(mut v, mut out, track)
+        lane(mut v, mut out, track, m.craft.position)
     }
     written(v, out.len())
 }

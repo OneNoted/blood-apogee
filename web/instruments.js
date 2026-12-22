@@ -75,8 +75,14 @@ function beacon(frame, rig) {
     const label = rangeText(frame[63])
     node.classList.toggle("out", side)
     text("beacon", side ? (left ? "‹ " + label : label + " ›") : label)
-    const high = innerWidth <= 720 && innerHeight > 640 ? 170 : 95
-    put(node,clamp(position * innerWidth,55,innerWidth - 113),clamp(y,high,innerHeight * .58))
+    const x = clamp(position * innerWidth,55,innerWidth - 113)
+    const half = node.offsetWidth / 2
+    let high = 55
+    for (const instrument of el("target").parentElement.children) {
+        const rect = instrument.getBoundingClientRect()
+        if (x + half > rect.left && x - half < rect.right) high = Math.max(high, rect.bottom + node.offsetHeight + 6)
+    }
+    put(node,x,clamp(y,high,innerHeight * .58))
 }
 
 function stampGauge(engine, path) {
