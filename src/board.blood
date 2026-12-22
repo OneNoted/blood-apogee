@@ -66,10 +66,14 @@ pub fn debrief(a: Reach, m: Post) -> str {
 
 struct Report { seed: u64, post: Post, score: u64 }
 
+fn post_json(a: Reach, m: Post) -> str {
+    std.json.encode(Report { seed: a.seed, post: m, score: post_score(m) })
+}
+
 fn post_report(a: Reach, id: u64, script: str, mode: str) -> str fails { Invalid } {
     let tape = controls(script)?
     let m = run_post(a, id, tape.view_of())
-    if mode == "--json" { return std.json.encode(Report { seed: a.seed, post: m, score: post_score(m) }) }
+    if mode == "--json" { return post_json(a, m) }
     if mode != "" { fail Invalid { why: "choose --json for numeric delivery details" } }
     debrief(a, m)
 }

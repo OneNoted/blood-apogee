@@ -1,0 +1,98 @@
+namespace apogee
+
+test "redundant input collapses to one run and only actual flight frames enter the file" {
+    let b = pilot(reach(27), 0, "r20r30w780s170f260")?
+    assert b.tape.len() == 1232 && b.post.result == COMPLETE
+    assert keystrokes(b.tape.view_of()) == "r50w780s170f232"
+    let bytes = [0u8; 64]
+    let n = pack_flight(27, 0, b.tape.view_of(), mut bytes)
+    assert n == 24
+    let restored = load_flight(bytes[0..n])?
+    assert restored.a.seed == 27 && restored.post.craft.pad == 1
+    assert restored.post.craft.position.z == b.post.craft.position.z
+    assert post_score(restored.post) == post_score(b.post)
+}
+
+test "all supported chords survive a script round trip" {
+    let raw: Vec<u8> = []
+    for i in 0..256 {
+        if compatible(i.to_u8()) { raw.push(i.to_u8()) }
+    }
+    let script = keystrokes(raw.view_of())
+    let decoded = controls(script)?
+    assert decoded.len() == raw.len() && raw.len() == 36
+    for i in 0..raw.len() { assert raw[i] == decoded[i] }
+}
+
+test "the maximum seed, empty log and a partially flown return all resume" {
+    let bytes = [0u8; 64]
+    let b = pilot(reach(65535), 1, "")?
+    assert pack_flight(65535, 1, b.tape.view_of(), mut bytes) == 12
+    assert load_flight(bytes[0..12])?.a.seed == 65535
+    revise(mut b, "r50w780s170f260rd50")?
+    let n = pack_flight(b.a.seed, 1, b.tape.view_of(), mut bytes)
+    let resume = load_flight(bytes[0..n])?
+    revise(mut resume, "d51s40w780s170f260")?
+    assert resume.post.result == COMPLETE && resume.post.delivered == 2
+}
+
+test "undo removes the last chord, back removes an exact tick count and retry keeps the chart" {
+    let b = pilot(reach(28), 2, "r40dw32s25")?
+    revise(mut b, "undo")?
+    assert b.post.elapsed == 72 && b.tape.len() == 72
+    revise(mut b, "back 12")?
+    let c = pilot(reach(28), 2, "r40dw20")?
+    assert b.post.craft.heading == c.post.craft.heading && b.post.elapsed == 60
+    let result = try { revise(mut b, "back 61")?; 0u64 } catch { Invalid { why } => 1u64 }
+    assert result == 1 && b.tape.len() == 60
+    let bad = try { revise(mut b, "w1aa2")?; 0u64 } catch { Invalid { why } => 1u64 }
+    assert bad == 1 && b.post.elapsed == 60
+    revise(mut b, "retry")?
+    assert b.tape.len() == 0 && b.a.seed == 28 && b.post.job.id == 2
+}
+
+test "a damaged, ambiguous or oversized record never touches the destination" {
+    let tape = controls("w5x4")?
+    let bytes = [77u8; 64]
+    let dest = [93u8; 16]
+    assert pack_flight(27, 0, tape.view_of(), mut bytes) == 18
+    for i in 0..18 {
+        let copy = bytes
+        copy[i] ^= 1u8
+        assert !unpack_flight(copy[0..18], mut dest).ok
+    }
+    let corrupt = bytes
+    corrupt[12] = RISE | SINK
+    set_check(mut corrupt, 18)
+    assert !unpack_flight(corrupt[0..18], mut dest).ok
+    corrupt = bytes
+    corrupt[13] = 0u8
+    set_check(mut corrupt, 18)
+    assert !unpack_flight(corrupt[0..18], mut dest).ok
+    corrupt = bytes
+    corrupt[15] = DRIVE
+    set_check(mut corrupt, 18)
+    assert !unpack_flight(corrupt[0..18], mut dest).ok
+    assert !unpack_flight(bytes[0..17], mut dest).ok
+    let small = [5u8; 8]
+    assert !unpack_flight(bytes[0..18], mut small).ok && small[7] == 5u8
+    for i in 0..16 { assert dest[i] == 93u8 }
+}
+
+test "failed writes leave the caller buffer unmodified" {
+    let bytes = [77u8; 15]
+    assert pack_flight(65536, 0, b"", mut bytes) == 0
+    assert pack_flight(1, JOB_COUNT, b"", mut bytes) == 0
+    assert pack_flight(1, 0, [128u8].view_of(), mut bytes) == 0
+    assert pack_flight(1, 0, [DRIVE, SINK].view_of(), mut bytes) == 0
+    assert bytes[0] == 77u8 && bytes[14] == 77u8
+}
+
+test "a valid envelope that continues after a loss cannot become a save" {
+    let tape = controls("r50w350s150f650")?
+    let bytes = [0u8; 32]
+    let n = pack_flight(27, 0, tape.view_of(), mut bytes)
+    assert n == 24
+    let refused = try { let _ = load_flight(bytes[0..n])?; false } catch { Invalid { why } => true }
+    assert refused
+}

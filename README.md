@@ -53,6 +53,25 @@ The two short jobs run north and back with letter bags. **The winter lens** adds
 
 A complete contract earns 250 points per delivery, two per second left and a 100-point bonus for beating or matching the board time. Each landing adds up to 100 more. Half the landing score depends on distance from the centre, a quarter on ground speed and a quarter on sink rate. On chart 27 the example return flight earns 891 points.
 
+## Pause between moves
+
+```sh
+mise run run -- cockpit 27 0
+```
+
+At the prompt, try `r50`, then `w780`. Press Enter after each. At 68 m/s with just over 100 metres remaining, brake with `s170`. Use `f260` to descend. The clock stops while you consider the next move. Type `help` for the other controls, `tape` for your replay or `quit` to close the console.
+
+Use `undo` to remove the last continuous chord, `back 50` to rewind a second or `retry` to start over. These also work after a loss. Save any flight with `save ferry.apg`. Each save requires a new file name.
+
+```sh
+mise run run -- save inbound.apg 27 0 r50w780
+mise run run -- load inbound.apg --tape
+mise run run -- load inbound.apg s170f260
+mise run run -- resume inbound.apg
+```
+
+A flight log stores the chart, job and actual controls up to the last simulated tick. Loading recreates the flight from takeoff. The reader checks the version, lengths, chord combinations, checksum and ending. Both `load` and `resume` keep the original file intact.
+
 ## Use the terrain
 
 Call `reach(seed)` to build a region. A point has x east, y elevation, z south in metres. The CSV and pilot's directory print northing, the negative of z. The lake surface is at 24 metres. Valid x and z positions run from −2400 to 2400 inclusive.

@@ -10,6 +10,10 @@ fn number(text: str, high: u64) -> u64 fails { Invalid } {
 
 fn usage() -> str {
     let help = "APOGEE    /    Kitefall mountain post"
+    help.push("\n  apogee cockpit SEED JOB [SCRIPT]    pause between control sequences")
+    help.push("\n  apogee save FILE SEED JOB SCRIPT    write a new .apg flight log")
+    help.push("\n  apogee load FILE [SCRIPT|--json|--tape]    inspect a log or extend the flight")
+    help.push("\n  apogee resume FILE                return to the cockpit")
     help.push("\n  apogee jobs                       list available contracts")
     help.push("\n  apogee post SEED JOB SCRIPT [--json]    fly a timed delivery")
     help.push("\n  apogee fly SEED SCRIPT [--csv|--json]    fly the courier from Spar Quay")
@@ -25,12 +29,18 @@ fn usage() -> str {
     help
 }
 
-fn dispatch() -> str needs { std.sys.Env } fails { Invalid } {
+fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { Invalid, std.sys.IoError } {
     let cmd = std.sys.Env.arg(0) ?? "--help"
     if cmd == "--help" && std.sys.Env.arg(1) is std.Option.None { return usage() }
     if cmd == "jobs" && std.sys.Env.arg(1) is std.Option.None { return job_board() }
+    if cmd == "save" || cmd == "load" || cmd == "resume" { return disk_command(cmd)? }
     let seed = number(std.sys.Env.arg(1) ?? fail Invalid { why: usage() }, 65535)?
     let a = reach(seed)
+    if cmd == "cockpit" && std.sys.Env.arg(4) is std.Option.None {
+        let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
+        let b = pilot(a, id, std.sys.Env.arg(3) ?? "")?
+        return cockpit(mut b)?
+    }
     if cmd == "post" && std.sys.Env.arg(5) is std.Option.None {
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
         let log = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
@@ -63,11 +73,12 @@ fn dispatch() -> str needs { std.sys.Env } fails { Invalid } {
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.SystemStdio, std.sys.SystemEnv } {
+    provide { std.sys.SystemStdio, std.sys.SystemEnv, std.sys.SystemFs } {
         try {
             std.sys.Stdio.println(dispatch()?)
             0u8
         } catch {
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind"); 1u8 },
             Invalid { why } => { std.sys.Stdio.eprintln("apogee: $why"); 2u8 },
         }
     }

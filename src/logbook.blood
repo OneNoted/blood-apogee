@@ -1,0 +1,94 @@
+namespace apogee
+
+struct Logbook {
+    a: Reach,
+    post: Post,
+    tape: Vec<u8>,
+}
+
+fn keystrokes(tape: [u8]) -> str {
+    let out = ""
+    let i = 0u64
+    while i < tape.len() {
+        let end = run_end(tape, i)
+        let mask = tape[i]
+        if mask == 0u8 { out.push(".") }
+        if mask & DRIVE != 0u8 { out.push("w") }
+        if mask & BRAKE != 0u8 { out.push("s") }
+        if mask & REVERSE != 0u8 { out.push("x") }
+        if mask & LEFT != 0u8 { out.push("a") }
+        if mask & RIGHT != 0u8 { out.push("d") }
+        if mask & RISE != 0u8 { out.push("r") }
+        if mask & SINK != 0u8 { out.push("f") }
+        out.push("${end - i}")
+        i = end
+    }
+    out
+}
+
+fn logbook(a: Reach, id: u64, tape: [u8]) -> Logbook {
+    let m = run_post(a, id, tape)
+    let used: Vec<u8> = []
+    for i in 0..m.elapsed { used.push(tape[i]) }
+    Logbook { a: a, post: m, tape: used }
+}
+
+fn pilot(a: Reach, id: u64, script: str) -> Logbook fails { Invalid } {
+    let tape = controls(script)?
+    logbook(a, id, tape.view_of())
+}
+
+fn revise(mut b: Logbook, line: str) fails { Invalid } {
+    let n = b.tape.len()
+    if line == "undo" || line == "retry" || line.starts_with("back ") {
+        let end = 0u64
+        if line == "undo" {
+            if n == 0 { fail Invalid { why: "no flight to undo" } }
+            end = n - 1
+            while end > 0 && b.tape[end - 1] == b.tape[n - 1] { end -= 1 }
+        } else if line != "retry" {
+            end = n - number(line[5..line.len()], n)?
+        }
+        b = logbook(b.a, b.post.job.id, b.tape[0..end])
+        return
+    }
+    if b.post.result != ACTIVE { fail Invalid { why: "use undo or retry after a finished flight" } }
+    let extra = controls(line)?
+    let m = b.post
+    let cell = Cell {}
+    for i in 0..extra.len() {
+        post_tick(b.a, mut cell, mut m, extra[i])
+        b.tape.push(extra[i])
+        if m.result != ACTIVE { break }
+    }
+    b.post = m
+}
+
+fn load_flight(bytes: [u8]) -> Logbook fails { Invalid } {
+    let tape = [0u8; 18000]
+    let stamp = unpack_flight(bytes, mut tape)
+    if !stamp.ok { fail Invalid { why: "invalid or damaged Apogee flight" } }
+    let b = logbook(reach(stamp.seed), stamp.id, tape[0..stamp.count])
+    if b.post.elapsed != stamp.count { fail Invalid { why: "flight continues after its ending" } }
+    b
+}
+
+fn save(b: Logbook, path: str) needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let bytes = [0u8; 54012]
+    let n = pack_flight(b.a.seed, b.post.job.id, b.tape.view_of(), mut bytes)
+    if n == 0 { fail Invalid { why: "cannot save this tape" } }
+    let file = std.sys.Fs.open(path, .CreateNew)?
+    try { std.sys.Fs.write_all(file, bytes[0..n])? } catch {
+        error => { let _ = try std.sys.Fs.close(move file); fail error },
+    }
+    std.sys.Fs.close(move file)?
+}
+
+fn open_flight(path: str) -> Logbook needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let stat = std.sys.Fs.stat(path)?
+    if !(stat.kind is .File) || stat.len < HEADER || stat.len > MAX_FILE {
+        fail Invalid { why: "expected a regular Apogee flight file" }
+    }
+    let bytes = std.sys.Fs.read(path)?
+    load_flight(bytes.view_of())?
+}
