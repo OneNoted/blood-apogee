@@ -1,0 +1,54 @@
+namespace apogee
+
+pub copy struct Ground {
+    height: f64,
+    dx: f64 = 0.0,
+    dz: f64 = 0.0,
+    water: bool = false,
+}
+
+pub fn triangle(x: f64, z: f64, nw: f64, ne: f64, sw: f64, se: f64) -> Ground {
+    let dx = if x >= z { ne - nw } else { se - sw }
+    let dz = if x >= z { se - ne } else { sw - nw }
+    let y = nw + dx * x + dz * z
+    if y <= LAKE { return Ground { height: LAKE, water: true } }
+    Ground { height: y, dx: dx / GRID, dz: dz / GRID }
+}
+
+fn grid_index(t: f64) -> f64 { (t.clamp(-EDGE, EDGE) + EDGE) / GRID }
+
+pub fn surface(a: Reach, x: f64, z: f64) -> Ground {
+    let u = grid_index(x)
+    let v = grid_index(z)
+    let i = u.floor().to_u64().min(CELLS - 1)
+    let j = v.floor().to_u64().min(CELLS - 1)
+    triangle(u - i.to_f64(), v - j.to_f64(), node(a, i, j), node(a, i + 1, j),
+        node(a, i, j + 1), node(a, i + 1, j + 1))
+}
+
+pub copy struct Profile {
+    bearing: u64,
+    distance: u64,
+    highest: u64,
+    segments: u64,
+}
+
+pub fn sample_leg(a: Reach, p: Point, q: Point, t: f64) -> Ground {
+    surface(a, mix(p.x, q.x, t), mix(p.z, q.z, t))
+}
+
+pub fn transect(a: Reach, from: u64, to: u64) -> Profile {
+    let p = a.pads[from]
+    let q = a.pads[to]
+    let length = distance_xz(p, q)
+    let n = (length / 20.0).ceil().to_u64().max(1)
+    let highest = 0.0
+    for i in 0..(n + 1) {
+        let g = sample_leg(a, p, q, i.to_f64() / n.to_f64())
+        highest = highest.max(g.height)
+    }
+    Profile {
+        distance: (length + 0.5).floor().to_u64(), bearing: bearing(p, q),
+        highest: (highest - 0.000001).ceil().to_u64(), segments: n,
+    }
+}

@@ -1,0 +1,50 @@
+namespace apogee
+
+struct Invalid { why: str }
+
+fn number(text: str, high: u64) -> u64 fails { Invalid } {
+    let n = std.text.parse_u64(text) ?? fail Invalid { why: "expected a whole number, got '$text'" }
+    if n > high { fail Invalid { why: "$text outside 0..$high" } }
+    n
+}
+
+fn usage() -> str {
+    let help = "APOGEE    /    Kitefall mountain post"
+    help.push("\n  apogee map SEED                  print a relief chart")
+    help.push("\n  apogee pads SEED                 list names, locations and elevations")
+    help.push("\n  apogee profile SEED FROM TO      measure a straight crossing")
+    help.push("\n  apogee profile SEED FROM TO --csv    sample terrain every 20 m or less")
+    help.push("\nSEED is 0 to 65535. FROM and TO are different pad numbers from 0 to 5.")
+    help.push("\nTry profile 27 0 1 for the lake training route.")
+    help
+}
+
+fn dispatch() -> str needs { std.sys.Env } fails { Invalid } {
+    let cmd = std.sys.Env.arg(0) ?? "--help"
+    if cmd == "--help" && std.sys.Env.arg(1) is std.Option.None { return usage() }
+    let seed = number(std.sys.Env.arg(1) ?? fail Invalid { why: usage() }, 65535)?
+    let a = reach(seed)
+    if std.sys.Env.arg(2) is std.Option.None {
+        if cmd == "map" { return atlas(a) }
+        if cmd == "pads" { return directory(a) }
+    }
+    if cmd == "profile" && std.sys.Env.arg(5) is std.Option.None {
+        let from = number(std.sys.Env.arg(2) ?? "", PAD_COUNT - 1)?
+        let to = number(std.sys.Env.arg(3) ?? "", PAD_COUNT - 1)?
+        if from == to { fail Invalid { why: "choose two different pads" } }
+        if std.sys.Env.arg(4) is std.Option.None { return leg_report(a, from, to) }
+        if (std.sys.Env.arg(4) ?? "") == "--csv" { return profile_csv(a, from, to) }
+    }
+    fail Invalid { why: usage() }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemStdio, std.sys.SystemEnv } {
+        try {
+            std.sys.Stdio.println(dispatch()?)
+            0u8
+        } catch {
+            Invalid { why } => { std.sys.Stdio.eprintln("apogee: $why"); 2u8 },
+        }
+    }
+}

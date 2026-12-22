@@ -1,0 +1,91 @@
+namespace apogee
+
+pub fn station(id: u64) -> str {
+    match id {
+        0 => "Spar Quay",
+        1 => "Lark Island",
+        2 => "Blueglass",
+        3 => "Ash Crane",
+        4 => "Old Chime",
+        _ => "Rookstead",
+    }
+}
+
+fn district(id: u64) -> str {
+    match id {
+        0 => "Mail sheds",
+        1 => "Lake ferries",
+        2 => "Observatory",
+        3 => "Cinder quarry",
+        4 => "Weather bell",
+        _ => "Orchards",
+    }
+}
+
+fn mark(h: f64) -> str {
+    if h <= LAKE { return "~" }
+    if h < 120.0 { return "." }
+    if h < 220.0 { return ":" }
+    if h < 330.0 { return "+" }
+    if h < 460.0 { return "*" }
+    if h < 590.0 { return "^" }
+    "#"
+}
+
+pub fn atlas(a: Reach) -> str {
+    let out = "KITEFALL RANGE    /    chart ${a.seed}    /    north up    /    4.8 km"
+    for row in 0..31 {
+        out.push("\n")
+        for col in 0..61 {
+            let tile = ""
+            for id in 0..PAD_COUNT {
+                let p = a.pads[id]
+                let u = (grid_index(p.x) + 1.0).floor().to_u64() / 2
+                let v = (grid_index(p.z) + 2.0).floor().to_u64() / 4
+                if u == col && v == row { tile = "$id"; break }
+            }
+            if tile.len() == 0 { tile = mark(node(a, 2 * col, 4 * row)) }
+            out.push(tile)
+        }
+    }
+    out.push("\n~ lake   . : shore   + * upland   ^ # peaks   0–5 landing pads")
+    out
+}
+
+pub fn directory(a: Reach) -> str {
+    let out = "Kitefall ${a.seed}    /    east, north, elevation in metres"
+    for id in 0..PAD_COUNT {
+        let p = a.pads[id]
+        let north = -p.z
+        out.push("\n$id  ${station(id)}    ${p.x.to_i64()}, ${north.to_i64()}, ${p.y.to_i64()}    ${district(id)}")
+    }
+    out
+}
+
+fn profile_csv(a: Reach, from: u64, to: u64) -> str {
+    let p = a.pads[from]
+    let q = a.pads[to]
+    let route = transect(a, from, to)
+    let out = "metres,east,north,height,water"
+    for i in 0..(route.segments + 1) {
+        let t = i.to_f64() / route.segments.to_f64()
+        let d = t * distance_xz(p, q)
+        let x = mix(p.x, q.x, t)
+        let north = -mix(p.z, q.z, t)
+        let g = sample_leg(a, p, q, t)
+        out.push("\n${d.round().to_u64()},${x.round().to_i64()},${north.round().to_i64()},${g.height.round().to_u64()},${g.water}")
+    }
+    out
+}
+
+fn leg_report(a: Reach, from: u64, to: u64) -> str {
+    let route = transect(a, from, to)
+    let out = "${station(from)} to ${station(to)}    /    chart ${a.seed}"
+    out.push("\n${route.distance} m on bearing ${route.bearing} degrees")
+    out.push("\nHighest sample ${route.highest} m   /   ${route.segments + 1} samples   /   ~ lake")
+    out.push("\n")
+    for i in 0..61 {
+        out.push(mark(sample_leg(a, a.pads[from], a.pads[to], i.to_f64() / 60.0).height))
+    }
+    out
+}

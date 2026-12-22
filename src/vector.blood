@@ -1,0 +1,31 @@
+namespace apogee
+
+const PI: f64 = 3.141592653589793
+
+pub copy struct Point {
+    x: f64 = 0.0,
+    y: f64 = 0.0,
+    z: f64 = 0.0,
+}
+
+pub fn xyz(x: f64, y: f64, z: f64) -> Point { Point { x: x, y: y, z: z } }
+
+fn square(x: f64) -> f64 { x * x }
+
+pub fn distance_xz(a: Point, b: Point) -> f64 {
+    (square(a.x - b.x) + square(a.z - b.z)).sqrt()
+}
+
+pub fn mix(a: f64, b: f64, t: f64) -> f64 { a + (b - a) * t }
+
+fn smooth(t: f64) -> f64 {
+    let v = t.clamp(0.0, 1.0)
+    v * v * (3.0 - 2.0 * v)
+}
+
+fn fade(low: f64, high: f64, value: f64) -> f64 { smooth((value - low) / (high - low)) }
+
+pub fn bearing(from: Point, to: Point) -> u64 {
+    let angle = (to.x - from.x).atan2(from.z - to.z)
+    (360.5 + angle * 180.0 / PI).floor().to_u64() % 360
+}
