@@ -1,0 +1,43 @@
+namespace apogee
+
+fn fourcc(mut out: [u8], at: u64, letters: [u8]) {
+    for k in 0..4 { out[at + k] = letters[k] }
+}
+
+fn little_word(mut out: [u8], at: u64, n: u64) {
+    write_pair(mut out, at, n % 65536)
+    write_pair(mut out, at + 2, n / 65536)
+}
+
+fn wave_header(count: u64, mut out: [u8]) {
+    fourcc(mut out, 0, b"RIFF")
+    little_word(mut out, 4, 36 + count * 2)
+    fourcc(mut out, 8, b"WAVE")
+    fourcc(mut out, 12, b"fmt ")
+    little_word(mut out, 16, 16)
+    write_pair(mut out, 20, 1)
+    write_pair(mut out, 22, 1)
+    little_word(mut out, 24, SAMPLE_RATE)
+    little_word(mut out, 28, SAMPLE_RATE * 2)
+    write_pair(mut out, 32, 2)
+    write_pair(mut out, 34, 16)
+    fourcc(mut out, 36, b"data")
+    little_word(mut out, 40, count * 2)
+}
+
+fn signed_sample(value: f64) -> u64 {
+    ((value.clamp(-1.0, 1.0) * 32767.0).round() + 65536.0).to_u64() % 65536
+}
+
+fn write_voice(id: u64, path: str) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let count = voice_frames(id.to_u32()).to_u64()
+    if count == 0 { fail Invalid { why: "choose a voice from 1 to 17" } }
+    let bytes = [0u8; 96044]
+    wave_header(count, mut bytes)
+    for i in 0..count {
+        let v = voice_sample(id, i).to_f32()
+        write_pair(mut bytes, 44 + i * 2, signed_sample(v.to_f64()))
+    }
+    write_new(path, bytes[0..(44 + count * 2)])?
+    "Saved $count mono samples at $SAMPLE_RATE Hz to $path"
+}

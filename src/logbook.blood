@@ -82,8 +82,12 @@ fn save(b: Logbook, path: str) needs { std.sys.Fs } fails { Invalid, std.sys.IoE
     let bytes = [0u8; 54012]
     let n = pack_flight(b.a.seed, b.post.job.id, b.tape.view_of(), mut bytes)
     if n == 0 { fail Invalid { why: "cannot save this tape" } }
+    write_new(path, bytes[0..n])?
+}
+
+fn write_new(path: str, data: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
     let file = std.sys.Fs.open(path, .CreateNew)?
-    try { std.sys.Fs.write_all(file, bytes[0..n])? } catch {
+    try { std.sys.Fs.write_all(file, data)? } catch {
         error => { let _ = try std.sys.Fs.close(move file); fail error },
     }
     std.sys.Fs.close(move file)?

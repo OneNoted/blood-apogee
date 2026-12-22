@@ -22,6 +22,7 @@ fn usage() -> str {
     help.push("\n  apogee director SEED JOB [--tape|--json]    fly a demonstration")
     help.push("\n  apogee race SEED JOB PILOT RIVAL [--json]    compare a script, @FILE or director")
     help.push("\n  apogee radio SEED JOB SCRIPT [--json]    list timed flight calls and final sound levels")
+    help.push("\n  apogee voice ID FILE               export sound 1 to 17 as mono PCM WAV")
     help.push("\n  apogee stamps SEED JOB SCRIPT [--json]    score optional precision rings")
     help.push("\n  apogee post SEED JOB SCRIPT [--json]    fly a timed delivery")
     help.push("\n  apogee fly SEED SCRIPT [--csv|--json]    fly the courier from Spar Quay")
@@ -49,6 +50,10 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
     if cmd == "jobs" && std.sys.Env.arg(1) is std.Option.None { return job_board() }
     if cmd == "bulletin" && std.sys.Env.arg(1) is std.Option.None { return std.json.encode(bulletin()) }
     if cmd == "save" || cmd == "load" || cmd == "resume" { return disk_command(cmd)? }
+    if cmd == "voice" && std.sys.Env.arg(3) is std.Option.None {
+        let id = number(std.sys.Env.arg(1) ?? "", READY_CUE)?
+        return write_voice(id, std.sys.Env.arg(2) ?? fail Invalid { why: usage() })?
+    }
     let seed = number(std.sys.Env.arg(1) ?? fail Invalid { why: usage() }, 65535)?
     let a = reach(seed)
     if cmd == "wind" && std.sys.Env.arg(7) is std.Option.None { return wind_command(a)? }

@@ -1,0 +1,73 @@
+namespace apogee
+
+fn tine(t: f64, hz: f64, span: f64) -> f64 {
+    if t <= 0.0 || t >= span { return 0.0 }
+    let tail = square(1.0 - t / span)
+    let strike = 0.44 * harmonic(t, hz) + 0.13 * tail * harmonic(t, hz * 2.013) +
+                 0.065 * tail * tail * harmonic(t, hz * 3.78)
+    fade(0.0, 0.007, t) * tail * strike
+}
+
+fn handover(t: f64, gold: bool) -> f64 {
+    let a = tine(t, 293.665, 0.42) + tine(t - 0.125, 440.0, 0.46)
+    let b = tine(t - 0.250, 587.33, 0.62) + tine(t - 0.415, 739.99, 0.66)
+    let c = if gold { tine(t - 0.55, 880.0, 0.72) + tine(t - 0.69, 1174.66, 0.77) } else { 0.0 }
+    0.64 * (a + b + c)
+}
+
+fn rough_end(at: u64, t: f64, water: bool) -> f64 {
+    let tail = square(1.0 - t / 0.75)
+    let impact = 0.44 * harmonic(t, 101.0 - 57.0 * t) + 0.26 * texture(at, 9, 817)
+    let splash = 0.40 * texture(at, 27, 194) + 0.22 * texture(at, 5, 419) + 0.16 * texture(at, 2, 869)
+    let body = if water { splash } else { impact }
+    fade(0.0, 0.006, t) * tail * body
+}
+
+fn call_sample(voice: u64, at: u64) -> f64 {
+    let t = at.to_f64() / SAMPLE_RATE.to_f64()
+    match voice {
+        LIFT_CUE => tine(t, 220.0, 0.34) + 0.8 * tine(t - 0.13, 329.628, 0.44),
+        RING_CUE => tine(t, 659.255, 0.52),
+        CENTRE_CUE => tine(t, 659.255, 0.48) + 0.7 * tine(t - 0.09, 987.767, 0.62),
+        MISS_CUE => 0.68 * tine(t, 246.94, 0.20) + 0.72 * tine(t - 0.09, 184.997, 0.35),
+        STOP_CUE => tine(t, 293.665, 0.46) + 0.8 * tine(t - 0.20, 440.0, 0.48),
+        DONE_CUE => handover(t, false),
+        GOLD_CUE => handover(t, true),
+        IMPACT_CUE => rough_end(at, t, false),
+        SPLASH_CUE => rough_end(at, t, true),
+        LIMIT_CUE => tine(t, 246.94, 0.36) + 0.9 * tine(t - 0.20, 146.83, 0.48),
+        WARN_CUE => tine(t, 493.88, 0.19) + tine(t - 0.28, 493.88, 0.19),
+        READY_CUE => tine(t, 440.0, 0.25) + tine(t - 0.16, 587.33, 0.34),
+        _ => 0.0,
+    }
+}
+
+@export
+pub fn sample_rate() -> u32 { SAMPLE_RATE.to_u32() }
+
+@export
+pub fn voice_frames(id: u32) -> u32 {
+    let voice = id.to_u64()
+    if voice == 0 || voice > READY_CUE { return 0u32 }
+    if voice <= HUM_VOICE { return LOOP_SIZE.to_u32() }
+    if voice == DONE_CUE || voice == GOLD_CUE { return (SAMPLE_RATE * 3 / 2).to_u32() }
+    (SAMPLE_RATE * 3 / 4).to_u32()
+}
+
+fn voice_sample(voice: u64, at: u64) -> f64 {
+    if voice <= HUM_VOICE { return loop_sample(voice, at) }
+    call_sample(voice, at)
+}
+
+@export
+pub fn voice_pcm(id: u32, start: u32, mut out: [f32]) -> u32 {
+    let length = voice_frames(id)
+    if length == 0u32 || start > length { return BAD_RANGE }
+    if out.len() > (length - start).to_u64() { return BAD_BUFFER }
+    let voice = id.to_u64()
+    for i in 0..out.len() {
+        let at = start.to_u64() + i
+        out[i] = voice_sample(voice, at).to_f32()
+    }
+    API_OK
+}

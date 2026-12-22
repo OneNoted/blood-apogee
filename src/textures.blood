@@ -1,0 +1,66 @@
+namespace apogee
+
+const SAMPLE_RATE: u64 = 24000
+const LOOP_SIZE: u64 = SAMPLE_RATE * 2
+
+fn harmonic(t: f64, hz: f64) -> f64 { (t * hz * 2.0 * PI).sin() }
+
+fn grit(i: u64, salt: u64) -> f64 {
+    let v = field_id(salt, i, 317)
+    field_id(v, i, salt).to_f64() / 32760.0 - 1.0
+}
+
+fn texture(at: u64, stride: u64, salt: u64) -> f64 {
+    let n = LOOP_SIZE / stride
+    let i = at / stride
+    let f = (at % stride).to_f64() / stride.to_f64()
+    mix(grit(i % n, salt), grit((i + 1) % n, salt), smooth(f))
+}
+
+fn impeller_sound(t: f64) -> f64 {
+    let blade = 2.0 * PI * t * 84.0 + 0.075 * harmonic(t, 3.0) + 0.025 * harmonic(t, 32.0)
+    let motor = 0.16 * harmonic(t, 42.0) + 0.05 * harmonic(t, 1092.0)
+    let fan = 0.33 * blade.sin() + 0.18 * (blade * 2.0).sin() + 0.09 * (blade * 3.0).sin()
+    let chop = 0.88 + 0.08 * harmonic(t, 21.0) + 0.04 * harmonic(t, 1.5)
+    (motor + fan) * chop
+}
+
+fn gust_sound(at: u64) -> f64 {
+    let flow = 0.37 * texture(at, 120, 71) + 0.20 * texture(at, 40, 523)
+    let hiss = 0.12 * texture(at, 16, 97) + 0.07 * texture(at, 4, 275)
+    flow + hiss
+}
+
+fn wash_sound(at: u64, t: f64) -> f64 {
+    let buffeting = 0.46 * texture(at, 240, 585) + 0.20 * texture(at, 30, 213)
+    (0.72 + 0.28 * harmonic(t, 21.0)) * buffeting
+}
+
+fn shower_sound(at: u64) -> f64 {
+    let grain = at / 240
+    let x = (at % 240).to_f64() / 240.0
+    let pick = grit(grain, 514)
+    let envelope = fade(0.0, 0.06, x) * square(1.0 - x)
+    let drop = pick * pick * envelope * harmonic(x, 15.0 + 5.0 * pick)
+    0.11 * grit(at, 118) + 0.18 * texture(at, 6, 444) + 0.51 * drop
+}
+
+fn charger_sound(t: f64) -> f64 {
+    let hum = 0.23 * harmonic(t, 120.0) + 0.09 * harmonic(t, 240.0)
+    let phase = t * 2.0 - (t * 2.0).floor()
+    let tick = fade(0.0, 0.02, phase) * square(1.0 - phase)
+    hum + 0.28 * tick * harmonic(t, 660.0)
+}
+
+fn loop_sample(voice: u64, at: u64) -> f64 {
+    let n = at % LOOP_SIZE
+    let t = n.to_f64() / SAMPLE_RATE.to_f64()
+    match voice {
+        FAN_VOICE => impeller_sound(t),
+        RUSH_VOICE => gust_sound(n),
+        WASH_VOICE => wash_sound(n, t),
+        RAIN_VOICE => shower_sound(n),
+        HUM_VOICE => charger_sound(t),
+        _ => 0.0,
+    }
+}

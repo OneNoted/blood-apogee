@@ -202,3 +202,19 @@ Use `sound_panel(row, 80, book, 170, since, mask, out, sound_words())` to sample
 The first of 26 doubles is a cue number or zero for no call. A reading gives one call. An ending takes priority over a delivery, then a deadline warning, the last ring and takeoff. To collect every call over a long replay, read once per tick or use `radio --json` with the same tape.
 
 Slot 1 gives the layer count. Each of six channels occupies four doubles from slot 2 onward, in the order voice number, linear gain, playback rate, stereo pan. A negative pan favours the left. The two fan channels share a waveform but turn at slightly different rates. The other four carry relative airflow, downwash near the ground, rainfall and a charging hum. Ramp changes at playback to keep rotor phase continuous.
+
+## Sound bank
+
+Use `sample_rate()` and `voice_frames(id)` to allocate one mono buffer per voice. A zero length means an unknown voice. `voice_pcm(id, start, out, length)` writes 32-bit samples from any offset, with no phase state. Length counts samples. An out-of-range start or ID returns error 1. A slice crossing the end returns error 2 and leaves the buffer intact. Play or loop the full buffer at its own rate, currently 24,000 Hz.
+
+| Voice | Sound |
+| --- | --- |
+| 1–5 | Impeller, airflow, near-ground wash, shower, charger |
+| 6 | First climb |
+| 7–9 | Ordinary stamp, centre stamp of 95 points or more, missed ring |
+| 10–12 | Intermediate delivery, final delivery, Gold finish |
+| 13–15 | Impact, water strike, range or time limit or stranded aircraft |
+| 16 | Ten seconds remaining |
+| 17 | Radio ready |
+
+Voices 1–5 are periodic. Start them once and ramp their playback rates and gains from the mix. Treat the other voices as single shots. The separate native `voice ID FILE` command emits the same samples as signed 16-bit little-endian PCM using the range −32767 to 32767.

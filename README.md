@@ -136,6 +136,8 @@ mise run run -- radio 27 6 r105w140 --json
 
 The first command lists a climb, three centre stamps and a Gold finish. The second reports the flight events and six mixer channels during a squall. Radio times count the simulation tick where a cue becomes available, up to 20 ms after the exact ring crossing. Use `mise run test-radio` to compare the native event log with a sequence of live WebAssembly readings.
 
+Export a single sound with `mise run run -- voice 8 centre.wav`. Choose a new filename. The result is a mono 24 kHz, 16-bit RIFF/WAVE file. The two-second loops are the fan (1), airflow (2), downwash (3), rain (4) and charging hum (5). Voices 6 to 17 are [radio calls](docs/wasm.md#sound-bank). Run `mise run test-voices` to check their spectra, chunk boundaries and WAV output.
+
 ## Read the wind along a route
 
 ```sh
