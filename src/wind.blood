@@ -1,0 +1,100 @@
+namespace apogee
+
+const STILL: u64 = 0
+const CROSSWIND: u64 = 1
+const FLURRY: u64 = 2
+const SUNSET: u64 = 3
+
+pub copy struct Wind {
+    flow: Point = Point {},
+    speed: f64 = 0.0,
+    bearing: u64 = 0,
+    strength: f64 = 0.0,
+    exposure: f64 = 0.0,
+    haze: f64 = 0.0,
+    snow: f64 = 0.0,
+    rain: f64 = 0.0,
+    dusk: f64 = 0.0,
+    floor: f64,
+}
+
+pub fn wind_profile(seed: u64, sky: u64, tick: u64, p: Point, floor: f64) -> Wind {
+    let wind = Wind { floor: floor }
+    if sky == STILL { return wind }
+    let time = DT * tick.to_f64()
+    let origin = 2.0 * PI * (field_id(seed, sky, 359) % 4096).to_f64() / 4096.0
+    let valley = time * 0.24 + origin + 0.0032 * p.x - 0.0019 * p.z
+    let wave = time * 0.73 - origin + 0.012 * p.y + 0.0045 * p.z
+    let front = (time * 0.091 + 0.0025 * p.z + origin * 1.5).sin()
+    let gust = 0.5 + 0.24 * valley.sin() + 0.16 * wave.cos() + 0.10 * front
+    let rise = 0.68 * (wave * 1.45).sin() + 0.32 * (valley * 0.8).cos()
+    let turn = 0.22 * valley.cos() + 0.13 * wave.sin()
+    let intensity = if sky == CROSSWIND { 0.42 } else if sky == FLURRY { 0.72 } else { 1.0 }
+    let height = p.y - floor
+    let vertical = fade(4.0, 40.0, height) * intensity * 3.8 * rise
+    wind.strength = gust
+    wind.exposure = fade(1.0, 29.0, height) * (0.82 + 0.18 * fade(100.0, 510.0, p.y))
+    let heading = if sky == CROSSWIND { PI * 0.5 } else if sky == FLURRY { PI * 1.26 } else { PI * 0.73 }
+    let angle = heading + turn * (intensity + 0.65)
+    let speed = (4.0 + intensity * (8.0 + 13.0 * gust)) * wind.exposure
+    wind.speed = speed
+    wind.flow = xyz(speed * angle.sin(), vertical, -speed * angle.cos())
+    if speed > 0.0 { wind.bearing = bearing(Point {}, wind.flow) }
+    if sky == FLURRY {
+        wind.haze = 0.46 + 0.28 * gust
+        wind.snow = 0.32 + 0.42 * gust + 0.26 * fade(115.0, 340.0, p.y)
+    } else if sky == SUNSET {
+        wind.haze = 0.14 + 0.54 * gust
+        wind.dusk = 0.27 + 0.64 * fade(0.0, 150.0, time)
+        wind.rain = 0.34 + 0.39 * gust + 0.26 * front
+    }
+    wind
+}
+
+pub fn wind_at(a: Reach, sky: u64, tick: u64, p: Point) -> Wind {
+    wind_profile(a.seed, sky, tick, p, surface(a, p.x, p.z).height)
+}
+
+fn weather_air(a: Reach, mut cell: Cell, sky: u64, tick: u64, load: f64, p: Point) -> Air {
+    if sky == STILL { return Air { load: load } }
+    let g = ground_at(a, mut cell, p.x, p.z)
+    let wind = wind_profile(a.seed, sky, tick, p, g.height)
+    Air { flow: wind.flow, load: load }
+}
+
+pub fn drift(a: Reach, sky: u64, tape: [u8]) -> Craft {
+    let c = at_pad(a, 0)
+    let cell = Cell {}
+    for i in 0..tape.len() {
+        let local = weather_air(a, mut cell, sky, i, 0.0, c.position)
+        step(a, mut cell, mut c, sticks(tape[i]), local)
+        if c.state > FLYING { break }
+    }
+    c
+}
+
+fn write_wind(wind: Wind, mut out: [f64]) {
+    out[0] = wind.flow.x
+    out[1] = wind.flow.y
+    out[2] = wind.flow.z
+    out[3] = wind.speed
+    out[4] = wind.bearing.to_f64()
+    out[5] = wind.strength
+    out[6] = wind.exposure
+    out[7] = wind.haze
+    out[8] = wind.snow
+    out[9] = wind.rain
+    out[10] = wind.dusk
+    out[11] = wind.floor
+}
+
+@export
+pub fn sample_air(seed: u32, sky: u32, tick: u32, x: f64, y: f64, z: f64, mut out: [f64]) -> u32 {
+    if out.len() < 12 { return BAD_BUFFER }
+    if seed > 65535u32 || sky.to_u64() > SUNSET || tick.to_u64() > MAX_TICKS { return BAD_RANGE }
+    if !in_bounds(x, z) || !y.is_finite() || y < LAKE || y > ROOF { return BAD_RANGE }
+    let wind = wind_at(reach(seed.to_u64()), sky.to_u64(), tick.to_u64(), xyz(x, y, z))
+    if wind.floor > y + 0.00001 { return BAD_RANGE }
+    write_wind(wind, mut out)
+    API_OK
+}

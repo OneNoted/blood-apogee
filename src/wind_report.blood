@@ -1,0 +1,39 @@
+namespace apogee
+
+pub fn weather_name(sky: u64) -> str {
+    match sky {
+        STILL => "Clear",
+        CROSSWIND => "Crosswind",
+        FLURRY => "Snow flurries",
+        _ => "Evening squall",
+    }
+}
+
+fn wind_report(a: Reach, sky: u64, pad: u64, seconds: u64, height: u64, mode: str) -> str fails { Invalid } {
+    let p = above(a.pads[pad], height.to_f64())
+    if p.y > ROOF { fail Invalid { why: "forecast above the 1100 metre ceiling" } }
+    let wind = wind_at(a, sky, seconds * HZ, p)
+    if mode == "--json" { return std.json.encode(wind) }
+    if mode != "" { fail Invalid { why: "expected wind SEED SKY FIELD SECONDS HEIGHT [--json]" } }
+    let line = "${weather_name(sky)} at ${station(pad)}   +${seconds} s   $height m over field"
+    line.push("\nSpeed ${wind.speed.round().to_u64()} m/s toward ${wind.bearing} degrees")
+    line.push("   Vertical ${wind.flow.y.round().to_i64()} m/s")
+    line
+}
+
+fn wind_command(a: Reach) -> str needs { std.sys.Env } fails { Invalid } {
+    let sky = number(std.sys.Env.arg(2) ?? "", SUNSET)?
+    let field = number(std.sys.Env.arg(3) ?? "", PAD_COUNT - 1)?
+    let seconds = number(std.sys.Env.arg(4) ?? "", MAX_TICKS / HZ)?
+    let height = number(std.sys.Env.arg(5) ?? "", ROOF.to_u64())?
+    wind_report(a, sky, field, seconds, height, std.sys.Env.arg(6) ?? "")
+}
+
+fn practice(a: Reach, sky: u64, script: str, mode: str) -> str fails { Invalid } {
+    let tape = controls(script)?
+    if mode == "--csv" { return flight_trace(a, sky, tape.view_of(), true) }
+    let c = drift(a, sky, tape.view_of())
+    if mode == "--json" { return std.json.encode(c) }
+    if mode != "" { fail Invalid { why: "choose --csv or --json for wind practice telemetry" } }
+    "${weather_name(sky)}\n${instruments(a, c)}"
+}

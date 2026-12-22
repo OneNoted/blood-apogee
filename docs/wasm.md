@@ -134,3 +134,9 @@ Draw a circle centred on the destination. Positive x points right and positive z
 `waymarks(row, count, seconds, path, ptr, mark_words())` draws a sweeping ring and a marker above the current target. The floating marker disappears in the last 105 metres. Set path to 1 to add chevrons along the planned corridor from the previous scheduled stop. Set it to 0 for the target alone. The function returns zero for finished flights and bad requests. These landmarks describe the filed route, which stays put when a pilot detours. `flight_path` still computes from the actual position.
 
 `mise run test-scene` projects the courier at 720 preview camera positions and follows a five-stop route through the moving beacons.
+
+## Sample moving air
+
+`sample_air(seed, sky, tick, x, y, z, output, 12)` returns a local reading at a world position. Use a sky from 0 to 3, a tick from 0 to 18,000 and a position between ground and ceiling. The 12 doubles give the velocity x, y, z in m/s, horizontal speed, bearing toward motion, gust strength, exposure, haze, snow, rain, dusk and the ground height. Factors from strength through dusk lie between 0 and 1.
+
+The practice CSV appends the three wind velocity components applied during each step. The initial row reports zero. The craft senses the air at the start of the step, then updates its velocity and sweeps a movement segment. The brake damps horizontal ground velocity. `mise run test-wind` checks the force balance from the reported controls and verifies the last partial step of seven hill strikes.

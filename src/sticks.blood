@@ -79,11 +79,5 @@ pub fn controls(script: str) -> Vec<u8> fails { Invalid } {
 }
 
 pub fn follow(a: Reach, tape: [u8]) -> Craft {
-    let c = at_pad(a, 0)
-    let cell = Cell {}
-    for i in 0..tape.len() {
-        step(a, mut cell, mut c, sticks(tape[i]), Air {})
-        if c.state > FLYING { break }
-    }
-    c
+    drift(a, STILL, tape)
 }

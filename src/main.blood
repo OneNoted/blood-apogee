@@ -21,6 +21,9 @@ fn usage() -> str {
     help.push("\n  apogee director SEED JOB [--tape|--json]    fly a demonstration")
     help.push("\n  apogee post SEED JOB SCRIPT [--json]    fly a timed delivery")
     help.push("\n  apogee fly SEED SCRIPT [--csv|--json]    fly the courier from Spar Quay")
+    help.push("\n  apogee wind SEED SKY FIELD SECONDS HEIGHT [--json]    wind at metres over pad")
+    help.push("\n  apogee practice SEED SKY SCRIPT [--csv|--json]    train with wind")
+    help.push("\nSKY 0 clear, 1 crosswind, 2 snow flurries, 3 evening squall.")
     help.push("\nControl chords use w thrust, s brake, a/d turn, r rise, f descend, x reverse and . coast.")
     help.push("\nAdd a tick count to each chord. At 50 Hz, r50wr100s75 climbs, accelerates and brakes.")
     help.push("\n  apogee mesh SEED                 export a Wavefront OBJ chart")
@@ -44,6 +47,11 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
     if cmd == "save" || cmd == "load" || cmd == "resume" { return disk_command(cmd)? }
     let seed = number(std.sys.Env.arg(1) ?? fail Invalid { why: usage() }, 65535)?
     let a = reach(seed)
+    if cmd == "wind" && std.sys.Env.arg(7) is std.Option.None { return wind_command(a)? }
+    if cmd == "practice" && std.sys.Env.arg(5) is std.Option.None {
+        let sky = number(std.sys.Env.arg(2) ?? "", SUNSET)?
+        return practice(a, sky, std.sys.Env.arg(3) ?? fail Invalid { why: usage() }, std.sys.Env.arg(4) ?? "")?
+    }
     if cmd == "probe" && std.sys.Env.arg(8) is std.Option.None {
         let p = probe_point(2)?
         let q = probe_point(5)?

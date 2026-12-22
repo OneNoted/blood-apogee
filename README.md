@@ -62,6 +62,18 @@ Raise the collective before trying to move. The flight computer holds altitude i
 
 Use `--json` for the final craft state or `--csv` for every frame through first impact. In CSV the `frame` column counts all commands, including time spent parked. The craft counts active flight ticks. Angles are in radians clockwise from north for heading, right bank positive and nose down positive. The engine tracks a point at skid height. The console uses calm air and an empty hold.
 
+## Practise in moving air
+
+```sh
+mise run run -- wind 27 3 4 120 90
+mise run run -- practice 27 1 r130.250
+mise run run -- practice 27 1 r130s250 --csv
+```
+
+The first command reports the evening squall at Old Chime, two minutes in and 90 metres above the field. Read wind directions as the bearing the air is moving **toward**. Sky 0 is clear, 1 has a crosswind from the west, 2 brings snow flurries and 3 brings an evening squall.
+
+Take off into the crosswind on chart 27. After climbing for 130 ticks and releasing the controls for another 250, the courier is 52 metres east of its pad. Repeat with the brake held to keep it near the quay. Wind varies with height, location and time. The ground shelters the last few metres of descent. Practice flights carry an empty hold.
+
 ## Take a contract
 
 ```sh

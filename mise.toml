@@ -61,3 +61,7 @@ run = "node tools/game.mjs"
 [tasks.test-game]
 depends = ["game"]
 run = "node tools/game_checks.mjs"
+
+[tasks.test-wind]
+depends = ["wasm"]
+run = "node tools/wind_checks.mjs"

@@ -37,13 +37,21 @@ fn telemeter(c: Craft, input: u8, frame: u64) -> str {
 }
 
 fn telegraph(a: Reach, tape: [u8]) -> str {
+    flight_trace(a, STILL, tape, false)
+}
+
+fn flight_trace(a: Reach, sky: u64, tape: [u8], show_wind: bool) -> str {
     let c = at_pad(a, 0)
     let cell = Cell {}
     let out = "frame,input,state,pad,x,y,z,vx,vy,vz,heading,roll,pitch,yaw_rate,collective,battery,metres"
+    if show_wind { out.push(",wind_x,wind_y,wind_z") }
     out.push(telemeter(c, 0u8, 0))
+    if show_wind { out.push(",0,0,0") }
     for i in 0..tape.len() {
-        step(a, mut cell, mut c, sticks(tape[i]), Air {})
+        let local = weather_air(a, mut cell, sky, i, 0.0, c.position)
+        step(a, mut cell, mut c, sticks(tape[i]), local)
         out.push(telemeter(c, tape[i], i + 1))
+        if show_wind { out.push(",${local.flow.x},${local.flow.y},${local.flow.z}") }
         if c.state > FLYING { break }
     }
     out
