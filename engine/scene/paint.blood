@@ -1,0 +1,18 @@
+namespace apogee
+
+pub const CORAL: u32 = 0xF04C24
+pub const SAFFRON: u32 = 0xFFAB26
+pub const PARCHMENT: u32 = 0xFFF0C3
+pub const INK: u32 = 0x172C3C
+pub const PETROL: u32 = 0x1B5261
+pub const BRASS: u32 = 0xC08842
+pub const METAL: u32 = 0x98ADB2
+
+pub fn blend(a: u32, b: u32, amount: f64) -> u32 {
+    let t = amount.clamp(0.0, 1.0)
+    channel(a, b, 16, t) << 16 | channel(a, b, 8, t) << 8 | channel(a, b, 0, t)
+}
+
+priv fn channel(a: u32, b: u32, shift: u32, t: f64) -> u32 {
+    (mix((a >> shift & 255).to_f64(), (b >> shift & 255).to_f64(), t) + 0.5).to_u32()
+}

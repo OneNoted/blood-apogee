@@ -1,0 +1,61 @@
+namespace apogee
+
+@derive(Copy, Eq, std.Json)
+pub struct Ground {
+    pub bed: f64
+    pub slope_east: f64 = 0.0
+    pub slope_south: f64 = 0.0
+}
+
+pub fn Ground.is_water(ground: Ground) -> bool { ground.bed <= LAKE }
+
+pub fn Ground.height(ground: Ground) -> f64 { ground.bed.max(LAKE) }
+
+@derive(Copy)
+pub struct Tile {
+    i: u64
+    j: u64
+    nw: f64
+    ne: f64
+    sw: f64
+    se: f64
+}
+
+pub fn Tile.ground(tile: Tile, x: f64, z: f64) -> Ground {
+    let east = if x >= z { tile.ne - tile.nw } else { tile.se - tile.sw }
+    let south = if x >= z { tile.se - tile.ne } else { tile.sw - tile.nw }
+    let bed = tile.nw + east * x + south * z
+    if bed <= LAKE { return Ground { bed } }
+    Ground { bed, slope_east: east / TILE, slope_south: south / TILE }
+}
+
+pub fn Chart.tile(chart: Chart, i: u64, j: u64) -> Tile {
+    Tile {
+        i, j,
+        nw: chart.height(i, j), ne: chart.height(i + 1, j),
+        sw: chart.height(i, j + 1), se: chart.height(i + 1, j + 1),
+    }
+}
+
+pub fn Chart.ground(chart: Chart, x: f64, z: f64) -> Ground {
+    let (i, j) = (tile_index(x), tile_index(z))
+    chart.tile(i, j).ground(grid_position(x) - i.to_f64(), grid_position(z) - j.to_f64())
+}
+
+pub struct Terrain {
+    pub chart: Chart
+    tile: Tile
+}
+
+pub fn Terrain.new(move chart: Chart) -> Terrain {
+    let tile = chart.tile(0, 0)
+    Terrain { chart, tile }
+}
+
+pub fn Terrain.ground(mut terrain: Terrain, x: f64, z: f64) -> Ground {
+    let (i, j) = (tile_index(x), tile_index(z))
+    if terrain.tile.i != i || terrain.tile.j != j { terrain.tile = terrain.chart.tile(i, j) }
+    terrain.tile.ground(grid_position(x) - i.to_f64(), grid_position(z) - j.to_f64())
+}
+
+priv fn tile_index(metres: f64) -> u64 { std.num.min(grid_position(metres).floor().to_u64(), TILES - 1) }

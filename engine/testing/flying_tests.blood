@@ -1,0 +1,19 @@
+namespace apogee
+
+priv fn close(a: f64, b: f64) -> bool { (a - b).abs() <= 0.000001 }
+
+priv fn flown(seed: u16, job: Job, script: str) -> Flight fails { ScriptError } {
+    Flight.replay(seed, job, parse_script(script)?)
+}
+
+priv fn hovering(seed: u16, job: Job, position: Vec3, velocity: Vec3) -> Flight {
+    let flight = Flight.new(seed, job)
+    flight.craft.position = position
+    flight.craft.velocity = velocity
+    flight.craft.status = .Flying
+    flight
+}
+
+priv const FERRY: str = "r50w780s170f260"
+priv const HIGH_FERRY: str = "r75w780s170f320"
+priv const RETURN: str = "r50w780s170f260rd50d51s40w780s170f260"

@@ -1,0 +1,36 @@
+namespace apogee
+
+test "a body frame stays right-handed and orthonormal through a banked turn" {
+    for i in 0..15 {
+        let yaw = i.to_f64() * 0.75 - std.f64.PI
+        let pose = Pose.facing(vec3(1.0, 2.0, 3.0), yaw, (yaw * 1.8).sin() * 0.56, (yaw * 3.2).cos() * 0.87)
+        assert close(pose.right.length(), 1.0) && close(pose.up.length(), 1.0) && close(pose.back.length(), 1.0)
+        assert close(pose.right.dot(pose.up), 0.0) && close(pose.right.dot(pose.back), 0.0)
+        assert close(pose.right.cross(pose.up).dot(pose.back), 1.0)
+        let p = vec3(3.0, 1.1, -3.2)
+        assert pose.to_local(pose.to_world(p)).sub(p).length() < 0.000001
+    }
+}
+
+test "flying east points the nose east, and a right bank lowers the right wing" {
+    let pose = Pose.facing(ZERO, std.f64.PI / 2.0, 0.2, 0.65)
+    let nose = pose.to_world(vec3(0.0, 0.0, -4.0))
+    let wing = pose.to_world(vec3(6.0, 0.0, 0.0))
+    assert nose.x > 3.9 && nose.y < 0.0 && wing.z > 0.0 && wing.y < 0.0
+}
+
+test "courses and compass bearings are measured clockwise from north" {
+    assert compass(ZERO.course_to(vec3(0.0, 0.0, -5.0))) == 0
+    assert compass(ZERO.course_to(vec3(5.0, 0.0, 0.0))) == 90
+    assert compass(ZERO.course_to(vec3(-5.0, 9.0, 0.0))) == 270
+    assert compass(-0.001) == 0 && close(wrap_angle(3.0 * std.f64.PI + 0.25), -std.f64.PI + 0.25)
+}
+
+test "dice are fair enough and always the same" {
+    let sum: f64 = 0.0
+    for i in 0..500 {
+        assert dice(27, i, 3) < DICE && dice(27, i, 3) == dice(27, i, 3)
+        sum += noise(27, i, 3)
+    }
+    assert (sum / 500.0).abs() < 0.08
+}

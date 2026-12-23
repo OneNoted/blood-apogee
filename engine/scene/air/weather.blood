@@ -1,0 +1,58 @@
+namespace apogee
+
+priv const PARTICLES: u64 = 3_456
+priv const REACH: f64 = 59.0
+priv const CUBE: f64 = 120.0
+
+@derive(Copy)
+pub struct Particle {
+    x: f64
+    y: f64
+    z: f64
+    pace: f64
+}
+
+pub fn Chart.particles(chart: Chart, sky: Sky) -> Vec<Particle> {
+    let seed = chart.seed.to_u64()
+    let count = if sky is .Flurries | .Squall { PARTICLES } else { 0 }
+    Vec.from_fn(count) { i =>
+        Particle {
+            x: chance(seed, i, 19), y: chance(seed, i, 83), z: chance(seed, i, 141),
+            pace: 0.75 + chance(seed, i, 231) * 0.5,
+        }
+    }
+}
+
+pub fn Mesh.weather(mut mesh: Mesh, particles: [Particle], is_rain: bool, wind: Wind, lens: Lens, seconds: f64) {
+    let streak = if is_rain { wind.flow.raised(-27.0).scale(0.033) } else { lens.pose.up.scale(0.12) }
+    let opacity = if is_rain { 0.32 + 0.44 * wind.rain } else { 0.5 + 0.5 * wind.snow }
+    mesh.material = if is_rain { .Rain } else { .Snow }
+    for particle in particles {
+        let p = particle.at(is_rain, seconds, lens.pose.origin)
+        let local = lens.pose.to_local(p)
+        let depth = -local.z
+        let distance = local.length()
+        if depth < 2.0 || distance >= REACH || !lens.can_see(local, 1.0) { continue }
+        let width = (if is_rain { 0.038 } else { 0.096 }) * (0.50 + distance / 60.0)
+        let side = lens.pose.right.scale(width)
+        let head = p.sub(streak.scale(0.5))
+        mesh.detail = ramp(2.0, 8.0, depth) * (1.0 - ramp(39.0, REACH, distance)) * opacity
+        mesh.triangle(head.sub(side), head.add(side), head.add(streak), if is_rain { 0xD6E6FF } else { 0xFFFFFF })
+    }
+}
+
+pub fn Particle.at(particle: Particle, is_rain: bool, seconds: f64, eye: Vec3) -> Vec3 {
+    let t = seconds * particle.pace
+    let sway = (t + particle.z * 23.0).sin()
+    let drift = if is_rain { vec3(10.0 * t, -(28.0 * t), 9.0 * t) } else {
+        vec3(-7.5 * t + sway, -(3.0 * t + 0.45 * sway), 6.0 * t + 0.7 * sway)
+    }
+    vec3(
+        nearest_copy(particle.x * CUBE + drift.x, eye.x), nearest_copy(particle.y * CUBE + drift.y, eye.y),
+        nearest_copy(particle.z * CUBE + drift.z, eye.z),
+    )
+}
+
+priv fn chance(seed: u64, a: u64, b: u64) -> f64 { dice(seed, a, b).to_f64() / DICE.to_f64() }
+
+priv fn nearest_copy(at: f64, eye: f64) -> f64 { at - CUBE * ((at - eye + CUBE / 2.0) / CUBE).floor() }

@@ -1,0 +1,58 @@
+namespace apogee
+
+priv const SEEDLINGS: u64 = 15_800
+priv const MAX_TREES: u64 = 3_600
+priv const SNOWLINE: f64 = 458.0
+
+pub fn Mesh.forest(mut mesh: Mesh, chart: Chart) {
+    let seed = chart.seed.to_u64()
+    let count: u64 = 0
+    mesh.material = .Ground
+    for i in 0..SEEDLINGS {
+        let x = (dice(seed, i, 337) % 4760).to_f64() - 2380.0
+        let z = (dice(seed + i / 5, 937, i) % 4760).to_f64() - 2380.0
+        let n = dice(seed, i, 194)
+        let grove = swell(seed + 712, grid_position(x).floor().to_u64(), grid_position(z).floor().to_u64(), 7)
+        if grove + (n % 59).to_f64() / 58.0 < 0.48 { continue }
+        let ground = chart.ground(x, z)
+        if !chart.can_grow(x, z, ground) { continue }
+        mesh.tree(vec3(x, ground.height(), z), 13.0 + (n % 24).to_f64(), n)
+        count += 1
+        if count == MAX_TREES { break }
+    }
+}
+
+pub fn Chart.can_grow(chart: Chart, x: f64, z: f64, ground: Ground) -> bool {
+    let slope = square(ground.slope_east) + square(ground.slope_south)
+    let on_ferry_lane = x.abs() < 55.0 && z > 330.0 && z < 1570.0
+    let field = chart.pad(chart.nearest_pad(x, z))
+    on_chart(x, z) && ground.bed >= LAKE + 6.0 && ground.bed <= SNOWLINE && slope <= 0.62 && !on_ferry_lane
+        && square(x - field.x) + square(z - field.z) > square(126.0)
+}
+
+pub fn Mesh.tree(mut mesh: Mesh, p: Vec3, height: f64, n: u64) {
+    let is_larch = n % 8 == 3 || n % 17 == 9
+    let tint = (n % 97).to_f64() / 97.0
+    let turn = (n % 41).to_f64() / 6.0
+    let root = p.raised(-height * 0.12)
+    for i in 0..2 {
+        let angle = std.f64.PI * 0.5 * i.to_f64() + turn
+        let a = root.around(height * 0.035, angle)
+        let b = root.around(height * 0.035, angle + std.f64.PI)
+        mesh.quad(a, b, b.raised(height * 0.55), a.raised(height * 0.55), 0x624837)
+    }
+    let paint = if is_larch { blend(0xD36D26, 0xFFD04C, tint) } else { blend(0x155455, 0x34836A, tint) }
+    let tip = if is_larch { blend(paint, 0xFFCF68, 0.42) } else { blend(paint, 0x77B54D, 0.32) }
+    mesh.needles(p.raised(height * 0.18), height * 0.58, height * 0.245, turn, paint)
+    mesh.needles(p.raised(height * 0.45), height * 0.55, height * 0.175, turn + 0.24, tip)
+}
+
+priv fn Mesh.needles(mut mesh: Mesh, base: Vec3, height: f64, width: f64, angle: f64, paint: u32) {
+    let top = base.raised(height)
+    let a = base.around(width, angle)
+    for i in 1..=5 {
+        let b = base.around(width, angle + std.f64.PI * 0.4 * i.to_f64())
+        mesh.triangle(a, top, b, paint)
+        a = b
+    }
+}

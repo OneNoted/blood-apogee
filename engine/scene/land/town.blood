@@ -1,0 +1,127 @@
+namespace apogee
+
+pub fn Mesh.towns(mut mesh: Mesh, chart: Chart) {
+    for pad in PADS { mesh.town(chart, pad) }
+}
+
+pub fn Pad.paint(pad: Pad) -> u32 {
+    match pad {
+        .SparQuay => 0xE8552C,
+        .LarkIsland => 0x008681,
+        .Blueglass => 0x4267AB,
+        .AshCrane => 0xA44634,
+        .OldChime => 0xB78326,
+        .Rookstead => 0x5D8143,
+    }
+}
+
+pub fn Chart.landmark(chart: Chart, pad: Pad) -> Vec3 {
+    let east = if pad is .SparQuay | .Blueglass | .AshCrane { -66.0 } else { 70.0 }
+    chart.pad(pad).add(vec3(east, 0.0, -56.0))
+}
+
+pub fn Chart.windsock(chart: Chart, pad: Pad) -> Vec3 { chart.pad(pad).add(vec3(35.0, 0.0, -49.0)) }
+
+pub fn Flight.windsocks(flight: Flight) -> Vec<f64> {
+    let socks: Vec<f64> = []
+    let chart = flight.terrain.chart
+    for pad in PADS {
+        let p = chart.windsock(pad)
+        let wind = chart.wind_over(flight.contract.sky, flight.clock, p.raised(16.4), p.y)
+        let (east, south): (f64, f64) = if wind.speed > 0.0 { (wind.flow.x / wind.speed, wind.flow.z / wind.speed) } else { (1.0, 0.0) }
+        socks.append_copy([p.x, p.z, east, south])
+    }
+    socks
+}
+
+priv fn Mesh.town(mut mesh: Mesh, chart: Chart, pad: Pad) {
+    let p = chart.pad(pad)
+    let site = chart.landmark(pad)
+    let paint = pad.paint()
+    mesh.apron(p, paint)
+    mesh.windsock(chart.windsock(pad), pad)
+    if pad.has_charger() { mesh.charging_bay(p.add(vec3(-39.0, 0.0, -43.0))) }
+    match pad {
+        .SparQuay => mesh.signal_tower(site, 22.0, paint),
+        .LarkIsland => mesh.signal_tower(site, 38.0, paint),
+        .Blueglass => mesh.observatory(site),
+        .AshCrane => mesh.gantry(site),
+        .OldChime => mesh.chime(site),
+        .Rookstead => mesh.silos(site),
+    }
+    let side = if site.x < p.x { -1.0 } else { 1.0 }
+    mesh.lodge(p.add(vec3(side * 40.0, 0.0, -79.0)), 22.0, paint)
+    mesh.lodge(p.add(vec3(side * 72.0, 0.0, -24.0)), 18.0, paint)
+    mesh.lodge(p.add(vec3(-side * 70.0, 0.0, 42.0)), 15.0, CORAL)
+    for i in 0..4 {
+        let height = 1.6 + (i % 3).to_f64() * 0.9
+        let crate = p.add(vec3(side * (28.0 + 2.7 * i.to_f64()), 0.0, -62.0)).raised(0.5 * height)
+        mesh.box(crate, vec3(2.4, height, 2.65), BRASS)
+        mesh.box(crate, vec3(0.39, height + 0.15, 2.77), INK)
+    }
+    for i in 0..10 {
+        let n = dice(chart.seed.to_u64(), pad.index(), i + 30)
+        let x = -side * (39.0 + 8.7 * (i % 6).to_f64())
+        let z = (if i < 6 { -1.0 } else { 1.0 }) * (68.0 + (n % 22).to_f64())
+        mesh.tree(p.add(vec3(x, 0.0, z)), 13.0 + (n % 15).to_f64(), n)
+    }
+}
+
+pub fn Mesh.apron(mut mesh: Mesh, p: Vec3, tint: u32) {
+    let centre = p.raised(0.042)
+    let asphalt = blend(0x304C57, tint, 0.08)
+    for i in 0..64 {
+        mesh.triangle(centre, centre.around(46.7, turn_of(i, 64)), centre.around(46.7, turn_of(i + 1, 64)), asphalt)
+    }
+    let rings = p.raised(0.096)
+    mesh.hoop(rings, PAD_RADIUS - 1.6, PAD_RADIUS, 64, SAFFRON)
+    mesh.hoop(rings, 41.3, 41.6, 64, PARCHMENT)
+    mesh.hoop(rings, 11.6, 12.35, 40, PARCHMENT)
+    for i in 0..32 {
+        let angle = turn_of(i, 32)
+        let length = if i % 4 == 0 { 4.7 } else { 1.8 }
+        mesh.stripe(rings.around(39.9 - length, angle), rings.around(39.9, angle), 0.78, PARCHMENT)
+    }
+    let letter = p.raised(0.116)
+    for side in SIDES {
+        let stem = 4.0 * side
+        mesh.stripe(letter.add(vec3(stem, 0.0, -6.4)), letter.add(vec3(stem, 0.0, 6.4)), 2.0, PARCHMENT)
+        for z in [-22.0f64, -28.0] {
+            let tip = letter.add(vec3(0.0, 0.0, z))
+            mesh.stripe(tip, tip.add(vec3(side * 5.1, 0.0, 3.5)), 1.4, SAFFRON)
+        }
+        let guide = 15.6 * side
+        mesh.stripe(rings.add(vec3(guide, 0.0, -25.0)), rings.add(vec3(guide, 0.0, 25.0)), 0.35, 0x94A7A2)
+    }
+    mesh.stripe(letter.add(vec3(-3.2, 0.0, 0.0)), letter.add(vec3(3.2, 0.0, 0.0)), 2.0, PARCHMENT)
+    for i in 0..16 {
+        let post = p.around(47.15, std.f64.PI * (i.to_f64() + 0.5) / 8.0)
+        mesh.box(post.raised(0.38), vec3(0.55, 0.76, 0.55), PETROL)
+        mesh.lamp(post.raised(0.89), vec3(0.68, 0.3, 0.68), 0xFFDD72)
+    }
+}
+
+priv fn Mesh.windsock(mut mesh: Mesh, p: Vec3, pad: Pad) {
+    mesh.cone(p, p.raised(17.0), 0.21, 0.15, 6, METAL)
+    let head = p.raised(16.4)
+    mesh.material = .Sock
+    mesh.detail = pad.index().to_f64()
+    mesh.strut(head, head.add(vec3(1.4, 0.0, 0.0)), 0.16, INK)
+    for i in 0..5 {
+        let t = i.to_f64()
+        let a = head.add(vec3(1.0 + t * 1.35, -0.07 * t * t, 0.0))
+        let b = head.add(vec3(2.35 + t * 1.35, -0.07 * square(t + 1.0), 0.0))
+        mesh.cone(a, b, 1.42 - 0.17 * t, 1.25 - 0.17 * t, 8, if i % 2 == 0 { CORAL } else { PARCHMENT })
+    }
+    mesh.material = .Enamel
+    mesh.detail = 0.0
+}
+
+priv fn Mesh.charging_bay(mut mesh: Mesh, p: Vec3) {
+    for i in 0..3 {
+        let bay = p.add(vec3(i.to_f64() * 4.5, 0.0, 0.0))
+        mesh.box(bay.raised(1.6), vec3(3.45, 3.20, 2.4), PETROL)
+        mesh.box(bay.raised(3.35), vec3(3.65, 0.36, 2.53), SAFFRON)
+        mesh.lamp(bay.add(vec3(0.0, 2.26, 1.22)), vec3(2.3, 0.50, 0.1), 0x89FCAE)
+    }
+}

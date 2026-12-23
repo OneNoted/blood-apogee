@@ -1,0 +1,31 @@
+namespace apogee
+
+@derive(std.Json)
+pub struct Pose {
+    pub origin: Vec3
+    pub right: Vec3
+    pub up: Vec3
+    pub back: Vec3
+}
+
+pub fn Pose.facing(origin: Vec3, yaw: f64, pitch: f64, roll: f64) -> Pose {
+    let (east, north) = yaw.sin_cos()
+    let (sink, level) = pitch.sin_cos()
+    let (tilt, flat) = roll.sin_cos()
+    let wings = vec3(north, 0.0, east)
+    let crown = vec3(sink * east, level, -sink * north)
+    let right = wings.scale(flat).sub(crown.scale(tilt))
+    let back = vec3(-east * level, sink, north * level)
+    Pose { origin, right, up: back.cross(right), back }
+}
+
+pub fn Pose.turn(pose: Pose, q: Vec3) -> Vec3 {
+    pose.right.scale(q.x).add(pose.up.scale(q.y)).add(pose.back.scale(q.z))
+}
+
+pub fn Pose.to_world(pose: Pose, q: Vec3) -> Vec3 { pose.origin.add(pose.turn(q)) }
+
+pub fn Pose.to_local(pose: Pose, q: Vec3) -> Vec3 {
+    let offset = q.sub(pose.origin)
+    vec3(pose.right.dot(offset), pose.up.dot(offset), pose.back.dot(offset))
+}

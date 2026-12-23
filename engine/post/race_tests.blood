@@ -1,0 +1,65 @@
+namespace apogee
+
+test "the quicker ferry wins by time and loses 75 stamp points" {
+    let fast = flown(27, .FirstFerry, FERRY)?
+    let high = flown(27, .FirstFerry, HIGH_FERRY)?
+    let race = Race.compare(fast, high)?
+    assert race.standing == .Won && race.splits.len() == 4
+    assert race.splits[0] == Split {
+        leg: 1, gate: 1, pilot_ms: 7317, rival_ms: 7817, gap_ms: -500, sector_ms: -500, stamps: -25,
+    }
+    assert race.splits[3] == Split {
+        leg: 1, gate: 4, pilot_ms: 24640, rival_ms: 26080, gap_ms: -1440, sector_ms: -940, stamps: -75,
+    }
+    let other = Race.compare(high, fast)?
+    assert other.standing == .Lost
+    for i in 0..4 {
+        assert other.splits[i].gap_ms == -race.splits[i].gap_ms && other.splits[i].stamps == -race.splits[i].stamps
+    }
+}
+
+test "a split appears on the tick of its crossing" {
+    let tape = parse_script(FERRY)?
+    let rival = flown(27, .FirstFerry, HIGH_FERRY)?
+    let count: u64 = 0
+    for tick in [366u64, 552, 729, 1232] {
+        let before = Race.compare(Flight.replay(27, .FirstFerry, tape.view_of()[..tick - 1]), rival)?
+        let after = Race.compare(Flight.replay(27, .FirstFerry, tape.view_of()[..tick]), rival)?
+        assert before.standing == .Racing && before.splits.len() == count
+        count += 1
+        assert after.splits.len() == count && after.splits[count - 1].pilot_ms <= tick * 20
+        assert after.standing == (if tick == 1232 { Standing.Won } else { .Racing })
+    }
+}
+
+test "a lost lead is no win, and only a finished rival on the same job can race" {
+    let rival = flown(27, .FirstFerry, HIGH_FERRY)?
+    let failure = flown(27, .FirstFerry, "r50w350s150f650")?
+    let race = Race.compare(failure, rival)?
+    assert race.standing == .DidNotFinish && race.splits.len() == 1 && race.splits[0].gap_ms < 0
+    assert (try Race.compare(rival, failure)) is .Err(.UnfinishedRival)
+    assert (try Race.compare(Flight.new(99, .FirstFerry), rival)) is .Err(.DifferentChart)
+    assert (try Race.compare(flown(27, .SignedAndSealed, RETURN)?, rival)) is .Err(.DifferentJob)
+}
+
+test "waiting on a pad costs time, and a missed ring still has one" {
+    let clean = flown(27, .SignedAndSealed, RETURN)?
+    let held = flown(27, .SignedAndSealed, "r50w780s170f260.50rd50d51s40w780s170f260")?
+    let race = Race.compare(held, clean)?
+    assert race.standing == .Lost && race.splits[3].gap_ms == 0 && race.splits[4].sector_ms == 1000
+    assert race.splits[7].gap_ms == 1000 && race.splits[7].sector_ms == 0
+    let miss = Race.compare(flown(27, .FirstFerry, "r140w780s170f470")?, flown(27, .FirstFerry, HIGH_FERRY)?)?
+    assert miss.splits.len() == 4 && miss.splits[0].pilot_ms > 0 && miss.splits[3].stamps == -300
+}
+
+test "a flight ties with itself at all twenty marks of the bell circuit" {
+    let tape = Flight.new(27, .BellCircuit).direct(5).get()?
+    let flight = Flight.replay(27, .BellCircuit, tape)
+    let race = Race.compare(flight, flight)?
+    assert race.standing == .Tied && race.splits.len() == 20
+    let last: u64 = 0
+    for split in race.splits {
+        assert split.gap_ms == 0 && split.sector_ms == 0 && split.stamps == 0 && split.pilot_ms > last
+        last = split.pilot_ms
+    }
+}

@@ -1,0 +1,89 @@
+namespace apogee
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+pub enum View { Chase, Nose, Orbit, Map, Flyby }
+
+pub const VIEWS: [View; 5] = [.Chase, .Nose, .Orbit, .Map, .Flyby]
+
+@derive(Copy)
+pub struct Look {
+    pub view: View = .Chase
+    pub aspect: f64
+    pub yaw: f64 = 0.0
+    pub tilt: f64 = 0.0
+    pub zoom: f64 = 1.0
+    pub inset: f64 = 0.0
+}
+
+priv const HALF_HEIGHT: f64 = 0.49
+
+pub fn Flight.camera(flight: Flight, look: Look) -> Lens {
+    match look.view {
+        .Chase | .Flyby => flight.chase(look),
+        .Nose => flight.nose(look),
+        .Orbit => flight.orbit(look),
+        .Map => map_lens(look),
+    }
+}
+
+priv fn map_lens(look: Look) -> Lens {
+    let height = (EDGE / (HALF_HEIGHT * look.aspect.min(1.0)) + 870.0) / look.zoom
+    let pose = Pose.facing(vec3(0.0, height.max(1200.0), 0.0), 0.0, std.f64.PI / 2.0, 0.0)
+    Lens { near: 10.0, far: 100000.0, ..Lens.new(pose, HALF_HEIGHT, look.aspect) }
+}
+
+priv fn Flight.nose(flight: Flight, look: Look) -> Lens {
+    let craft = flight.craft
+    let eye = craft.pose().to_world(vec3(0.0, 2.6, -2.05))
+    eye.y = eye.y.max(flight.terrain.chart.ground(eye.x, eye.z).height() + 1.3)
+    let pitch = (craft.pitch * 0.25 + 0.09 + look.tilt).clamp(-1.3, 1.3)
+    Lens.new(Pose.facing(eye, craft.heading + look.yaw, pitch, craft.roll * 0.6), 0.60 / look.zoom, look.aspect)
+}
+
+priv fn Flight.orbit(flight: Flight, look: Look) -> Lens {
+    let craft = flight.craft
+    let yaw = craft.heading + look.yaw
+    let subject = craft.position.raised(2.0)
+    let eye = flight.terrain.chart.eye_behind(subject, yaw, 0.26 + look.tilt, 15.6 / reach_divisor(look))
+    Lens.new(Pose.facing(eye, yaw, look_down(eye, subject), 0.0), HALF_HEIGHT, look.aspect)
+}
+
+priv fn Flight.chase(flight: Flight, look: Look) -> Lens {
+    let craft = flight.craft
+    let yaw = craft.heading + look.yaw
+    let lift = flight.landing_tilt()
+    let subject = craft.position.raised(2.0)
+    let distance = (23.0 + craft.speed().min(100.0) * 0.038) / reach_divisor(look)
+    let eye = flight.terrain.chart.eye_behind(subject, yaw, 0.295 + (look.tilt + lift), distance)
+    let room = 1.0 - look.inset - 0.174 * look.aspect.clamp(0.48, 1.0) * look.zoom
+    let centre = (0.66 - lift * 0.10).min(room).max(0.30)
+    let offset = ((centre * 2.0 - 1.0) * HALF_HEIGHT).atan()
+    Lens.new(Pose.facing(eye, yaw, look_down(eye, subject) - offset, craft.roll * 0.13), HALF_HEIGHT, look.aspect)
+}
+
+priv fn reach_divisor(look: Look) -> f64 { look.zoom * look.aspect.clamp(0.48, 1.0) }
+
+priv fn look_down(eye: Vec3, subject: Vec3) -> f64 { (eye.y - subject.y).atan2(eye.ground_distance(subject)) }
+
+pub fn Flight.landing_tilt(flight: Flight) -> f64 {
+    let craft = flight.craft
+    if craft.status != .Flying || !flight.is_active() { return 0.0 }
+    let goal = flight.target()
+    let near = 1.0 - ramp(28.0, 130.0, craft.position.ground_distance(goal))
+    let slow = 1.0 - ramp(9.0, 48.0, craft.speed())
+    let high = ramp(1.2, 20.0, craft.position.y - goal.y)
+    0.96 * near * slow * high
+}
+
+pub fn Chart.eye_behind(chart: Chart, subject: Vec3, yaw: f64, slope: f64, distance: f64) -> Vec3 {
+    let (east, north) = yaw.sin_cos()
+    let (up, flat) = slope.clamp(-0.15, 1.36).sin_cos()
+    let eye = subject.add(vec3(-east * flat, up, north * flat).scale(distance))
+    let terrain = Terrain.new(chart.clone())
+    for _ in 0..5 {
+        let sight = terrain.sweep(subject, eye)
+        if sight.clearance >= 0.9 { return eye }
+        eye.y += (1.25 - sight.clearance) / sight.nearest.max(0.0001)
+    }
+    if terrain.sweep(subject, eye).contact is .Some(hit) { subject.lerp(eye, hit.t * 0.9) } else { eye }
+}

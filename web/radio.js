@@ -14,8 +14,8 @@ function flightRadio(engine, notify) {
     }
     function source(voice) {
         if (!bank.has(voice)) {
-            const samples = engine.pcm(voice)
-            const buffer = context.createBuffer(1,samples.length,engine.sampleRate)
+            const samples = engine.voice(voice)
+            const buffer = context.createBuffer(1,samples.length,engine.book.sample_rate)
             buffer.copyToChannel(samples,0)
             bank.set(voice,buffer)
         }
@@ -78,28 +78,30 @@ function flightRadio(engine, notify) {
                 output.connect(context.destination)
             }
             display(true)
-            context.resume().then(() => { if (enabled) call(17) }).catch(unavailable)
+            context.resume().then(() => { if (enabled) call(engine.book.voices.indexOf("Ready")) }).catch(unavailable)
         } catch { unavailable() }
     }
-    function update(since,mask,rate) {
+    function play({ call: voice, channels }) {
+        channels.forEach(({ voice, gain, rate, pan }, i) => {
+            loops[i] ??= layer(voice)
+            const { node, volume, stereo } = loops[i]
+            const now = context.currentTime
+            volume.gain.setTargetAtTime(gain,now,.052)
+            node.playbackRate.setTargetAtTime(rate,now,.068)
+            stereo.pan.setTargetAtTime(pan,now,.08)
+        })
+        if (voice >= 0) call(voice)
+    }
+    function update(rate) {
         if (!enabled) return
-        try {
-            const panel = engine.audio(since,mask,rate)
-            for (let i=0; i<panel[1]; i++) {
-                const k = 2+4*i
-                if (!loops[i]) loops[i] = layer(panel[k])
-                const {node, volume, stereo} = loops[i]
-                const now = context.currentTime
-                volume.gain.setTargetAtTime(panel[k+1],now,.052)
-                node.playbackRate.setTargetAtTime(panel[k+2],now,.068)
-                stereo.pan.setTargetAtTime(panel[k+3],now,.08)
-            }
-            if (panel[0]) call(panel[0])
-        } catch { unavailable() }
+        try { play(engine.listen(rate > 1)) } catch { unavailable() }
     }
     function settle(live,rate) {
         if (!enabled) return
-        if (live && !loops.length) update(engine.frame[3],0,rate)
+        if (live && !loops.length) {
+            engine.tune()
+            update(rate)
+        }
         if (!live && loops.length) quiet(false)
     }
     switches.forEach(button => button.addEventListener("click",toggle))

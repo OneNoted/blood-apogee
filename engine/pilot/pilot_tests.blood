@@ -1,0 +1,155 @@
+namespace apogee
+
+test "the director completes every job, and its tape flies without it" {
+    for job in JOBS {
+        let start = Flight.new(27, job)
+        let tape = start.direct(5).get()?
+        let flight = Flight.replay(27, job, tape)
+        assert flight.ending == .Some(.Delivered) && flight.clock == tape.len() && flight.score() > 0
+        assert start.clock == 0 && (job != .BellCircuit || flight.recharged > 0.0)
+    }
+}
+
+test "four calm deliveries keep their reference times and points" {
+    let references: Vec<(Job, u64, u64)> = [
+        (.FirstFerry, 1144, 523), (.SignedAndSealed, 2331, 893), (.WinterLens, 4601, 1290), (.BellCircuit, 9723, 1993),
+    ]
+    for (job, ticks, score) in references {
+        let tape = Flight.new(27, job).direct(5).get()?
+        let flight = Flight.replay(27, job, tape)
+        assert flight.clock == ticks && flight.score() == score
+    }
+}
+
+test "the director finds a line on random charts" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let job = JOBS[seed % 7]
+    let flight = Flight.new(rng.below(65536).to_u16(), job)
+    let tape = flight.direct(5).get()?
+    flight.fly(tape)
+    assert flight.ending == .Some(.Delivered)
+}
+
+test "braking takes longer at speed, and charging looks past pads without power" {
+    assert braking_range(0.0) < 30.0 && braking_range(68.0) > 99.0
+    let flight = Flight.new(5, .BellCircuit)
+    assert flight.charge_needed() < 110.0
+    flight.craft = Craft.docked(flight.terrain.chart, .Rookstead)
+    flight.receipts.push(Receipt { pad: .Rookstead, tick: 1, offset: 0.0, speed: 0.0, sink: 0.0, quality: 100 })
+    assert flight.charge_needed() > 150.0 && flight.charge_needed() <= FULL_CHARGE
+}
+
+test "a crosswind changes the heading, a tailwind does not" {
+    let from = vec3(0.0, 140.0, 0.0)
+    let to = vec3(0.0, 140.0, -600.0)
+    assert drift_correction(from, to, vec3(14.0, 0.0, 0.0), 0.0) < -0.15
+    assert drift_correction(from, to, vec3(-14.0, 0.0, 0.0), 0.0) > 0.15
+    assert drift_correction(from, to, vec3(0.0, 2.0, -9.0), 0.3) == 0.0
+    assert drift_correction(from, from, vec3(14.0, 0.0, 1.0), 0.5) == 0.0
+}
+
+test "a forecast is what really happens" {
+    let thrust = Controls { drive: .Thrust }
+    let flight = flown(27, .PaperKites, "r150w300")?
+    let ahead = flight.look_ahead(thrust)
+    let later = flown(27, .PaperKites, "r150w450")?
+    assert ahead.hold.position == later.craft.position && ahead.hold.ticks == 150
+    let ferry = flown(27, .FirstFerry, "r50w780")?.look_ahead(thrust)
+    assert ferry.advice == .Brake && ferry.braking > 90.0 && ferry.braking < 110.0
+    assert ferry.miss < 5.0 && ferry.brake.has_stopped()
+    let landing = flown(27, .FirstFerry, "r50w780s170f180")?.look_ahead(Controls { drive: .Brake, lift: .Sink })
+    assert landing.advice == .Descend && landing.hold.ending == .Some(.Delivered) && landing.hold.ticks < 150
+}
+
+test "every danger has its own warning" {
+    let island = Chart.survey(27).pad(.LarkIsland)
+    let sink = Controls { lift: .Sink }
+    let cases: Vec<(Vec3, Vec3, Advice)> = [
+        (island.raised(0.1), vec3(30.0, -4.0, 0.0), .HardLanding), (vec3(0.0, 25.0, 0.0), vec3(0.0, -5.0, 0.0), .Water),
+        (vec3(75.0, 120.5, 1440.0), vec3(0.0, -4.0, 0.0), .Terrain), (vec3(2394.0, 900.0, 0.0), vec3(25.0, 0.0, 0.0), .RangeLimit),
+    ]
+    for (position, velocity, advice) in cases {
+        let ahead = hovering(27, .SignedAndSealed, position, velocity).look_ahead(sink)
+        assert ahead.advice == advice && advice.is_urgent()
+    }
+}
+
+test "a parked courier is told to charge or to climb" {
+    let flight = Flight.new(1, .BellCircuit)
+    assert flight.look_ahead(HANDS_OFF).advice == .Launch
+    flight.craft.charge = 2.0
+    assert flight.look_ahead(Controls { drive: .Brake }).advice == .Charge
+    flight.ending = .Some(.Late)
+    assert flight.look_ahead(HANDS_OFF).advice == .Ended && Advice.Ended.controls() == HANDS_OFF
+}
+
+test "the landing display turns with the nose" {
+    let island = Chart.survey(27).pad(.LarkIsland)
+    let flight = hovering(27, .FirstFerry, island.add(vec3(0.0, 7.0, 23.0)), ZERO)
+    let brake = Controls { drive: .Brake }
+    let north = flight.approach(brake)
+    assert close(north.craft.right, 0.0) && close(north.craft.back, 0.5) && close(north.stop.back, 0.5) && north.is_aligned
+    flight.craft.heading = std.f64.PI * 0.5
+    assert close(flight.approach(brake).craft.right, 0.5) && close(flight.approach(brake).craft.back, 0.0)
+    flight.craft.heading = -std.f64.PI * 0.5
+    assert close(flight.approach(brake).craft.right, -0.5)
+}
+
+test "a landing is cleared only slow, level and with power" {
+    let fast = flown(27, .FirstFerry, "r50w780")?.approach(Controls { drive: .Thrust })
+    assert fast.can_stop_inside && !fast.is_aligned && fast.speed > 5.0 && fast.advice == .Brake
+    let slow = flown(27, .FirstFerry, "r50w780s170")?.approach(Controls { lift: .Sink })
+    assert slow.is_aligned && slow.speed < 0.1 && slow.advice == .Descend && slow.miss < 4.0
+    let brake = Controls { drive: .Brake }
+    let flight = hovering(27, .FirstFerry, Chart.survey(27).pad(.LarkIsland).raised(9.0), ZERO)
+    assert flight.approach(brake).is_aligned
+    let banked = flight.clone()
+    banked.craft.roll = MAX_BANK + 0.001
+    let plunging = flight.clone()
+    plunging.craft.velocity.y = -4.51
+    let empty = flight.clone()
+    empty.craft.charge = 0.0
+    let late = flight.clone()
+    late.craft.velocity.z = -7.0
+    late.clock = late.contract.limit - 1
+    assert !banked.approach(brake).is_aligned && !plunging.approach(brake).is_aligned
+    assert empty.approach(brake).has_no_power && empty.approach(brake).is_urgent()
+    assert !late.approach(brake).can_stop_inside
+}
+
+test "a calm briefing cruises at 68 metres a second" {
+    let briefing = Flight.new(27, .FirstFerry).briefing(0)?
+    assert briefing.distance == 960.0 && briefing.bearing == 0 && close(briefing.seconds, 960.0 / 68.0)
+    for i in 0..5 {
+        let mark = briefing.marks[i]
+        assert mark.position == vec3(0.0, 162.0, 1440.0 - 240.0 * i.to_f64())
+        assert mark.speed == 68.0 && mark.tail == 0.0 && mark.cross == 0.0 && mark.heading == 0
+    }
+}
+
+test "waiting on the pad brings other wind" {
+    let flight = Flight.new(27, .PaperKites)
+    let now = flight.briefing(0)?
+    let later = flight.briefing(21)?
+    assert now.marks[0].heading > 330 && later.marks[2].cross > 1.0 && later.departure == 21 * HZ
+    assert now.marks[0].cross != later.marks[0].cross && now.seconds != later.seconds
+}
+
+test "a corrected heading keeps the courier on its track" {
+    let flight = flown(27, .LastLight, "r150w30")?
+    let briefing = flight.briefing(0)?
+    let track = flight.target().sub(flight.craft.position)
+    let ahead = vec3(track.x, 0.0, track.z).normalize_or_zero()
+    for mark in briefing.marks {
+        let wind = flight.terrain.chart.wind(.Squall, mark.tick, mark.position)
+        let airspeed = ahead.scale(mark.speed).sub(vec3(wind.flow.x, 0.0, wind.flow.z))
+        assert (airspeed.length() - 64.8).abs() < 0.0001 && compass(ZERO.course_to(airspeed)) == mark.heading
+    }
+}
+
+test "a briefing refuses what cannot be flown" {
+    assert (try flown(27, .PaperKites, "r100")?.briefing(1)) is .Err(.Airborne)
+    assert (try Flight.new(27, .FirstFerry).briefing(70)) is .Err(.TooLate)
+    assert (try Flight.new(27, .FirstFerry).briefing(std.u64.MAX)) is .Err(.TooLate)
+    assert (try flown(27, .FirstFerry, ".3500")?.briefing(0)) is .Err(.Ended)
+}

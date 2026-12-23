@@ -1,0 +1,95 @@
+namespace apogee
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json, cli.Value)
+pub enum Sky {
+    @cli.Value(alias: "0")
+    Clear
+    @cli.Value(alias: "1")
+    Crosswind
+    @cli.Value(alias: "2")
+    Flurries
+    @cli.Value(alias: "3")
+    Squall
+}
+
+pub fn Sky.name(sky: Sky) -> str {
+    match sky {
+        .Clear => "Clear",
+        .Crosswind => "Crosswind",
+        .Flurries => "Snow flurries",
+        .Squall => "Evening squall",
+    }
+}
+
+@derive(std.Json)
+pub struct Wind {
+    pub flow: Vec3
+    pub speed: f64
+    pub heading: u64
+    pub strength: f64
+    pub exposure: f64
+    pub haze: f64
+    pub snow: f64
+    pub rain: f64
+    pub dusk: f64
+}
+
+pub const CALM: Wind = Wind {
+    flow: ZERO, speed: 0.0, heading: 0, strength: 0.0, exposure: 0.0, haze: 0.0, snow: 0.0, rain: 0.0, dusk: 0.0,
+}
+
+pub fn Chart.wind(chart: Chart, sky: Sky, tick: u64, p: Vec3) -> Wind {
+    chart.wind_over(sky, tick, p, chart.ground(p.x, p.z).height())
+}
+
+pub fn Chart.wind_over(chart: Chart, sky: Sky, tick: u64, p: Vec3, floor: f64) -> Wind {
+    let (intensity, heading): (f64, f64) = match sky {
+        .Clear => return CALM.clone(),
+        .Crosswind => (0.42, std.f64.PI * 0.5),
+        .Flurries => (0.72, std.f64.PI * 1.26),
+        .Squall => (1.0, std.f64.PI * 0.73),
+    }
+    let time = DT * tick.to_f64()
+    let origin = std.f64.TAU * (dice(chart.seed.to_u64(), sky.index(), 359) % 4096).to_f64() / 4096.0
+    let valley = time * 0.24 + origin + 0.0032 * p.x - 0.0019 * p.z
+    let wave = time * 0.73 - origin + 0.012 * p.y + 0.0045 * p.z
+    let front = (time * 0.091 + 0.0025 * p.z + origin * 1.5).sin()
+    let strength = 0.5 + 0.24 * valley.sin() + 0.16 * wave.cos() + 0.10 * front
+    let height = p.y - floor
+    let exposure = ramp(1.0, 29.0, height) * (0.82 + 0.18 * ramp(100.0, 510.0, p.y))
+    let rise = 0.68 * (wave * 1.45).sin() + 0.32 * (valley * 0.8).cos()
+    let vertical = ramp(4.0, 40.0, height) * intensity * 3.8 * rise
+    let turn = 0.22 * valley.cos() + 0.13 * wave.sin()
+    let angle = heading + turn * (intensity + 0.65)
+    let speed = (4.0 + intensity * (8.0 + 13.0 * strength)) * exposure
+    let flow = vec3(speed * angle.sin(), vertical, -speed * angle.cos())
+    let wind = Wind {
+        flow, speed, heading: if speed > 0.0 { compass(ZERO.course_to(flow)) } else { 0 }, strength, exposure,
+        ..CALM.clone()
+    }
+    match sky {
+        .Clear | .Crosswind => {},
+        .Flurries => {
+            wind.haze = 0.46 + 0.28 * strength
+            wind.snow = 0.32 + 0.42 * strength + 0.26 * ramp(115.0, 340.0, p.y)
+        },
+        .Squall => {
+            wind.haze = 0.14 + 0.54 * strength
+            wind.dusk = 0.27 + 0.64 * ramp(0.0, 150.0, time)
+            wind.rain = 0.34 + 0.39 * strength + 0.26 * front
+        },
+    }
+    wind
+}
+
+@derive(Copy)
+pub struct Air {
+    pub flow: Vec3 = ZERO
+    pub load: f64 = 0.0
+}
+
+pub fn Terrain.air(mut terrain: Terrain, sky: Sky, tick: u64, load: f64, p: Vec3) -> Air {
+    if sky == .Clear { return Air { load } }
+    let floor = terrain.ground(p.x, p.z).height()
+    Air { flow: terrain.chart.wind_over(sky, tick, p, floor).flow, load }
+}

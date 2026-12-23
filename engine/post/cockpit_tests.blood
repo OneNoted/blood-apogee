@@ -1,0 +1,54 @@
+namespace apogee
+
+test "only ticks that were flown reach the tape" {
+    let cockpit = Cockpit.flown(27, .FirstFerry, parse_script("r20r30w780s170f260")?)
+    assert cockpit.tape.len() == 1232 && write_script(cockpit.tape) == "r50w780s170f232"
+    let again = Cockpit.open(cockpit.recording())?
+    assert std.json.encode(again.flight.report()) == std.json.encode(cockpit.flight.report())
+}
+
+test "seeking keeps the tape, taking over cuts it" {
+    let cockpit = Cockpit.flown(28, .WinterLens, parse_script("r40dw32s25")?)
+    cockpit.seek(72)
+    assert cockpit.flight.clock == 72 && cockpit.tape.len() == 97 && cockpit.last_change() == 72
+    assert cockpit.replay(10) == Controls { drive: .Brake } && cockpit.flight.clock == 82
+    cockpit.rewind(60)
+    assert cockpit.tape.len() == 60
+    let direct = Flight.replay(28, .WinterLens, parse_script("r40dw20")?)
+    assert cockpit.flight.craft.heading == direct.craft.heading && cockpit.flight.craft.position == direct.craft.position
+}
+
+test "the director flies one leg and hands back the controls" {
+    let cockpit = Cockpit.flown(901, .WinterLens, parse_script("r50w520")?)
+    assert cockpit.guide(1) && cockpit.is_guided()
+    let _ = cockpit.fly(HANDS_OFF, MAX_TICKS)
+    assert !cockpit.is_guided() && cockpit.flight.stops() == 1 && cockpit.flight.is_active()
+    assert cockpit.tape.len() == cockpit.flight.clock
+    let clock = cockpit.flight.clock
+    assert cockpit.guide(1)
+    let _ = cockpit.fly(HANDS_OFF, 30)
+    cockpit.take_over()
+    let last = cockpit.fly(Controls { lift: .Rise }, 5)
+    assert last == Controls { lift: .Rise } && cockpit.flight.clock == clock + 35
+}
+
+test "an impossible plan leaves the flight alone" {
+    let cockpit = Cockpit.flown(6, .FirstFerry, parse_script(".3498")?)
+    assert !cockpit.guide(1) && cockpit.tape.len() == 3498 && cockpit.flight.is_active()
+}
+
+test "the ghost keeps the pilot's clock through replays and seeks" {
+    let cockpit = Cockpit.new(27, .FirstFerry)
+    cockpit.race(Recording { seed: 27, job: .FirstFerry, tape: parse_script("r75w780s170f279")? })?
+    cockpit.follow(parse_script("r50w550")?)
+    for tick in [600u64, 200, 590] {
+        cockpit.seek(tick)
+        let rival = cockpit.rival.clone().get()?
+        let ghost = Flight.replay(27, .FirstFerry, parse_script(HIGH_FERRY)?.view_of()[..tick])
+        assert rival.ghost.clock == tick && rival.ghost.craft.position == ghost.craft.position
+        assert rival.finish.ending == .Some(.Delivered)
+    }
+    assert cockpit.standings().get()?.splits.len() == 2
+    let other: Option<()> = try cockpit.race(Recording { seed: 28, job: .FirstFerry, tape: [] })
+    assert other.is_none() && cockpit.rival_recording().get()?.tape.len() == 1304
+}

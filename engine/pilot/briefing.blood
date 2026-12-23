@@ -1,0 +1,75 @@
+namespace apogee
+
+@derive(std.Json)
+pub struct WindMark {
+    pub position: Vec3
+    pub tick: u64
+    pub tail: f64
+    pub cross: f64
+    pub lift: f64
+    pub speed: f64
+    pub heading: u64
+}
+
+@derive(std.Json)
+pub struct Briefing {
+    pub destination: Pad
+    pub sky: Sky
+    pub bearing: u64
+    pub distance: f64
+    pub departure: u64
+    pub seconds: f64
+    pub marks: Vec<WindMark>
+}
+
+@derive(Copy, Eq)
+pub enum BriefingError { Ended, Airborne, TooLate, AboveField, BeyondForecast }
+
+pub fn BriefingError.message(error: BriefingError) -> str {
+    match error {
+        .Ended => "this flight has ended",
+        .Airborne => "only a parked courier can delay its departure",
+        .TooLate => "departure would miss the deadline",
+        .AboveField => "already above the field",
+        .BeyondForecast => "the crossing extends beyond the forecast",
+    }
+}
+
+pub fn Flight.briefing(flight: Flight, delay_seconds: u64) -> Briefing fails { BriefingError } {
+    let leg = flight.leg() ?? fail .Ended
+    if !flight.is_active() { fail .Ended }
+    if delay_seconds > 0 && !(flight.craft.status is .Docked { .. }) { fail .Airborne }
+    if delay_seconds > MAX_TICKS / HZ { fail .TooLate }
+    let departure = flight.clock + delay_seconds * HZ
+    if departure >= flight.contract.limit { fail .TooLate }
+    let path = Corridor.plan(flight.terrain.chart, flight.craft.position, flight.target(), leg.load)
+    if path.length < 1.0 { fail .AboveField }
+    let stretch = path.length / 4.0
+    let seconds: f64 = 0.0
+    let marks: Vec<WindMark> = []
+    for i in 0..5 {
+        let tick = departure + (seconds * HZ.to_f64()).round().to_u64()
+        if tick > MAX_TICKS { fail .BeyondForecast }
+        let mark = flight.wind_mark(path, tick, i.to_f64() * stretch)
+        if i < 4 { seconds += stretch / mark.speed }
+        marks.push(mark)
+    }
+    Briefing {
+        destination: leg.to, sky: flight.contract.sky, bearing: compass(path.origin.course_to(path.goal)),
+        distance: path.length, departure, seconds, marks,
+    }
+}
+
+priv fn Flight.wind_mark(flight: Flight, path: Corridor, tick: u64, along: f64) -> WindMark {
+    let load = flight.load()
+    let ground = path.at(along, 0.0)
+    let position = vec3(ground.x, path.level_at(along), ground.z)
+    let flow = flight.terrain.chart.wind(flight.contract.sky, tick, position).flow
+    let tail = flow.dot(path.ahead)
+    let correction = drift_correction(path.origin, path.goal, flow, load)
+    WindMark {
+        position, tick, tail, cross: flow.dot(path.right()), lift: flow.y,
+        speed: cruise_speed(load) * correction.cos() + tail,
+        heading: compass(path.origin.course_to(path.goal) + correction),
+    }
+}

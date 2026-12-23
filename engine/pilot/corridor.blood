@@ -1,0 +1,114 @@
+namespace apogee
+
+pub const MARGIN: f64 = 42.0
+pub const SHOULDER: f64 = 25.0
+priv const MAX_STRIDE: f64 = 120.0
+priv const DESCENT: f64 = 0.135
+
+@derive(std.Json)
+pub struct Corridor {
+    pub origin: Vec3
+    pub goal: Vec3
+    pub ahead: Vec3
+    pub length: f64
+    pub half_width: f64
+    pub stride: f64
+    pub climb: f64
+    pub peak: f64 = 0.0
+    pub floor: Vec<f64> = []
+    pub level: Vec<f64> = []
+}
+
+pub fn Corridor.plan(chart: Chart, origin: Vec3, goal: Vec3, load: f64) -> Corridor {
+    let length = origin.ground_distance(goal)
+    let steps = std.num.clamp((length / MAX_STRIDE).ceil().to_u64(), 1, 64)
+    let ahead = if length == 0.0 { ZERO } else {
+        vec3((goal.x - origin.x) / length, 0.0, (goal.z - origin.z) / length)
+    }
+    let path = Corridor {
+        origin, goal, ahead, length, half_width: room_beside(origin, goal, ahead),
+        stride: length / steps.to_f64(), climb: 0.205 - 0.04 * load,
+    }
+    let base = chart.ground(origin.x, origin.z).height().min(chart.ground(goal.x, goal.z).height())
+    let terrain = Terrain.new(chart.clone())
+    let summits: Vec<f64> = Vec.from_fn(steps) { i => path.summit(mut terrain, i) }
+    for summit in summits { path.peak = path.peak.max(summit) }
+    for i in 0..=steps {
+        let before = if i > 0 { summits[i - 1] } else { base }
+        let after = if i < steps { summits[i] } else { base }
+        path.floor.push(base.max(before).max(after))
+    }
+    path.level = [floor + MARGIN for floor in path.floor]
+    for i in 1..=steps { path.level[i] = path.level[i].max(path.level[i - 1] - path.stride * DESCENT) }
+    for i in 1..=steps {
+        let j = steps - i
+        path.level[j] = path.level[j].max(path.level[j + 1] - path.stride * path.climb)
+    }
+    path
+}
+
+priv fn room_beside(p: Vec3, q: Vec3, ahead: Vec3) -> f64 {
+    if ahead == ZERO { return 0.0 }
+    let room = SHOULDER
+    if ahead.z.abs() > 0.000001 { room = room.min((EDGE - p.x.abs().max(q.x.abs())) / ahead.z.abs()) }
+    if ahead.x.abs() > 0.000001 { room = room.min((EDGE - p.z.abs().max(q.z.abs())) / ahead.x.abs()) }
+    room.max(0.0)
+}
+
+pub fn Corridor.steps(path: Corridor) -> u64 { path.level.len() - 1 }
+
+pub fn Corridor.right(path: Corridor) -> Vec3 { vec3(-path.ahead.z, 0.0, path.ahead.x) }
+
+pub fn Corridor.at(path: Corridor, along: f64, right: f64) -> Vec3 {
+    let x = path.origin.x + along * path.ahead.x - right * path.ahead.z
+    let z = path.origin.z + along * path.ahead.z + right * path.ahead.x
+    vec3(x.clamp(-EDGE, EDGE), CEILING, z.clamp(-EDGE, EDGE))
+}
+
+pub fn Corridor.level_at(path: Corridor, along: f64) -> f64 {
+    if path.stride == 0.0 { return path.level[0] }
+    let section = along.clamp(0.0, path.length) / path.stride
+    let i = std.num.min(section.floor().to_u64(), path.steps() - 1)
+    mix(path.level[i], path.level[i + 1], section - i.to_f64())
+}
+
+pub fn Corridor.waypoint(path: Corridor, i: u64) -> Vec3 {
+    let p = path.at(i.to_f64() * path.stride, 0.0)
+    vec3(p.x, path.level[i], p.z)
+}
+
+priv fn Corridor.summit(path: Corridor, mut terrain: Terrain, index: u64) -> f64 {
+    let start = path.stride * index.to_f64()
+    let height = path.rim_summit(mut terrain, start)
+    if path.half_width == 0.0 { return height }
+    let p = path.at(start, 0.0)
+    let q = path.at(start + path.stride, 0.0)
+    let reach_x = path.half_width * path.ahead.z.abs()
+    let reach_z = path.half_width * path.ahead.x.abs()
+    let west = grid_position(p.x.min(q.x) - reach_x).ceil().to_u64()
+    let east = grid_position(p.x.max(q.x) + reach_x).floor().to_u64()
+    let north = grid_position(p.z.min(q.z) - reach_z).ceil().to_u64()
+    let south = grid_position(p.z.max(q.z) + reach_z).floor().to_u64()
+    for i in west..=east {
+        for j in north..=south {
+            let offset = vec3(grid_line(i) - p.x, 0.0, grid_line(j) - p.z)
+            let along = offset.dot(path.ahead)
+            let is_inside = along >= 0.0 && along <= path.stride && offset.dot(path.right()).abs() <= path.half_width
+            if is_inside { height = height.max(terrain.chart.height(i, j)) }
+        }
+    }
+    height
+}
+
+priv fn Corridor.rim_summit(path: Corridor, mut terrain: Terrain, start: f64) -> f64 {
+    let end = start + path.stride
+    let near_left = path.at(start, -path.half_width)
+    let near_right = path.at(start, path.half_width)
+    let far_left = path.at(end, -path.half_width)
+    let far_right = path.at(end, path.half_width)
+    let clearance = terrain.sweep(near_left, far_left).clearance
+        .min(terrain.sweep(near_right, far_right).clearance)
+        .min(terrain.sweep(near_left, near_right).clearance)
+        .min(terrain.sweep(far_left, far_right).clearance)
+    CEILING - clearance
+}

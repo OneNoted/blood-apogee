@@ -1,0 +1,140 @@
+namespace apogee
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { run(std.os.args()) }
+
+priv fn run(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let command = try { cli.parse_versioned<Command>("apogee", VERSION, args)? } catch {
+        usage => return cli.report(usage),
+    }
+    try {
+        print("${answer(command)?}\n")?
+        0
+    } catch {
+        error => {
+            std.sys.Stdio.eprintln("error: ${error.message()}")
+            1
+        },
+    }
+}
+
+priv fn answer(command: Command) -> str needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
+    match command {
+        .Cockpit { job, script, chart } => fly_at_prompt(Cockpit.flown(chart, job, script.tape))?,
+        .Resume(file) => fly_at_prompt(open_log(file)?)?,
+        .Post { job, script, chart, json } => {
+            let flight = Flight.replay(chart, job, script.tape)
+            if json { std.json.encode(flight.report()) } else { debrief(flight) }
+        },
+        .Director { job, chart, json, script } => {
+            let cockpit = directed(chart, job)?
+            if script { write_script(cockpit.tape) }
+            else if json { std.json.encode(cockpit.flight.report()) }
+            else { debrief(cockpit.flight) }
+        },
+        .Fly { script, sky, chart, json, csv } => {
+            let terrain = Terrain.new(Chart.survey(chart))
+            if csv { return trace_csv(mut terrain, sky, script.tape) }
+            let craft = drift(mut terrain, sky, script.tape)
+            if json { std.json.encode(craft) } else { flown_text(terrain.chart, sky, craft) }
+        },
+        .Stamps { job, script, chart, json } => {
+            let flight = Flight.replay(chart, job, script.tape)
+            if json { std.json.encode(flight.stamps) } else { stamps_text(flight) }
+        },
+        .Race { job, pilot, rival, chart, json } => {
+            let left = enter(pilot, chart, job)?
+            let right = enter(rival, chart, job)?
+            let race = try { Race.compare(left, right)? } catch { error => fail .Rival(error) }
+            if json { std.json.encode(race) } else { race_text(race, left, right) }
+        },
+        .Radio { job, script, chart, json } => {
+            let log = RadioLog.of(chart, job, script.tape)
+            if json { std.json.encode(log) } else { radio_text(log, chart, job) }
+        },
+        .Forecast { job, script, chord, chart, json } => {
+            let flight = Flight.replay(chart, job, script.tape)
+            if json { std.json.encode(flight.look_ahead(chord.controls)) } else { forecast_text(flight, chord.controls)? }
+        },
+        .Approach { job, script, chord, chart, json } => {
+            let flight = Flight.replay(chart, job, script.tape)
+            let approach = flight.approach(chord.controls)
+            if json { std.json.encode(approach) } else { approach_text(flight, approach) }
+        },
+        .Briefing { job, script, delay, chart, json } => {
+            let briefing = brief(Flight.replay(chart, job, script.tape), delay)?
+            if json { std.json.encode(briefing) } else { briefing_text(briefing) }
+        },
+        .Save { file, job, script, chart } => {
+            let cockpit = Cockpit.flown(chart, job, script.tape)
+            write_new(file, cockpit.recording().encode())?
+            "Saved ${cockpit.tape.len()} ticks to $file"
+        },
+        .Load { file, more, json, script } => {
+            let cockpit = open_log(file)?
+            cockpit.follow(more.tape)
+            if script { write_script(cockpit.tape) }
+            else if json { std.json.encode(cockpit.flight.report()) }
+            else { debrief(cockpit.flight) }
+        },
+        .Jobs => jobs_text(),
+        .Map(chart) => map_text(Chart.survey(chart)),
+        .Pads { chart, json } => {
+            let chart = Chart.survey(chart)
+            if json { std.json.encode(pad_cards(chart)) } else { pads_text(chart) }
+        },
+        .Profile { from, to, chart, csv } => {
+            expect_two_pads(from, to)?
+            let profile = Profile.sample(Chart.survey(chart), from, to)
+            if csv { profile.csv() } else { profile.text() }
+        },
+        .Clearance { from, to, height, chart } => {
+            expect_two_pads(from, to)?
+            clearance_text(move Chart.survey(chart), from, to, height.value)
+        },
+        .Route { from, to, chart, json } => {
+            expect_two_pads(from, to)?
+            let chart = Chart.survey(chart)
+            let path = Corridor.plan(chart, chart.pad(from), chart.pad(to), 0.0)
+            if json { std.json.encode(path) } else { "${from.name()} to ${to.name()}\n${corridor_text(path)}" }
+        },
+        .Wind { sky, pad, seconds, height, chart, json } => {
+            let chart = Chart.survey(chart)
+            let p = chart.pad(pad).raised(height.value)
+            if p.y > CEILING { fail .Plain("that is above the ceiling of ${rounded(CEILING)} metres") }
+            let wind = chart.wind(sky, std.num.min(seconds, MAX_TICKS / HZ) * HZ, p)
+            if json { std.json.encode(wind) } else { wind_text(wind, sky, pad, seconds, height.value) }
+        },
+        .Mesh(chart) => wavefront(Chart.survey(chart)),
+        .Voice { voice, file } => {
+            write_new(file, voice.wav())?
+            "Saved ${voice.caption()}, ${voice.samples()} samples at $SAMPLE_RATE Hz, to $file"
+        },
+    }
+}
+
+priv fn expect_two_pads(from: Pad, to: Pad) fails { Refusal } {
+    if from == to { fail .Plain("choose two different pads") }
+}
+
+priv fn directed(chart: u16, job: Job) -> Cockpit fails { Refusal } {
+    let cockpit = Cockpit.new(chart, job)
+    guide(mut cockpit, cockpit.flight.contract.legs.len())?
+    cockpit
+}
+
+priv fn guide(mut cockpit: Cockpit, legs: u64) fails { Refusal } {
+    if !cockpit.guide(legs) { fail .Plain("the director finds no safe line from here") }
+    let _ = cockpit.fly(HANDS_OFF, MAX_TICKS)
+}
+
+priv fn enter(entry: Entry, chart: u16, job: Job) -> Flight needs { std.sys.Fs } fails { Refusal } {
+    match entry {
+        .Director => directed(chart, job)?.flight,
+        .Log(path) => open_log(path)?.flight,
+        .Flown(tape) => Flight.replay(chart, job, tape),
+    }
+}
+
+priv fn brief(flight: Flight, delay: u64) -> Briefing fails { Refusal } {
+    try { flight.briefing(delay)? } catch { error => fail .Weather(error) }
+}

@@ -1,0 +1,44 @@
+namespace apogee
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json, cli.Value)
+pub enum Pad {
+    @cli.Value(alias: "0")
+    SparQuay
+    @cli.Value(alias: "1")
+    LarkIsland
+    @cli.Value(alias: "2")
+    Blueglass
+    @cli.Value(alias: "3")
+    AshCrane
+    @cli.Value(alias: "4")
+    OldChime
+    @cli.Value(alias: "5")
+    Rookstead
+}
+
+pub const PADS: [Pad; 6] = [.SparQuay, .LarkIsland, .Blueglass, .AshCrane, .OldChime, .Rookstead]
+pub const PAD_RADIUS: f64 = 46.0
+
+pub fn Pad.name(pad: Pad) -> str {
+    match pad {
+        .SparQuay => "Spar Quay",
+        .LarkIsland => "Lark Island",
+        .Blueglass => "Blueglass",
+        .AshCrane => "Ash Crane",
+        .OldChime => "Old Chime",
+        .Rookstead => "Rookstead",
+    }
+}
+
+pub fn Pad.district(pad: Pad) -> str {
+    match pad {
+        .SparQuay => "Mail sheds",
+        .LarkIsland => "Lake ferries",
+        .Blueglass => "Observatory",
+        .AshCrane => "Cinder quarry",
+        .OldChime => "Weather bell",
+        .Rookstead => "Orchards",
+    }
+}
+
+pub fn Pad.has_charger(pad: Pad) -> bool { pad is .SparQuay | .Blueglass | .Rookstead }

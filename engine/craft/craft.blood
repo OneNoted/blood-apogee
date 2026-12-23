@@ -1,0 +1,191 @@
+namespace apogee
+
+pub const HZ: u64 = 50
+pub const DT: f64 = 0.02
+pub const GRAVITY: f64 = 9.81
+pub const FULL_CHARGE: f64 = 180.0
+pub const CEILING: f64 = 1100.0
+pub const MAX_SINK: f64 = 4.5
+pub const MAX_BANK: f64 = 0.42
+pub const MAX_SLIDE: f64 = 10.0
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+pub enum Loss { Terrain, HardLanding, Water, OffChart }
+
+pub const LOSSES: [Loss; 4] = [.Terrain, .HardLanding, .Water, .OffChart]
+
+pub fn Loss.name(loss: Loss) -> str {
+    match loss {
+        .Terrain => "Terrain strike",
+        .HardLanding => "Hard landing",
+        .Water => "In the lake",
+        .OffChart => "Outside the chart",
+    }
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum Status {
+    Docked { pad: Pad }
+    Flying
+    Lost { cause: Loss }
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct Touchdown {
+    pub speed: f64
+    pub sink: f64
+}
+
+@derive(std.Json)
+pub struct Craft {
+    pub position: Vec3
+    pub velocity: Vec3 = ZERO
+    pub heading: f64 = 0.0
+    pub yaw_rate: f64 = 0.0
+    pub roll: f64 = 0.0
+    pub pitch: f64 = 0.0
+    pub collective: f64 = 9.81
+    pub charge: f64 = 180.0
+    pub status: Status
+    pub ticks: u64 = 0
+    pub metres: f64 = 0.0
+    pub touchdown: Option<Touchdown> = .None
+}
+
+pub fn Craft.docked(chart: Chart, pad: Pad) -> Craft {
+    Craft { position: chart.pad(pad), status: .Docked(pad) }
+}
+
+pub fn Craft.speed(craft: Craft) -> f64 { craft.velocity.ground_length() }
+
+pub fn Craft.sink(craft: Craft) -> f64 { (-craft.velocity.y).max(0.0) }
+
+pub fn Craft.has_power(craft: Craft) -> bool { craft.charge > 0.0 }
+
+pub fn Craft.is_lost(craft: Craft) -> bool { craft.status is .Lost { .. } }
+
+pub fn Craft.pose(craft: Craft) -> Pose { Pose.facing(craft.position, craft.heading, craft.pitch, craft.roll) }
+
+pub fn Craft.step(mut craft: Craft, mut terrain: Terrain, controls: Controls, air: Air) {
+    if craft.is_lost() { return }
+    let is_launch = craft.status is .Docked { .. }
+    if is_launch && (controls.lift != .Rise || !craft.has_power()) { return }
+    let from = craft.position
+    let before = craft.velocity
+    let floor = terrain.ground(from.x, from.z).height()
+    craft.accelerate(controls, air, from.y - floor)
+    let to = from.add(before.add(craft.velocity).scale(DT / 2.0))
+    craft.ticks += 1
+    if is_launch && to.y <= floor {
+        craft.velocity = ZERO
+        return
+    }
+    craft.status = .Flying
+    let limit = exit_fraction(from, to)
+    let start = if is_launch { from.raised(0.000001) } else { from }
+    let sweep = terrain.sweep(start, from.lerp(to, limit))
+    if sweep.contact is .Some(contact) {
+        craft.position = contact.point
+        craft.velocity = before.lerp(craft.velocity, contact.t * limit)
+        craft.touch_down(terrain.chart, contact.ground)
+    } else {
+        craft.position = from.lerp(to, limit)
+        if limit < 1.0 { craft.status = .Lost(.OffChart) }
+    }
+    craft.metres += from.ground_distance(craft.position)
+}
+
+priv fn exit_fraction(from: Vec3, to: Vec3) -> f64 {
+    let t: f64 = 1.0
+    if to.x > EDGE { t = t.min((EDGE - from.x) / (to.x - from.x)) }
+    if to.x < -EDGE { t = t.min((-EDGE - from.x) / (to.x - from.x)) }
+    if to.z > EDGE { t = t.min((EDGE - from.z) / (to.z - from.z)) }
+    if to.z < -EDGE { t = t.min((-EDGE - from.z) / (to.z - from.z)) }
+    if to.y > CEILING { t = t.min((CEILING - from.y) / (to.y - from.y)) }
+    t
+}
+
+priv fn Craft.touch_down(mut craft: Craft, chart: Chart, ground: Ground) {
+    let landing = Touchdown { speed: craft.speed(), sink: craft.sink() }
+    let p = craft.position
+    craft.position.y = ground.height()
+    craft.velocity = ZERO
+    craft.touchdown = .Some(landing)
+    let pad = chart.nearest_pad(p.x, p.z)
+    let loss: Option<Loss> = if ground.is_water() { .Some(.Water) }
+        else if p.ground_distance(chart.pad(pad)) > PAD_RADIUS { .Some(.Terrain) }
+        else if landing.sink > MAX_SINK || landing.speed > MAX_SLIDE || craft.roll.abs() > MAX_BANK { .Some(.HardLanding) }
+        else { .None }
+    if loss is .Some(cause) {
+        craft.status = .Lost(cause)
+        return
+    }
+    craft.status = .Docked(pad)
+    craft.collective = GRAVITY
+    craft.roll = 0.0
+    craft.pitch = 0.0
+    craft.yaw_rate = 0.0
+}
+
+priv fn Craft.accelerate(mut craft: Craft, controls: Controls, air: Air, clearance: f64) {
+    let power = if craft.has_power() { 1.0 - 0.19 * air.load } else { 0.0 }
+    craft.steer(controls.turn)
+    craft.push(controls.drive, air.flow, power)
+    craft.climb(controls.lift, air.flow.y, power, clearance)
+    let demand = 0.76 + 0.24 * craft.collective / GRAVITY + 0.27 * air.load
+    let motion = 0.54 * craft.pitch.abs() + 0.13 * craft.roll.abs() + 0.05 * craft.yaw_rate.abs()
+    craft.charge = (craft.charge - DT * (demand + motion)).max(0.0)
+}
+
+priv fn Craft.steer(mut craft: Craft, turn: Turn) {
+    let agility = 1.56 - 1.03 * ramp(5.0, 65.0, craft.speed())
+    let wanted = match turn { .Ahead => 0.0, .Left => -agility, .Right => agility }
+    craft.yaw_rate = mix(craft.yaw_rate, if craft.has_power() { wanted } else { 0.0 }, 5.0 * DT)
+    craft.heading = wrap_angle(craft.heading + craft.yaw_rate * DT)
+}
+
+priv fn Craft.push(mut craft: Craft, drive: Drive, flow: Vec3, power: f64) {
+    let (east, north) = craft.heading.sin_cos()
+    let through_air = vec3(craft.velocity.x - flow.x, 0.0, craft.velocity.z - flow.z)
+    let forward = through_air.x * east - through_air.z * north
+    let sideways = through_air.x * north + through_air.z * east
+    let push = match drive { .Thrust => 18.0 * power, .Reverse => -8.0 * power, .Coast | .Brake => 0.0 }
+    let bank = (forward * craft.yaw_rate - 1.8 * sideways).clamp(-39.0, 39.0) * power
+    let drag = forward * (0.092 + 0.0025 * forward.abs())
+    if drive == .Brake && power > 0.0 {
+        push = (-2.0 * (craft.velocity.x * east - craft.velocity.z * north)).clamp(-28.0, 28.0)
+        bank = (-2.0 * (craft.velocity.x * north + craft.velocity.z * east)).clamp(-32.0, 32.0)
+        drag = 0.0
+    }
+    craft.pitch = mix(craft.pitch, (push / 42.0).asin(), 6.0 * DT)
+    craft.roll = mix(craft.roll, (bank / 48.0).asin(), 6.0 * DT)
+    let thrust = 42.0 * craft.pitch.sin() - drag
+    let lateral = 48.0 * craft.roll.sin()
+    craft.velocity.x += (thrust * east + lateral * north) * DT
+    craft.velocity.z += (lateral * east - thrust * north) * DT
+}
+
+priv fn Craft.climb(mut craft: Craft, lift: Lift, updraft: f64, power: f64, clearance: f64) {
+    let target = match lift {
+        .Hold => 0.0,
+        .Rise => 20.0 * power,
+        .Sink => -(1.35 + 0.40 * clearance).clamp(1.35, 14.0),
+    }
+    let force = if power > 0.0 {
+        (GRAVITY + 1.65 * (target - craft.velocity.y)).clamp(0.0, GRAVITY + 18.5 * power)
+    } else { 0.0 }
+    craft.collective = mix(craft.collective, force, 7.0 * DT)
+    let relative = updraft - craft.velocity.y
+    let drag = relative * (0.032 + 0.003 * relative.abs())
+    craft.velocity.y += (craft.collective - GRAVITY + drag + 0.52 * updraft) * DT
+}
+
+pub fn drift(mut terrain: Terrain, sky: Sky, tape: [Controls]) -> Craft {
+    let craft = Craft.docked(terrain.chart, .SparQuay)
+    for i in 0..tape.len() {
+        let air = terrain.air(sky, i, 0.0, craft.position)
+        craft.step(mut terrain, tape[i], air)
+        if craft.is_lost() { break }
+    }
+    craft
+}

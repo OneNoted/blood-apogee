@@ -1,0 +1,86 @@
+namespace apogee
+
+@derive(Copy, std.Json)
+pub struct Contact {
+    pub t: f64
+    pub point: Vec3
+    pub ground: Ground
+}
+
+@derive(std.Json)
+pub struct Sweep {
+    pub contact: Option<Contact>
+    pub clearance: f64
+    pub nearest: f64
+    pub pieces: u64
+}
+
+priv const PARALLEL: f64 = 2.0
+
+@derive(Copy)
+priv struct GridLines {
+    t: f64 = PARALLEL
+    step: f64 = PARALLEL
+}
+
+priv fn grid_lines(start: f64, end: f64) -> GridLines {
+    let delta = end - start
+    if delta.abs() < 1.0e-10 { return GridLines {} }
+    let at = start / TILE
+    let next = if delta > 0.0 { at.floor() + 1.0 } else { at.ceil() - 1.0 }
+    GridLines { t: (next * TILE - start) / delta, step: TILE / delta.abs() }
+}
+
+priv fn GridLines.pass(mut lines: GridLines, t: f64) {
+    if lines.t <= t + 1.0e-12 { lines.t += lines.step }
+}
+
+priv fn reaches_zero(before: f64, after: f64) -> f64 {
+    if before <= 0.0 { return 0.0 }
+    if after > 0.0 { return 2.0 }
+    before / (before - after)
+}
+
+pub fn Terrain.sweep(mut terrain: Terrain, from: Vec3, to: Vec3) -> Sweep {
+    let east = grid_lines(from.x, to.x)
+    let south = grid_lines(from.z, to.z)
+    let diagonal = grid_lines(from.x - from.z, to.x - to.z)
+    let ground = terrain.ground(from.x, from.z)
+    let clearance = from.y - ground.height()
+    let sweep = Sweep { contact: .None, clearance, nearest: 0.0, pieces: 0 }
+    if clearance <= 0.0 { sweep.contact = .Some(Contact { t: 0.0, point: from, ground }) }
+    let last: f64 = 0.0
+    let altitude = from.y
+    while last < 1.0 {
+        let t = east.t.min(south.t).min(diagonal.t).min(1.0)
+        if t > 1.0 - 1.0e-12 { t = 1.0 }
+        let p = from.lerp(to, t)
+        let below = terrain.ground(p.x, p.z)
+        let gap = p.y - below.height()
+        sweep.pieces += 1
+        if gap < sweep.clearance {
+            sweep.clearance = gap
+            sweep.nearest = t
+        }
+        if sweep.contact is .None && gap <= 0.0 {
+            let land = reaches_zero(altitude - ground.bed, p.y - below.bed)
+            let water = reaches_zero(altitude - LAKE, p.y - LAKE)
+            let hit = mix(last, t, land.min(water))
+            let point = from.lerp(to, hit)
+            sweep.contact = .Some(Contact { t: hit, point, ground: terrain.ground(point.x, point.z) })
+        }
+        east.pass(t)
+        south.pass(t)
+        diagonal.pass(t)
+        last = t
+        ground = below
+        altitude = p.y
+    }
+    sweep
+}
+
+pub fn Terrain.crossing(mut terrain: Terrain, from: Pad, to: Pad, height: f64) -> Sweep {
+    let start = terrain.chart.pad(from).raised(height)
+    let end = terrain.chart.pad(to).raised(height)
+    terrain.sweep(start, end)
+}

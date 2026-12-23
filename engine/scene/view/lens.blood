@@ -1,0 +1,23 @@
+namespace apogee
+
+pub struct Lens {
+    pub pose: Pose
+    pub half_width: f64
+    pub half_height: f64
+    pub near: f64 = 0.28
+    pub far: f64 = 22000.0
+}
+
+pub fn Lens.new(move pose: Pose, half_height: f64, aspect: f64) -> Lens {
+    Lens { pose, half_width: half_height * aspect, half_height }
+}
+
+pub fn Lens.project(lens: Lens, p: Vec3) -> Vec3 {
+    let local = lens.pose.to_local(p)
+    let depth = local.z.abs().max(0.0001)
+    vec3(0.5 + local.x / (2.0 * depth * lens.half_width), 0.5 - local.y / (2.0 * depth * lens.half_height), -local.z)
+}
+
+pub fn Lens.can_see(lens: Lens, local: Vec3, margin: f64) -> bool {
+    local.x.abs() <= -local.z * lens.half_width + margin && local.y.abs() <= -local.z * lens.half_height + margin
+}

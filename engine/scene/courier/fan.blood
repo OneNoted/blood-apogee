@@ -1,0 +1,53 @@
+namespace apogee
+
+priv fn fan_centre(side: f64) -> Vec3 { vec3(side * 4.38, 2.26, -0.44) }
+
+pub fn Mesh.fan(mut mesh: Mesh, side: f64, angle: f64) {
+    let p = fan_centre(side)
+    mesh.cowling(p)
+    for i in 0..3 {
+        let t = turn_of(i, 3)
+        let root = p.raised(-0.18)
+        mesh.strut(root, root.around(1.85, t), 0.07, METAL)
+    }
+    mesh.impeller(p, side * angle)
+    mesh.cone(p.raised(-0.42), p.raised(0.17), 0.24, 0.30, 10, INK)
+    mesh.cone(p.raised(0.17), p.raised(0.36), 0.30, 0.19, 10, CORAL)
+    mesh.cone(p.raised(0.36), p.raised(0.39), 0.12, 0.12, 8, PARCHMENT)
+    let light = vec3(side * 6.38, 2.29, -0.44)
+    mesh.lamp(light, vec3(0.13, 0.20, 0.51), if side > 0.0 { 0x66FFD6 } else { 0xFF3B20 })
+}
+
+priv fn Mesh.cowling(mut mesh: Mesh, p: Vec3) {
+    for i in 0..24 {
+        let start = turn_of(i, 24)
+        let end = turn_of(i + 1, 24)
+        let a = p.raised(0.26).around(1.99, start)
+        let b = p.raised(0.26).around(1.99, end)
+        let c = p.raised(-0.31).around(1.92, end)
+        let d = p.raised(-0.31).around(1.92, start)
+        let inner = p.raised(0.26).around(1.79, start)
+        let next = p.raised(0.26).around(1.79, end)
+        let is_striped = i % 12 == 0 || i % 12 == 1
+        let paint = if is_striped { PARCHMENT } else { CORAL }
+        mesh.quad(a, b, c, d, paint)
+        mesh.quad(a, inner, next, b, if is_striped { SAFFRON } else { paint })
+        mesh.quad(inner, inner.raised(-0.57), next.raised(-0.57), next, INK)
+        mesh.quad(c, next.raised(-0.57), inner.raised(-0.57), d, PETROL)
+    }
+    mesh.hoop(p.raised(0.265), 1.79, 1.845, 24, PARCHMENT)
+}
+
+priv fn Mesh.impeller(mut mesh: Mesh, p: Vec3, angle: f64) {
+    for i in 0..4 {
+        let t = angle + std.f64.PI * 0.5 * i.to_f64()
+        let root = p.around(0.12, t)
+        let a = p.raised(0.065).around(1.51, t - 0.14)
+        let b = p.raised(-0.025).around(1.51, t + 0.04)
+        let end = p.around(0.29, t + 0.48)
+        mesh.quad(root, a, b, end, 0x274551)
+        let tip_a = p.raised(0.055).around(1.746, t - 0.166)
+        let tip_b = p.raised(-0.016).around(1.746, t - 0.018)
+        mesh.quad(a, tip_a, tip_b, b, SAFFRON)
+    }
+}

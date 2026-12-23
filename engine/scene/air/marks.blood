@@ -1,0 +1,62 @@
+namespace apogee
+
+pub fn Mesh.beacon(mut mesh: Mesh, flight: Flight, seconds: f64) {
+    let p = flight.target()
+    let range = flight.craft.position.ground_distance(p)
+    let hue = blend(0xFFA228, 0xFFFFB8, 0.5 + 0.5 * (seconds * 3.8).cos())
+    mesh.material = .Lamp
+    mesh.landing_ring(p.raised(0.21 + 0.18 * (seconds * 2.8).sin().abs()), seconds * 0.16, hue)
+    if range <= 105.0 { return }
+    let size = 6.2 + ramp(360.0, 1850.0, range) * 15.0
+    let centre = p.raised(50.0 + 4.7 * (seconds * 2.15).sin())
+    let tip = centre.raised(-size * 1.7)
+    let head = centre.raised(size)
+    for i in 0..4 {
+        let angle = seconds * 0.72 + std.f64.PI * i.to_f64() * 0.5
+        let a = centre.around(size, angle)
+        let b = centre.around(size, angle + std.f64.PI * 0.5)
+        mesh.triangle(tip, a, b, if i % 2 == 0 { 0xF25717 } else { 0xFF9323 })
+        mesh.triangle(head, b, a, hue)
+    }
+    for i in 0..3 {
+        let foot = p.raised(6.0 + 7.0 * i.to_f64())
+        mesh.cone(foot, foot.raised(4.0), size * 0.12, size * 0.12, 4, hue)
+    }
+}
+
+priv fn Mesh.landing_ring(mut mesh: Mesh, p: Vec3, turn: f64, paint: u32) {
+    for i in 0..48 {
+        if i % 4 == 3 { continue }
+        let start = std.f64.PI * i.to_f64() / 24.0 + turn
+        let end = start + std.f64.PI / 24.0
+        mesh.quad(p.around(43.1, start), p.around(43.1, end), p.around(46.0, end), p.around(46.0, start), paint)
+    }
+}
+
+pub fn Mesh.chevrons(mut mesh: Mesh, track: Corridor, position: Vec3) {
+    let ahead = track.ahead
+    let right = track.right()
+    let progress = position.sub(track.origin).dot(ahead)
+    mesh.material = .Lamp
+    for i in 1..track.steps() {
+        let along = track.stride * i.to_f64()
+        let distance = along - progress
+        if distance < 70.0 || track.length - along < 165.0 || is_beside_ring(track, along) { continue }
+        let size = 0.28 + 0.72 * ramp(70.0, 265.0, distance)
+        for side in SIDES {
+            let inner = track.waypoint(i).add(right.scale(side * 13.0))
+            let a = inner.add(ahead.scale(6.0 * size))
+            let b = inner.add(right.scale(side * 8.5 * size))
+            let sweep = ahead.scale(-3.4 * size)
+            mesh.quad(a, b, b.add(sweep), a.add(sweep), 0x91EFCF)
+            mesh.quad(a, b, b.raised(-1.6 * size), a.raised(-1.6 * size), 0x5DFFC6)
+        }
+    }
+}
+
+priv fn is_beside_ring(track: Corridor, along: f64) -> bool {
+    for i in 1..=RINGS_PER_LEG {
+        if (along - track.length * i.to_f64() / 4.0).abs() < 45.0 { return true }
+    }
+    false
+}

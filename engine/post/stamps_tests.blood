@@ -1,0 +1,69 @@
+namespace apogee
+
+priv const GATE: Ring = Ring { centre: vec3(1.0, 100.0, 0.0), ahead: vec3(0.0, 0.0, -1.0), radius: 20.0 }
+
+test "a pass is timed and measured where the skids cross the plane" {
+    let centre = GATE.cross(vec3(-2.0, 99.0, 1.0), vec3(10.0, 103.0, -3.0), 70).get()?
+    assert centre == Pass { tick: 70.25, right: 0.0, high: 0.0, points: 100 }
+    let rim = GATE.cross(vec3(13.0, 116.0, 1.0), vec3(13.0, 116.0, 0.0), 91).get()?
+    assert rim == Pass { tick: 92.0, right: 12.0, high: 16.0, points: 20 }
+    assert GATE.cross(vec3(13.0, 116.1, 1.0), vec3(13.0, 116.1, -1.0), 91).get()?.points == 0
+}
+
+test "backwards, along the plane and short of it are no passes" {
+    let before = vec3(1.0, 100.0, 30.0)
+    let behind = vec3(1.0, 100.0, -3.0)
+    assert GATE.cross(behind, before, 9).is_none() && GATE.cross(GATE.centre, behind, 9).is_none()
+    assert GATE.cross(GATE.centre, GATE.centre.raised(1.0), 2).is_none()
+    assert GATE.cross(before, vec3(1.0, 100.0, 3.0), 7).is_none()
+}
+
+test "every ring hangs in the cleared corridor, ten metres above the ground" {
+    let chart = Chart.survey(27)
+    for job in JOBS {
+        let legs = job.contract().legs
+        let book = StampBook.new(chart, job)
+        assert book.rings.len() == 3 * legs.len()
+        for i in 0..book.rings.len() {
+            let ring = book.rings[i]
+            let from = chart.pad(if i < 3 { .SparQuay } else { legs[i / 3 - 1].to })
+            assert close(ring.ahead.length(), 1.0) && ring.radius >= 17.0 && ring.radius <= 22.0
+            assert ring.centre.sub(from).dot(ring.right()).abs() + ring.radius <= SHOULDER + 0.0001
+            for j in 0..16 {
+                let (s, c) = (std.f64.PI * j.to_f64() / 8.0).sin_cos()
+                let p = ring.centre.raised(ring.radius * s).add(ring.right().scale(ring.radius * c))
+                assert p.y >= chart.ground(p.x, p.z).height() + 9.99
+            }
+        }
+    }
+}
+
+test "a missed ring stays missed" {
+    let book = StampBook.new(Chart.survey(0), .FirstFerry)
+    let start = vec3(30.0, 154.0, 1440.0)
+    let end = vec3(30.0, 154.0, 1140.0)
+    book.record(0, start, end, 1)
+    assert book.passes.len() == 1 && book.hits() == 0 && close(book.passes[0].tick, 1.8)
+    book.record(0, end, start, 2)
+    book.record(0, vec3(0.0, 154.0, 1440.0), vec3(0.0, 154.0, 480.0), 3)
+    assert book.passes.len() == 3 && book.hits() == 2 && book.points() == 200 && book.passes[0].points == 0
+}
+
+test "a centred ferry earns gold and the quicker one silver" {
+    let gold = flown(27, .FirstFerry, HIGH_FERRY)?
+    assert gold.score() == 523 && gold.stamps.points() == 300 && gold.stamps.badge(gold.ending) == .Gold
+    let quick = flown(27, .FirstFerry, FERRY)?
+    assert quick.stamps.points() == 225 && quick.stamps.hits() == 3 && quick.stamps.badge(quick.ending) == .Silver
+    let missed = flown(27, .FirstFerry, "r140w780s170f470")?
+    assert missed.ending == .Some(.Delivered) && missed.stamps.hits() == 0 && missed.stamps.badge(missed.ending) == .Unranked
+    let bronze = flown(27, .FirstFerry, "r35w780s170f320")?
+    assert bronze.stamps.badge(bronze.ending) == .Bronze
+    let partial = flown(27, .FirstFerry, "r75w605")?
+    assert partial.stamps.hits() == 2 && partial.stamps.badge(partial.ending) == .Unranked
+}
+
+test "each leg brings its own three rings" {
+    let trip = flown(27, .SignedAndSealed, RETURN)?
+    let turn = trip.receipts[0].tick.to_f64()
+    assert trip.stamps.passes.len() == 6 && trip.stamps.passes[2].tick < turn && trip.stamps.passes[3].tick > turn
+}

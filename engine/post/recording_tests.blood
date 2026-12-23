@@ -1,0 +1,54 @@
+namespace apogee
+
+priv fn recorded(seed: u16, job: Job, script: str) -> Recording fails { ScriptError } {
+    Recording { seed, job, tape: parse_script(script)? }
+}
+
+priv fn sealed(move data: Vec<u8>) -> Vec<u8> {
+    let sum = checksum(data)
+    data.put_u16_le(CHECKSUM_AT, sum)
+    data
+}
+
+test "a log keeps chart, job and every tick, one run per chord" {
+    let log = recorded(27, .FirstFerry, "r20r30w780s170f232")?
+    let data = log.encode()
+    assert data.len() == HEADER + 4 * RUN && data.view_of()[..8] == b"APG1\x1b\x00\x00\x00" && Recording.decode(data)? == log
+    let empty = recorded(65535, .BellCircuit, "")?
+    assert empty.encode().len() == HEADER && Recording.decode(empty.encode())? == empty
+}
+
+test "a changed byte, a cut file and a wrong structure are refused" {
+    let data = recorded(27, .FirstFerry, "w5x4")?.encode()
+    for i in 0..data.len() {
+        let copy = data.clone()
+        copy[i] ^= 1
+        assert (try Recording.decode(copy)).is_err()
+    }
+    assert (try Recording.decode(data.view_of()[..17])) is .Err(.Damaged)
+    assert (try Recording.decode(b"RIFF")) is .Err(.NotALog) && (try Recording.decode([])) is .Err(.NotALog)
+    let changes: Vec<(u64, u8, LogError)> = [
+        (6, 7, .Damaged), (7, 1, .Damaged), (9, 200, .TooLong), (12, 48, .BadControls), (13, 0, .Damaged), (15, 1, .Damaged),
+    ]
+    for (at, value, error) in changes {
+        let copy = data.clone()
+        copy[at] = value
+        assert (try Recording.decode(sealed(move copy))) == .Err(error)
+    }
+}
+
+test "a log that goes on after its ending cannot be flown" {
+    assert (try recorded(27, .FirstFerry, "r50w350s150f650")?.fly()) is .Err(.Overrun)
+    assert recorded(27, .FirstFerry, "r50w350s150f362")?.fly()?.ending == .Some(.Wrecked)
+}
+
+test "random tapes survive a log" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let tape: Vec<Controls> = []
+    for _ in 0..rng.below(40) {
+        let controls = Controls.from_buttons(rng.below(128).to_u8())
+        for _ in 0..1 + rng.below(80) { tape.push(controls) }
+    }
+    let log = Recording { seed: rng.below(65536).to_u16(), job: JOBS[rng.below(7)], tape }
+    assert Recording.decode(log.encode())? == log && parse_script(write_script(log.tape))? == log.tape
+}

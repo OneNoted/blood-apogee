@@ -1,0 +1,96 @@
+namespace apogee
+
+priv const BURST_SECONDS: f64 = 0.65
+
+pub fn Mesh.rings(mut mesh: Mesh, flight: Flight) {
+    if !flight.is_active() { return }
+    let first = flight.stops() * RINGS_PER_LEG
+    let next = flight.stamps.passes.len()
+    let seconds = flight.clock.to_f64() * DT
+    for i in next..first + RINGS_PER_LEG {
+        let ring = flight.stamps.rings[i]
+        mesh.detail = i.to_f64()
+        let range = ring.centre.ground_distance(flight.craft.position)
+        if i == next { mesh.lead_ring(ring, range, seconds) } else { mesh.dashed_ring(ring, range) }
+    }
+    if next > first {
+        let pass = flight.stamps.passes[next - 1]
+        mesh.burst(flight.stamps.rings[next - 1], pass.points, (flight.clock.to_f64() - pass.tick) * DT)
+    }
+}
+
+priv const SEGMENTS: u64 = 48
+
+priv fn aperture(ring: Ring) -> f64 { ring.radius / (std.f64.PI / SEGMENTS.to_f64()).cos() }
+
+pub fn Mesh.lead_ring(mut mesh: Mesh, ring: Ring, range: f64, seconds: f64) {
+    let inner = aperture(ring)
+    let width = 1.65 + 1.35 * ramp(100.0, 600.0, range)
+    let hot = blend(0xF05224, 0xFF8529, 0.5 + 0.5 * (seconds * 4.0).sin())
+    mesh.material = .Rim
+    for i in 0..SEGMENTS {
+        let (a, b, c, d) = ring_segment(ring, i, inner, width, -0.85)
+        let (e, f, g, h) = ring_segment(ring, i, inner, width, 0.85)
+        let paint = if (i / 3) % 2 == 0 { hot } else { 0xFFF9CC }
+        mesh.quad(a, b, c, d, paint)
+        mesh.quad(a, b, f, e, 0x18505B)
+        mesh.quad(d, c, g, h, 0x892F25)
+        mesh.quad(e, f, g, h, paint)
+    }
+    mesh.wing(ring, -1.0, width)
+    mesh.wing(ring, 1.0, width)
+}
+
+priv fn Mesh.dashed_ring(mut mesh: Mesh, ring: Ring, range: f64) {
+    let width = 1.2 + ramp(180.0, 800.0, range)
+    mesh.material = .Rim
+    for i in 0..SEGMENTS {
+        if i % 4 >= 2 { continue }
+        let (a, b, c, d) = ring_segment(ring, i, aperture(ring), width, 0.0)
+        mesh.quad(a, b, c, d, 0x87E5DC)
+    }
+}
+
+priv fn ring_segment(ring: Ring, i: u64, inner: f64, width: f64, depth: f64) -> (Vec3, Vec3, Vec3, Vec3) {
+    let step = std.f64.PI / 24.0
+    let start = i.to_f64() * step
+    let end = start + step
+    (
+        ring_point(ring, start, inner, depth), ring_point(ring, end, inner, depth),
+        ring_point(ring, end, inner + width, depth), ring_point(ring, start, inner + width, depth),
+    )
+}
+
+priv fn ring_point(ring: Ring, angle: f64, radius: f64, depth: f64) -> Vec3 {
+    let (s, c) = angle.sin_cos()
+    ring.centre.add(ring.right().scale(c * radius).raised(s * radius)).add(ring.ahead.scale(depth))
+}
+
+priv fn Mesh.wing(mut mesh: Mesh, ring: Ring, side: f64, width: f64) {
+    let outward = ring.right().scale(side)
+    let shoulder = ring.centre.add(outward.scale(ring.radius + width * 0.84))
+    for i in 0..3 {
+        let rank = i.to_f64()
+        let p = shoulder.raised(2.8 - 2.7 * rank)
+        let q = p.add(outward.scale(10.0 - 2.0 * rank)).raised(1.8)
+        let tail = q.raised(-2.0).sub(outward.scale(1.7))
+        mesh.quad(p, q, tail, p.raised(-1.96), if i == 1 { 0xFFE7AE } else { 0xF1542C })
+    }
+}
+
+priv fn Mesh.burst(mut mesh: Mesh, ring: Ring, points: u64, seconds: f64) {
+    if seconds >= BURST_SECONDS { return }
+    let age = seconds / BURST_SECONDS
+    let size = 0.38 * (1.0 - age)
+    let paint: u32 = if points == 0 { 0xFF6041 } else if points >= 90 { 0xFFDA61 } else { 0x9EFFCC }
+    mesh.material = .Burst
+    mesh.detail = age
+    for i in 0..24 {
+        let angle = std.f64.PI * i.to_f64() / 12.0 + age * 0.33
+        let radius = 4.0 + (6.0 + (i % 5).to_f64()) * age
+        let depth = 3.0 + 28.0 * age + (i % 3).to_f64()
+        let p = ring_point(ring, angle - size / radius, radius, depth)
+        let q = ring_point(ring, angle + size / radius, radius, depth)
+        mesh.triangle(p, q, ring_point(ring, angle, radius + size * 4.0, depth - 1.0), paint)
+    }
+}

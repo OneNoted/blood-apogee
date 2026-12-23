@@ -1,0 +1,49 @@
+namespace apogee
+
+pub fn Mesh.clouds(mut mesh: Mesh, chart: Chart) {
+    let seed = chart.seed.to_u64()
+    mesh.material = .Cloud
+    for i in 0..21 {
+        let n = dice(seed, i, 19)
+        let turn = std.f64.TAU * (i.to_f64() + (n % 11).to_f64() / 14.0) / 21.0
+        let altitude = 1160.0 + (n % 1032).to_f64()
+        let centre = vec3(0.0, altitude, 0.0).around(4900.0 + (n % 1500).to_f64(), turn)
+        mesh.detail = (n % 16).to_f64()
+        for j in 0..5 {
+            let m = dice(seed + 132, i, j)
+            let slot = j.to_f64() - 2.0
+            let base = centre.around(slot * 216.0, turn + std.f64.PI * 0.5)
+            let width = 216.0 + (m % 229).to_f64()
+            let height = (153.0 + (m % 267).to_f64()) * (1.0 - slot.abs() * 0.21)
+            mesh.puff(base, width, height, turn + slot * 0.7)
+        }
+    }
+}
+
+pub fn Mesh.puff(mut mesh: Mesh, p: Vec3, width: f64, height: f64, turn: f64) {
+    let top = p.raised(height)
+    let (a, b, c) = puff_rib(p, width, height, turn)
+    for i in 1..=7 {
+        let (d, e, f) = puff_rib(p, width, height, turn + turn_of(i, 7))
+        mesh.triangle(p, a, d, 0xC2D3D7)
+        mesh.quad(a, b, e, d, 0xDCE4DA)
+        mesh.quad(b, c, f, e, 0xFFF9E5)
+        mesh.triangle(c, top, f, 0xFFFAE3)
+        a = d
+        b = e
+        c = f
+    }
+}
+
+priv fn puff_rib(p: Vec3, width: f64, height: f64, angle: f64) -> (Vec3, Vec3, Vec3) {
+    (
+        puff_point(p, width, angle, 0.0, 0.84),
+        puff_point(p, width, angle + 0.11, 0.33 * height, 1.0),
+        puff_point(p, width, angle + 0.19, 0.77 * height, 0.64),
+    )
+}
+
+priv fn puff_point(p: Vec3, width: f64, angle: f64, up: f64, radius: f64) -> Vec3 {
+    let (s, c) = angle.sin_cos()
+    p.add(vec3(width * radius * c, up, width * radius * 0.71 * s))
+}

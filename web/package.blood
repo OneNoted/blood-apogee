@@ -1,0 +1,6 @@
+Package {
+    name: "apogee.web"
+    src: "."
+    entry: "apogee.web.main"
+    caps: [.Fs, .Stdio]
+}

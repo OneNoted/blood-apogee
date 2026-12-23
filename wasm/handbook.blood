@@ -1,0 +1,81 @@
+namespace apogee
+
+@derive(std.Json)
+priv struct FieldCard {
+    id: Pad
+    name: str
+    has_charger: bool
+}
+
+@derive(std.Json)
+priv struct JobCard {
+    id: Job
+    name: str
+    notice: str
+    grade: str
+    sky: Sky
+    legs: Vec<Pad>
+    deadline_seconds: u64
+    par_seconds: u64
+}
+
+@derive(std.Json)
+priv struct LossCard {
+    id: Loss
+    name: str
+}
+
+@derive(std.Json)
+priv struct AdviceCard {
+    id: Advice
+    call: str
+}
+
+@derive(std.Json)
+priv struct EndingCard {
+    id: Ending
+    name: str
+}
+
+@derive(std.Json)
+pub struct Handbook {
+    jobs: Vec<JobCard>
+    fields: Vec<FieldCard>
+    advice: Vec<AdviceCard>
+    endings: Vec<EndingCard>
+    losses: Vec<LossCard>
+    badges: Vec<Badge>
+    views: Vec<View>
+    models: Vec<Model>
+    materials: Vec<Material>
+    voices: Vec<Voice>
+    rig: Vec<Part>
+    ticks_per_second: u64
+    sample_rate: u64
+    max_file: u64
+}
+
+pub fn Handbook.new() -> Handbook {
+    let game = Game.new()
+    let rig = game.look(Look { aspect: 1.0 }, 0.0)
+    Handbook {
+        jobs: [job_card(job) for job in JOBS],
+        fields: [
+            FieldCard { id: pad, name: pad.name(), has_charger: pad.has_charger() } for pad in PADS
+        ],
+        advice: [AdviceCard { id: advice, call: advice.call() } for advice in ADVICE],
+        endings: [EndingCard { id: ending, name: ending.name() } for ending in ENDINGS],
+        losses: [LossCard { id: loss, name: loss.name() } for loss in LOSSES],
+        badges: [badge for badge in BADGES], views: [view for view in VIEWS], models: [model for model in MODELS],
+        materials: [material for material in MATERIALS], voices: [voice for voice in VOICES],
+        rig: std.mem.take(mut rig.parts), ticks_per_second: HZ, sample_rate: SAMPLE_RATE, max_file: MAX_FILE,
+    }
+}
+
+priv fn job_card(job: Job) -> JobCard {
+    let contract = job.contract()
+    JobCard {
+        id: job, name: job.name(), notice: job.notice(), grade: job.grade(), sky: contract.sky,
+        legs: [leg.to for leg in contract.legs], deadline_seconds: contract.limit / HZ, par_seconds: contract.par / HZ,
+    }
+}

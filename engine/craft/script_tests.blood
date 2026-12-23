@@ -1,0 +1,46 @@
+namespace apogee
+
+test "chords combine three axes and a dot lets go" {
+    let tape = parse_script("rw25 dxf3 .10 s6")?
+    assert tape.len() == 44 && tape[0] == Controls { drive: .Thrust, lift: .Rise } && tape[24] == tape[0]
+    assert tape[25] == Controls { drive: .Reverse, turn: .Right, lift: .Sink }
+    assert tape[28] == HANDS_OFF && tape[37] == HANDS_OFF && tape[38] == Controls { drive: .Brake }
+}
+
+test "an unclear script says where it went wrong" {
+    let wrong: Vec<(str, ScriptError)> = [
+        ("0", .NoKeys(1)), ("w", .NoCount(1)), ("w0", .NoCount(1)), ("ww22", .BadKey(2)), ("2r", .NoKeys(1)),
+        ("r5 q2", .BadKey(4)), ("rf1", .BadKey(2)), ("ad1", .BadKey(2)), ("wx2", .BadKey(2)), ("ws2", .BadKey(2)),
+        (".w4", .NoCount(1)), ("w111111111111111111111111", .TooLong), ("w18000r1", .TooLong),
+    ]
+    for (script, error) in wrong { assert (try parse_script(script)) == .Err(error) }
+    assert parse_script(" ")?.is_empty() && parse_script("w18000")?.len() == MAX_TICKS
+    assert ScriptError.BadKey(4).message() == "unknown or conflicting control at character 4"
+}
+
+test "every possible chord survives a byte, a script and a chord of its own" {
+    let count: u64 = 0
+    for byte in 0..=255 {
+        let .Some(controls) = Controls.from_byte(byte.to_u8()) else { continue }
+        assert controls.to_byte() == byte && parse_chord(controls.keys())? == controls
+        assert parse_script("${controls.keys()}7")? == Vec.filled(7, controls)
+        count += 1
+    }
+    assert count == 36
+}
+
+test "live buttons always resolve: the brake wins and opposites cancel" {
+    for held in 0..=127 {
+        let controls = Controls.from_buttons(held.to_u8())
+        assert Controls.from_byte(controls.to_byte()) == .Some(controls)
+        assert held & 2 == 0 || controls.drive == .Brake
+        assert held & 12 != 12 || controls.turn == .Ahead
+        assert held & 48 != 48 || controls.lift == .Hold
+        assert held & 67 != 65 || controls.drive == .Coast
+    }
+}
+
+test "equal chords collapse into one run" {
+    assert write_script(parse_script("r20r30w780 .4")?) == "r50w780.4"
+    assert write_script([]) == "" && (try parse_chord("w3")) == .Err(.BadKey(2))
+}

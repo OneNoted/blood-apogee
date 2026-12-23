@@ -1,0 +1,99 @@
+namespace apogee
+
+test "the first ferry delivers on tick 1232, when the skids have settled" {
+    let flight = flown(27, .FirstFerry, "r50w780s170f231")?
+    assert flight.is_active() && flight.stops() == 0 && flight.craft.status == .Flying
+    flight.tick(Controls { lift: .Sink })
+    assert flight.ending == .Some(.Delivered) && flight.clock == 1232 && flight.score() == 526
+    let receipt = flight.receipts[0]
+    assert receipt.pad == .LarkIsland && receipt.tick == 1232 && receipt.offset < 3.0 && receipt.quality == 86
+    assert flight.leg().is_none() && flight.load() == 0.0
+    flight.tick(Controls { lift: .Rise })
+    assert flight.clock == 1232 && flight.score() == 526 && flight.craft.status == .Docked(.LarkIsland)
+}
+
+test "a return flight brings both receipts home on one battery" {
+    let flight = flown(27, .SignedAndSealed, RETURN)?
+    assert flight.ending == .Some(.Delivered) && flight.score() == 891 && flight.recharged == 0.0
+    assert flight.receipts[1].pad == .SparQuay && flight.receipts[1].quality < flight.receipts[0].quality
+}
+
+test "another pad is a legal stop and a delivery changes the cargo" {
+    let flight = flown(27, .WinterLens, "r50f330")?
+    assert flight.is_active() && flight.stops() == 0 && flight.craft.status == .Docked(.SparQuay) && flight.load() == 0.0
+    flight.fly(parse_script(FERRY)?)
+    assert flight.stops() == 1 && flight.is_active() && flight.score() == 0
+    assert flight.leg() == .Some(Leg { to: .Blueglass, load: 0.65 })
+}
+
+test "the last tick still counts and a late flight delivers nothing" {
+    let island = Chart.survey(27).pad(.LarkIsland)
+    let sink = Controls { lift: .Sink }
+    let flight = hovering(27, .FirstFerry, island.raised(0.01), vec3(0.0, -1.0, 0.0))
+    flight.clock = flight.contract.limit - 1
+    let late = flight.clone()
+    late.craft.position.y += 0.8
+    flight.tick(sink)
+    late.tick(sink)
+    late.tick(sink)
+    assert flight.ending == .Some(.Delivered) && flight.clock == flight.contract.limit
+    assert late.ending == .Some(.Late) && late.stops() == 0 && late.score() == 0 && late.clock == late.contract.limit
+}
+
+test "charging takes time, stops when full and needs a charger" {
+    let brake = Controls { drive: .Brake }
+    let flight = Flight.new(97, .BellCircuit)
+    flight.craft.charge = FULL_CHARGE - 1.0
+    for _ in 0..50 { flight.tick(brake) }
+    assert flight.clock == 50 && flight.craft.charge == FULL_CHARGE && close(flight.recharged, 1.0)
+    flight.craft = Craft { charge: 40.0, ..Craft.docked(flight.terrain.chart, .LarkIsland) }
+    flight.tick(brake)
+    assert flight.craft.charge == 40.0 && flight.is_active()
+    flight.craft.charge = 0.0
+    flight.tick(Controls { lift: .Rise })
+    assert flight.ending == .Some(.Stranded)
+    let saved = Flight.new(97, .FirstFerry)
+    saved.craft.charge = 0.0
+    saved.tick(brake)
+    assert saved.is_active() && saved.craft.has_power()
+}
+
+test "a mountain ends the contract with time in reserve" {
+    let flight = flown(27, .FirstFerry, "r50w350s150f650")?
+    assert flight.ending == .Some(.Wrecked) && flight.craft.status == .Lost(.Terrain) && flight.clock == 912
+    assert flight.score() == 0 && flown(27, .FirstFerry, ".3500")?.ending == .Some(.Late)
+}
+
+test "every contract visits real pads, never twice in a row, and leaves time" {
+    for job in JOBS {
+        let contract = job.contract()
+        assert !contract.legs.is_empty() && contract.par < contract.limit && contract.limit <= MAX_TICKS
+        let last = Pad.SparQuay
+        for leg in contract.legs {
+            assert leg.to != last && leg.load >= 0.0 && leg.load <= 1.0
+            last = leg.to
+        }
+    }
+}
+
+test "a tape flies the same however it is cut" {
+    let tape = parse_script("r20wr30w15dw40as18sf22w200")?
+    let whole = Flight.replay(12, .LastLight, tape)
+    let cut = Flight.new(12, .LastLight)
+    for i in 0..tape.len() {
+        if i % 21 == 0 { cut.terrain = Terrain.new(Chart.survey(12)) }
+        cut.tick(tape[i])
+    }
+    assert std.json.encode(cut.report()) == std.json.encode(whole.report())
+}
+
+@budget(max_heap_allocs: 0)
+priv fn fly_without_allocating(mut flight: Flight, controls: Controls, ticks: u64) {
+    for _ in 0..ticks { flight.tick(controls) }
+}
+
+test "a tick allocates nothing" {
+    let flight = flown(27, .LastLight, "r140")?
+    fly_without_allocating(mut flight, Controls { drive: .Thrust, turn: .Right }, 200)
+    assert flight.clock == 340 && flight.is_active()
+}

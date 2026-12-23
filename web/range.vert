@@ -13,8 +13,8 @@ out float detail;
 flat out int surface;
 void main(){
     where=(model*vec4(position,1.)).xyz;
-    if(int(paint.y)==7)where.x+=320.*sin(time*.023+paint.z);
-    if(int(paint.y)==8){
+    if(int(paint.y)==CLOUD)where.x+=320.*sin(time*.023+paint.z);
+    if(int(paint.y)==SOCK){
         vec4 sock=socks[int(paint.z)];
         vec2 local=position.xz-sock.xy;
         local.y+=sin(time*3.4+local.x*.76)*.41*smoothstep(.7,8.,local.x);

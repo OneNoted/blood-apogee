@@ -1,0 +1,123 @@
+namespace apogee
+
+priv const SURVEY_TICKS: u64 = 5
+
+pub struct Game {
+    pub cockpit: Cockpit
+    pub held: Controls = HANDS_OFF
+    pub approach: Approach
+    surveyed: u64 = 0
+    stops: u64 = 0
+    pub radio: Radio
+    pub lens: Lens
+    track: Option<Corridor> = .None
+    particles: Vec<Particle> = []
+    pub mesh: Mesh
+}
+
+pub fn Game.new() -> Game {
+    let cockpit = Cockpit.new(0, .FirstFerry)
+    let approach = cockpit.flight.approach(HANDS_OFF)
+    let lens = cockpit.flight.camera(Look { aspect: 1.0 })
+    Game { cockpit, approach, radio: Radio {}, lens, mesh: Mesh {} }
+}
+
+pub fn Game.settle(mut game: Game) {
+    game.held = HANDS_OFF
+    game.track = .None
+    game.survey()
+    game.radio.tune(game.cockpit.flight, game.approach)
+}
+
+pub fn Game.take_off(mut game: Game, seed: u16, job: Job) {
+    game.enter(Cockpit.new(seed, job))
+}
+
+pub fn Game.open(mut game: Game, log: [u8]) fails { LogError } {
+    game.enter(Cockpit.open(Recording.decode(log)?)?)
+}
+
+priv fn Game.enter(mut game: Game, move cockpit: Cockpit) {
+    game.particles = cockpit.flight.terrain.chart.particles(cockpit.flight.contract.sky)
+    game.cockpit = cockpit
+    game.settle()
+}
+
+pub fn Game.seek(mut game: Game, tick: u64) {
+    game.cockpit.seek(tick)
+    game.settle()
+}
+
+pub fn Game.fly(mut game: Game, held: Controls, ticks: u64) {
+    game.held = game.cockpit.fly(held, ticks)
+    game.glance()
+}
+
+pub fn Game.replay(mut game: Game, ticks: u64) {
+    game.held = game.cockpit.replay(ticks)
+    game.glance()
+}
+
+priv fn Game.glance(mut game: Game) {
+    let flight = game.cockpit.flight
+    let is_stale = flight.clock >= game.surveyed + SURVEY_TICKS || !flight.is_active()
+    let is_new_leg = flight.stops() != game.stops
+    if is_new_leg { game.track = .None }
+    if is_stale || is_new_leg { game.survey() }
+}
+
+priv fn Game.survey(mut game: Game) {
+    let flight = game.cockpit.flight
+    game.approach = flight.approach(game.held)
+    game.surveyed = flight.clock
+    game.stops = flight.stops()
+}
+
+pub fn Game.challenge(mut game: Game) -> bool {
+    let recording = game.cockpit.recording()
+    let ready: Option<()> = try game.cockpit.race(move recording)
+    if ready.is_some() { game.restart() }
+    ready.is_some()
+}
+
+pub fn Game.restart(mut game: Game) {
+    game.cockpit.rewind(0)
+    game.settle()
+}
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+pub enum Model { Landscape, Towns, Forest, Clouds, Courier, Ghost, Beacon, Chevrons, Rings, Weather }
+
+pub const MODELS: [Model; 10] = [
+    .Landscape, .Towns, .Forest, .Clouds, .Courier, .Ghost, .Beacon, .Chevrons, .Rings, .Weather,
+]
+
+pub fn Game.build(mut game: Game, model: Model, seconds: f64) -> u64 {
+    let flight = game.cockpit.flight
+    let chart = flight.terrain.chart
+    game.mesh.clear()
+    match model {
+        .Landscape => game.mesh.landscape(chart),
+        .Towns => game.mesh.towns(chart),
+        .Forest => game.mesh.forest(chart),
+        .Clouds => game.mesh.clouds(chart),
+        .Courier => game.mesh.courier(flight, seconds),
+        .Ghost => if game.cockpit.rival is .Some(rival) { game.mesh.courier(rival.ghost, seconds) },
+        .Beacon => if flight.is_active() { game.mesh.beacon(flight, seconds) },
+        .Chevrons => game.build_chevrons(),
+        .Rings => game.mesh.rings(flight),
+        .Weather => game.mesh.weather(game.particles, flight.contract.sky == .Squall, flight.wind(), game.lens, seconds),
+    }
+    game.mesh.vertices.len()
+}
+
+priv fn Game.build_chevrons(mut game: Game) {
+    let flight = game.cockpit.flight
+    let .Some(leg) = flight.leg() else { return }
+    if game.track is .None {
+        let chart = flight.terrain.chart
+        let from = if flight.stops() == 0 { Pad.SparQuay } else { flight.receipts[flight.stops() - 1].pad }
+        game.track = .Some(Corridor.plan(chart, chart.pad(from), chart.pad(leg.to), leg.load))
+    }
+    if game.track is .Some(track) { game.mesh.chevrons(track, flight.craft.position) }
+}

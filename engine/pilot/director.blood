@@ -1,0 +1,49 @@
+namespace apogee
+
+pub fn Flight.direct(flight: Flight, legs: u64) -> Option<Vec<Controls>> {
+    if !flight.is_active() { return .None }
+    let demo = flight.clone()
+    let tape: Vec<Controls> = []
+    let goal = std.num.min(flight.stops() + legs, flight.contract.legs.len())
+    while demo.is_active() && demo.stops() < goal { demo.direct_leg(mut tape) }
+    if demo.stops() == goal { .Some(tape) } else { .None }
+}
+
+priv fn Flight.direct_leg(mut flight: Flight, mut tape: Vec<Controls>) {
+    let stop = flight.stops()
+    let path = Corridor.plan(flight.terrain.chart, flight.craft.position, flight.target(), flight.load())
+    let need = flight.charge_needed()
+    while flight.is_active() && flight.stops() == stop {
+        let top_up = Controls { drive: .Brake }
+        let is_low = flight.craft.charge < need && flight.is_charging(top_up)
+        let controls = if is_low { top_up } else { path.steer(flight.craft, flight.course_error()) }
+        flight.tick(controls)
+        tape.push(controls)
+    }
+}
+
+pub fn Corridor.steer(path: Corridor, craft: Craft, error: f64) -> Controls {
+    let range = craft.position.ground_distance(path.goal)
+    let speed = craft.speed()
+    let level = path.flight_level(range, speed)
+    let offset = level - craft.position.y - craft.velocity.y * 0.52
+    let is_docked = craft.status is .Docked { .. }
+    let is_aligning = error.abs() > 0.28 || (0.18 * craft.yaw_rate).abs() > 0.12
+    let is_close = range <= braking_range(speed).max(33.0)
+    let is_low = level > craft.position.y + 32.0
+    let is_off_course = range > 38.0 && error.abs() > 0.016
+    Controls {
+        drive: if is_close || is_aligning || is_low { .Brake } else { .Thrust },
+        turn: if !is_off_course { .Ahead } else if error < 0.0 { .Left } else { .Right },
+        lift: if offset > 1.8 || is_docked { .Rise } else if offset < -1.6 { .Sink } else { .Hold },
+    }
+}
+
+priv fn Corridor.flight_level(path: Corridor, range: f64, speed: f64) -> f64 {
+    let along = path.length - range
+    let safe = path.level_at(along).max(path.level_at(along + (1.1 * speed + 18.0).min(100.0)))
+    if range > 137.0 { return safe }
+    if range < 34.0 && speed < 13.0 { return path.goal.y - 8.0 }
+    let hover = if speed > 30.0 { 24.0 } else { 12.0 }
+    mix(path.goal.y + hover, safe, ramp(42.0, 137.0, range))
+}

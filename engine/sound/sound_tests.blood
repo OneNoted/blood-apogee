@@ -1,0 +1,153 @@
+namespace apogee
+
+test "loops join at their ends and calls begin and end in silence" {
+    for voice in VOICES {
+        let last = voice.samples() - 1
+        if voice.is_loop() {
+            assert voice.samples() == 48_000 && voice.sample(765) == voice.sample(48_765)
+            assert (voice.sample(0) - voice.sample(last)).abs() < 0.4
+        } else {
+            assert voice.sample(0) == 0.0 && voice.sample(last).abs() < 0.00001
+        }
+    }
+}
+
+test "every voice is audible, clean and centred" {
+    for voice in VOICES {
+        let sum: f64 = 0.0
+        let energy: f64 = 0.0
+        let peak: f64 = 0.0
+        for i in 0..voice.samples() {
+            let level = voice.sample(i)
+            sum += level
+            energy += level * level
+            peak = peak.max(level.abs())
+        }
+        let count = voice.samples().to_f64()
+        assert peak < 0.85 && (sum / count).abs() < 0.01 && (energy / count).sqrt() > 0.065
+    }
+}
+
+priv fn strength(voice: Voice, hz: f64) -> f64 {
+    let real: f64 = 0.0
+    let imaginary: f64 = 0.0
+    for i in 0..voice.samples() {
+        let (s, c) = (std.f64.TAU * hz * i.to_f64() / SAMPLE_RATE.to_f64()).sin_cos()
+        real += c * voice.sample(i)
+        imaginary += s * voice.sample(i)
+    }
+    2.0 * (real * real + imaginary * imaginary).sqrt() / voice.samples().to_f64()
+}
+
+test "voices carry their own notes" {
+    assert strength(.Fan, 84.0) > 0.22 && strength(.Fan, 168.0) > 0.10
+    assert strength(.Fan, 84.0) > 20.0 * strength(.Fan, 80.0)
+    assert strength(.Charger, 120.0) > 0.2 && strength(.Charger, 240.0) > 0.07
+    assert strength(.CentreStamp, 987.767) > 25.0 * strength(.Stamp, 987.767)
+    assert strength(.GoldComplete, 1174.66) > 25.0 * strength(.Complete, 1174.66)
+}
+
+test "a voice becomes a mono WAV file" {
+    let data = Voice.Stamp.wav()
+    assert data.len() == 44 + 36_000 && data.view_of()[..4] == b"RIFF" && data.view_of()[8..16] == b"WAVEfmt "
+    assert std.bytes.load_u32_le(data, 4).to_u64() == data.len() - 8 && std.bytes.load_u32_le(data, 24) == 24_000
+    assert std.bytes.load_u16_le(data, 22) == 1 && std.bytes.load_u16_le(data, 34) == 16
+    for i in [0u64, 100, 5000, 17_999] {
+        let level = std.bytes.load_u16_le(data, 44 + 2 * i).to_i16().to_f64()
+        assert (level - Voice.Stamp.sample(i) * 32767.0).abs() < 0.51
+    }
+}
+
+priv fn calls(job: Job, script: str) -> Vec<(u64, Voice)> fails { ScriptError } {
+    let flight = Flight.new(27, job)
+    let calls: Vec<(u64, Voice)> = []
+    for controls in parse_script(script)? {
+        let since = flight.clock
+        flight.tick(controls)
+        if flight.radio_call(since) is .Some(voice) { calls.push((flight.clock, voice)) }
+    }
+    calls
+}
+
+test "the radio calls every event once" {
+    assert calls(.FirstFerry, HIGH_FERRY)? ==
+        [(1, .Airborne), (391, .CentreStamp), (577, .CentreStamp), (754, .CentreStamp), (1304, .GoldComplete)]
+    let missed = calls(.FirstFerry, "r140w780s170f470")?
+    assert missed.len() == 5 && missed[1].1 == .MissedRing && missed[4].1 == .Complete
+    let trip = calls(.SignedAndSealed, RETURN)?
+    assert trip.len() == 9 && trip[2].1 == .Stamp && trip[4] == (1232, .HandedOver)
+    assert calls(.FirstFerry, ".3500")? == [(3000, .TenSeconds), (3500, .Abandoned)]
+    let mountain = calls(.FirstFerry, "r50w350s150f650")?
+    assert mountain[mountain.len() - 1] == (912, .Crash)
+}
+
+test "a long batch reports its most important call" {
+    let flight = flown(27, .FirstFerry, HIGH_FERRY)?
+    assert flight.radio_call(0) == .Some(.GoldComplete) && flight.radio_call(1304).is_none()
+    flight.ending = .Some(.Wrecked)
+    flight.craft.status = .Lost(.Water)
+    assert flight.radio_call(0) == .Some(.Splash)
+}
+
+test "climb, bank, wind, charging and a dead motor all sound different" {
+    let brake = Controls { drive: .Brake }
+    let flight = Flight.new(27, .FirstFerry)
+    assert flight.sound(brake)[0].gain == 0.0 && flight.sound(brake)[5].gain == 0.0
+    flight.craft.charge = 40.0
+    assert flight.sound(brake)[5].gain > 0.0 && flight.sound(HANDS_OFF)[5].gain == 0.0
+    let island = flight.terrain.chart.pad(.LarkIsland)
+    let hover = hovering(27, .FirstFerry, island.raised(8.0), ZERO).sound(HANDS_OFF)
+    assert hover[0].gain > 0.0 && hover[0].pan < 0.0 && hover[1].pan > 0.0 && hover[3].gain > 0.0
+    let fast = hovering(27, .FirstFerry, island.raised(108.0), vec3(0.0, 0.0, -60.0))
+    fast.craft.collective += 4.0
+    fast.craft.roll = 0.31
+    let high = fast.sound(HANDS_OFF)
+    assert high[0].rate > hover[0].rate && high[0].gain != high[1].gain && high[3].gain == 0.0
+    assert high[2].gain > hover[2].gain && high[4].gain == 0.0
+    fast.contract = Job.LastLight.contract()
+    assert fast.sound(HANDS_OFF)[4].gain > 0.0
+    fast.craft.charge = 0.0
+    assert fast.sound(HANDS_OFF)[0].gain == 0.0 && fast.sound(HANDS_OFF)[2].gain > 0.0
+}
+
+priv fn listen_along(script: str, batch: u64) -> Vec<Voice> fails { ScriptError } {
+    let flight = Flight.new(27, .FirstFerry)
+    let radio = Radio {}
+    radio.tune(flight, flight.approach(HANDS_OFF))
+    let tape = parse_script(script)?
+    let heard: Vec<Voice> = []
+    for i in 0..tape.len() {
+        flight.tick(tape[i])
+        if i % batch != 0 && flight.is_active() { continue }
+        if radio.listen(flight, flight.approach(tape[i]), false) is .Some(voice) { heard.push(voice) }
+    }
+    heard
+}
+
+test "an approach is called in order: rings, brake, lined up, delivered" {
+    let heard = listen_along("r50w780s170f232", 7)?
+    let opening: Vec<Voice> = [.Airborne, .Stamp, .Stamp, .Stamp, .BrakeNow, .LinedUp]
+    assert heard.slice(0, 6) == opening && heard[heard.len() - 1] == .Complete
+}
+
+test "a warning keeps quiet for two seconds, and fast replays only call landings" {
+    let flight = hovering(27, .FirstFerry, vec3(0.0, 500.0, 700.0), ZERO)
+    let calm = flight.approach(HANDS_OFF)
+    let danger = Approach { advice: .Terrain, ..calm.clone() }
+    let radio = Radio {}
+    radio.tune(flight, calm)
+    let heard: Vec<u64> = []
+    for tick in [2u64, 3, 4, 12, 105, 120, 125] {
+        flight.clock = tick
+        let approach = if tick is 3 | 12 | 105 | 125 { danger.clone() } else { calm.clone() }
+        if radio.listen(flight, approach, false) is .Some(_) { heard.push(tick) }
+    }
+    assert heard == [3, 125]
+    flight.clock = 300
+    radio.tune(flight, calm)
+    flight.clock = 301
+    assert radio.listen(flight, danger, true).is_none()
+    flight.ending = .Some(.Late)
+    flight.clock = 302
+    assert radio.listen(flight, danger, true) == .Some(.Abandoned)
+}

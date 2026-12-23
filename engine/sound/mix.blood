@@ -1,0 +1,39 @@
+namespace apogee
+
+@derive(Copy, std.Json)
+pub struct Channel {
+    pub voice: Voice
+    pub gain: f64
+    pub rate: f64
+    pub pan: f64
+}
+
+pub fn Flight.sound(flight: Flight, controls: Controls) -> [Channel; 6] {
+    let craft = flight.craft
+    let wind = flight.wind()
+    let flow = craft.velocity.sub(wind.flow)
+    let (east, north) = craft.heading.sin_cos()
+    let slip = ramp(0.0, 77.0, flow.length())
+    let pan = ((flow.x * north + flow.z * east) / 26.0).clamp(-0.74, 0.74)
+    let live = if flight.is_active() { 1.0 } else { 0.0 }
+    let is_running = flight.is_active() && craft.status == .Flying && craft.has_power()
+    let lift = (craft.collective / GRAVITY).clamp(0.0, 2.0)
+    let effort = craft.pitch.abs() * 0.35 + craft.roll.abs() * 0.15 + flight.load() * 0.09
+    let volume = if is_running { 0.078 + 0.042 * lift + 0.055 * effort } else { 0.0 }
+    let tone = 0.72 + lift * 0.21 + effort * 0.36
+    let bank = craft.roll.clamp(-1.0, 1.0)
+    let floor = flight.terrain.chart.ground(craft.position.x, craft.position.z).height()
+    let wash = 1.0 - ramp(1.0, 33.0, craft.position.y - floor)
+    let is_charging = flight.is_active() && flight.is_charging(controls) && craft.charge < FULL_CHARGE
+    [
+        Channel { voice: .Fan, gain: volume * (1.0 + 0.13 * bank), rate: tone + 0.028 * bank, pan: -0.56 },
+        Channel { voice: .Fan, gain: volume * (1.0 - 0.13 * bank), rate: tone * 1.009 - 0.028 * bank, pan: 0.56 },
+        Channel { voice: .Air, gain: live * (0.009 + 0.22 * slip + 0.036 * wind.snow), rate: 0.74 + 0.50 * slip, pan },
+        Channel { voice: .Wash, gain: volume * wash * 1.16, rate: 0.86 + lift * 0.13, pan: 0.0 },
+        Channel { voice: .Shower, gain: live * 0.19 * wind.rain, rate: 0.91 + 0.15 * wind.strength, pan: -pan * 0.6 },
+        Channel {
+            voice: .Charger, gain: if is_charging { 0.14 } else { 0.0 },
+            rate: 0.84 + craft.charge / FULL_CHARGE * 0.31, pan: 0.0,
+        },
+    ]
+}

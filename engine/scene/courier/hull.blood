@@ -1,0 +1,96 @@
+namespace apogee
+
+@derive(Copy)
+struct Section {
+    z: f64
+    width: f64
+    base: f64
+    belt: f64
+    roof: f64
+}
+
+const HULL: [Section; 7] = [
+    Section { z: -4.18, width: 0.40, base: 1.15, belt: 1.48, roof: 1.78 },
+    Section { z: -3.58, width: 0.91, base: 0.87, belt: 1.96, roof: 2.23 },
+    Section { z: -2.35, width: 1.22, base: 0.65, belt: 1.95, roof: 3.24 },
+    Section { z: -0.55, width: 1.34, base: 0.58, belt: 1.91, roof: 3.54 },
+    Section { z: 0.33, width: 1.31, base: 0.61, belt: 1.95, roof: 3.43 },
+    Section { z: 2.36, width: 1.03, base: 0.89, belt: 1.93, roof: 2.74 },
+    Section { z: 3.12, width: 0.65, base: 1.33, belt: 1.87, roof: 2.39 },
+]
+
+priv const WINDSCREEN: u32 = 0x20556E
+priv const SIDE_WINDOW: u32 = 0x215469
+
+fn Section.rib(s: Section, side: f64, k: u64) -> Vec3 {
+    let w = s.width * side
+    match k {
+        0 => vec3(0.0, s.base, s.z),
+        1 => vec3(0.71 * w, s.base + 0.07, s.z),
+        2 => vec3(0.98 * w, mix(s.base, s.belt, 0.72), s.z),
+        3 => vec3(w, s.belt, s.z),
+        4 => vec3(0.85 * w, mix(s.belt, s.roof, 0.72), s.z),
+        5 => vec3(0.55 * w, s.roof - 0.03, s.z),
+        _ => vec3(0.0, s.roof, s.z),
+    }
+}
+
+priv fn hull_paint(section: u64, band: u64) -> u32 {
+    match (section, band) {
+        (_, 0) => PETROL,
+        (_, 1) => CORAL,
+        (_, 2) => PARCHMENT,
+        (0, _) => SAFFRON,
+        (1, _) | (2, 3) | (2, 4) => WINDSCREEN,
+        (3, 3) => SIDE_WINDOW,
+        (4, 5) => SAFFRON,
+        (5, _) => PETROL,
+        _ => CORAL,
+    }
+}
+
+pub fn Mesh.hull(mut mesh: Mesh, side: f64) {
+    for s in 0..6 {
+        for k in 0..6 {
+            let paint = hull_paint(s, k)
+            let is_window = paint == WINDSCREEN || paint == SIDE_WINDOW
+            let a = HULL[s].rib(side, k)
+            let b = HULL[s + 1].rib(side, k)
+            let c = HULL[s + 1].rib(side, k + 1)
+            mesh.material = if is_window { .Glass } else { .Enamel }
+            mesh.quad(a, b, c, HULL[s].rib(side, k + 1), paint)
+            mesh.material = .Enamel
+            if is_window && (k == 3 || k == 5) { mesh.strut(a, b, 0.045, INK) }
+            if is_window && (s == 1 || s == 3) { mesh.strut(b, c, 0.057, INK) }
+        }
+    }
+    mesh.bulkhead(HULL[0], side, CORAL)
+    mesh.bulkhead(HULL[6], side, INK)
+    mesh.postmark(side)
+}
+
+priv fn Mesh.bulkhead(mut mesh: Mesh, s: Section, side: f64, paint: u32) {
+    for k in 0..6 { mesh.triangle(vec3(0.0, s.belt, s.z), s.rib(side, k), s.rib(side, k + 1), paint) }
+}
+
+priv fn Mesh.postmark(mut mesh: Mesh, side: f64) {
+    let tip = crest_point(side, 0.12, 0.49)
+    let wing = crest_point(side, 0.84, 0.88)
+    let notch = crest_point(side, 0.57, 0.46)
+    let low = crest_point(side, 0.72, 0.14)
+    mesh.triangle(tip, wing, notch, PARCHMENT)
+    mesh.triangle(tip, notch, low, SAFFRON)
+}
+
+priv fn crest_point(side: f64, u: f64, v: f64) -> Vec3 {
+    let a = HULL[4].rib(side, 3)
+    let b = HULL[5].rib(side, 3)
+    let c = HULL[5].rib(side, 4)
+    let d = HULL[4].rib(side, 4)
+    let p = if u > v {
+        a.scale(1.0 - u).add(b.scale(u - v).add(c.scale(v)))
+    } else {
+        a.scale(1.0 - v).add(c.scale(u).add(d.scale(v - u)))
+    }
+    vec3(p.x + side * 0.021, p.y, p.z)
+}

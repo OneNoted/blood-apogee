@@ -1,0 +1,41 @@
+namespace apogee
+
+@derive(Copy, Eq, std.Json)
+pub struct Vec3 {
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+}
+
+pub const ZERO: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 0.0 }
+
+pub fn vec3(x: f64, y: f64, z: f64) -> Vec3 { Vec3 { x, y, z } }
+
+pub fn Vec3.add(p: Vec3, q: Vec3) -> Vec3 { vec3(p.x + q.x, p.y + q.y, p.z + q.z) }
+
+pub fn Vec3.sub(p: Vec3, q: Vec3) -> Vec3 { vec3(p.x - q.x, p.y - q.y, p.z - q.z) }
+
+pub fn Vec3.scale(p: Vec3, k: f64) -> Vec3 { vec3(p.x * k, p.y * k, p.z * k) }
+
+pub fn Vec3.raised(p: Vec3, metres: f64) -> Vec3 { vec3(p.x, p.y + metres, p.z) }
+
+pub fn Vec3.lerp(p: Vec3, q: Vec3, t: f64) -> Vec3 { vec3(mix(p.x, q.x, t), mix(p.y, q.y, t), mix(p.z, q.z, t)) }
+
+pub fn Vec3.dot(p: Vec3, q: Vec3) -> f64 { p.x * q.x + p.y * q.y + p.z * q.z }
+
+pub fn Vec3.cross(p: Vec3, q: Vec3) -> Vec3 {
+    vec3(p.y * q.z - p.z * q.y, p.z * q.x - p.x * q.z, p.x * q.y - p.y * q.x)
+}
+
+pub fn Vec3.length(p: Vec3) -> f64 { p.dot(p).sqrt() }
+
+pub fn Vec3.normalize_or_zero(p: Vec3) -> Vec3 {
+    let length = p.length()
+    if length <= 0.0000001 { ZERO } else { p.scale(1.0 / length) }
+}
+
+pub fn Vec3.ground_length(p: Vec3) -> f64 { (square(p.x) + square(p.z)).sqrt() }
+
+pub fn Vec3.ground_distance(p: Vec3, q: Vec3) -> f64 { p.sub(q).ground_length() }
+
+pub fn Vec3.course_to(p: Vec3, q: Vec3) -> f64 { (q.x - p.x).atan2(p.z - q.z) }

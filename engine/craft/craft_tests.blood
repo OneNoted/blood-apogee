@@ -1,0 +1,107 @@
+namespace apogee
+
+priv fn airborne(chart: Chart, position: Vec3, velocity: Vec3) -> Craft {
+    Craft { position, velocity, status: .Flying, ..Craft.docked(chart, .SparQuay) }
+}
+
+priv fn steps(mut craft: Craft, seed: u16, keys: str, air: Air, count: u64) fails { ScriptError } {
+    let terrain = Terrain.new(Chart.survey(seed))
+    let controls = parse_chord(keys)?
+    for _ in 0..count { craft.step(mut terrain, controls, air) }
+}
+
+test "the skids stay planted until lift, a hover settles and a descent docks again" {
+    let quay = Chart.survey(27).pad(.SparQuay)
+    let craft = Craft.docked(Chart.survey(27), .SparQuay)
+    steps(mut craft, 27, "w", Air {}, 10)?
+    assert craft.position == quay && craft.status == .Docked(.SparQuay) && craft.charge == FULL_CHARGE
+    steps(mut craft, 27, "r", Air {}, 80)?
+    assert craft.position.y > quay.y + 10.0 && craft.status == .Flying
+    steps(mut craft, 27, ".", Air {}, 250)?
+    assert craft.velocity.length() < 0.1
+    steps(mut craft, 27, "f", Air {}, 300)?
+    assert craft.status == .Docked(.SparQuay) && craft.position.y == quay.y && craft.charge < FULL_CHARGE
+    assert craft.touchdown.get()?.sink < MAX_SINK
+}
+
+test "opposite turns mirror each other and the bank builds gradually" {
+    let left = airborne(Chart.survey(27), vec3(0.0, 600.0, 0.0), vec3(0.0, 0.0, -50.0))
+    let right = left.clone()
+    steps(mut right, 27, "wd", Air {}, 1)?
+    assert right.heading > 0.0 && right.heading < 0.01 && right.roll.abs() < 0.2
+    steps(mut right, 27, "wd", Air {}, 49)?
+    steps(mut left, 27, "wa", Air {}, 50)?
+    assert right.position.x > 3.0 && right.roll > 0.2 && right.heading > 0.3
+    assert close(left.position.x, -right.position.x) && close(left.position.z, right.position.z)
+    assert close(left.roll, -right.roll) && close(left.velocity.x, -right.velocity.x)
+}
+
+test "moving air carries a hovering courier, and the brake fights the drift" {
+    let wind = Air { flow: vec3(12.0, 4.0, -2.0) }
+    let free = airborne(Chart.survey(17), vec3(0.0, 500.0, 0.0), ZERO)
+    let held = free.clone()
+    steps(mut free, 17, ".", wind, 160)?
+    steps(mut held, 17, "s", wind, 160)?
+    assert free.position.x > 16.0 && free.position.y > 501.0 && free.position.z < -0.5
+    assert held.position.x.abs() < 2.0 && held.speed() < 1.0
+}
+
+test "cargo costs charge and acceleration" {
+    let empty = airborne(Chart.survey(17), vec3(0.0, 500.0, 0.0), ZERO)
+    let full = empty.clone()
+    steps(mut full, 17, "wr", Air { load: 1.0 }, 100)?
+    steps(mut empty, 17, "wr", Air {}, 100)?
+    assert empty.speed() > full.speed() && empty.position.y > full.position.y && empty.charge > full.charge
+}
+
+test "sliding, dropping, missing the circle and leaving the chart all end a flight" {
+    let chart = Chart.survey(27)
+    let quay = chart.pad(.SparQuay)
+    let ends: Vec<(Vec3, Vec3, Loss)> = [
+        (quay.raised(0.02), vec3(27.0, -2.0, 0.0), .HardLanding), (quay.raised(0.02), vec3(0.0, -26.0, 0.0), .HardLanding),
+        (quay.add(vec3(PAD_RADIUS + 0.5, 0.01, 0.0)), vec3(0.0, -1.0, 0.0), .Terrain),
+        (vec3(0.0, LAKE + 0.01, 0.0), vec3(0.0, -1.0, 0.0), .Water),
+        (vec3(EDGE - 0.1, 980.0, 0.0), vec3(40.0, 0.0, -12.0), .OffChart),
+        (vec3(0.0, CEILING - 0.01, 0.0), vec3(0.0, 10.0, 0.0), .OffChart),
+    ]
+    for (position, velocity, loss) in ends {
+        let craft = airborne(chart, position, velocity)
+        steps(mut craft, 27, ".", Air {}, 1)?
+        assert craft.status == .Lost(loss) && craft.position.x <= EDGE && craft.position.y <= CEILING
+        let charge = craft.charge
+        steps(mut craft, 27, "r", Air {}, 20)?
+        assert craft.ticks == 1 && craft.charge == charge
+    }
+}
+
+test "a courier without power falls into the lake and stays on it" {
+    let craft = airborne(Chart.survey(27), vec3(0.0, 44.0, 0.0), ZERO)
+    craft.charge = 0.0
+    steps(mut craft, 27, "r", Air {}, 200)?
+    assert craft.status == .Lost(.Water) && craft.position.y == LAKE && craft.charge == 0.0 && craft.ticks < 200
+}
+
+test "thrust, drag, bank and lift balance on every tick of a random flight" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let terrain = Terrain.new(Chart.survey(rng.below(65536).to_u16()))
+    let sky: Sky = if rng.below(2) == 0 { .Clear } else { .Squall }
+    let craft = airborne(terrain.chart, vec3(0.0, 700.0, 0.0), vec3(rng.range_f64(-30.0, 30.0), 0.0, -40.0))
+    let controls = HANDS_OFF
+    for tick in 0..400 {
+        if tick % 40 == 0 { controls = Controls.from_buttons(rng.below(128).to_u8()) }
+        let old = craft.clone()
+        let air = terrain.air(sky, tick, 0.0, old.position)
+        craft.step(mut terrain, controls, air)
+        if craft.status != .Flying { break }
+        let ahead = vec3(craft.heading.sin(), 0.0, -craft.heading.cos())
+        let right = vec3(craft.heading.cos(), 0.0, craft.heading.sin())
+        let gain = craft.velocity.sub(old.velocity).scale(1.0 / DT)
+        let forward = old.velocity.sub(air.flow).dot(ahead)
+        let drag = if controls.drive == .Brake { 0.0 } else { forward * (0.092 + 0.0025 * forward.abs()) }
+        let rise = old.velocity.y - air.flow.y
+        assert close(gain.dot(ahead) + drag, 42.0 * craft.pitch.sin()) && close(gain.dot(right), 48.0 * craft.roll.sin())
+        assert close(gain.y + GRAVITY + rise * (0.032 + 0.003 * rise.abs()) - 0.52 * air.flow.y, craft.collective)
+        let middle = old.position.add(old.velocity.add(craft.velocity).scale(DT / 2.0))
+        assert craft.position.sub(middle).length() < 0.000001 && craft.charge < old.charge
+    }
+}

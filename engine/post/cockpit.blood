@@ -1,0 +1,119 @@
+namespace apogee
+
+pub struct Rival {
+    pub tape: Vec<Controls>
+    pub finish: Flight
+    pub ghost: Flight
+}
+
+pub struct Cockpit {
+    pub flight: Flight
+    pub tape: Vec<Controls> = []
+    pub rival: Option<Rival> = .None
+    plan: Vec<Controls> = []
+}
+
+pub fn Cockpit.new(seed: u16, job: Job) -> Cockpit { Cockpit { flight: Flight.new(seed, job) } }
+
+pub fn Cockpit.flown(seed: u16, job: Job, tape: [Controls]) -> Cockpit {
+    let cockpit = Cockpit.new(seed, job)
+    cockpit.follow(tape)
+    cockpit
+}
+
+pub fn Cockpit.open(move recording: Recording) -> Cockpit fails { LogError } {
+    let flight = recording.fly()?
+    Cockpit { flight, tape: std.mem.take(mut recording.tape) }
+}
+
+pub fn Cockpit.recording(cockpit: Cockpit) -> Recording {
+    Recording { seed: cockpit.flight.terrain.chart.seed, job: cockpit.flight.job, tape: cockpit.tape.clone() }
+}
+
+pub fn Cockpit.is_guided(cockpit: Cockpit) -> bool { !cockpit.plan.is_empty() }
+
+pub fn Cockpit.guide(mut cockpit: Cockpit, legs: u64) -> bool {
+    let .Some(plan) = cockpit.flight.direct(legs) else { return false }
+    plan.reverse()
+    cockpit.take_over()
+    cockpit.plan = plan
+    true
+}
+
+pub fn Cockpit.take_over(mut cockpit: Cockpit) {
+    cockpit.plan.clear()
+    cockpit.tape.truncate(cockpit.flight.clock)
+}
+
+pub fn Cockpit.fly(mut cockpit: Cockpit, held: Controls, ticks: u64) -> Controls {
+    let is_guided = cockpit.is_guided()
+    let last = held
+    for _ in 0..ticks {
+        if !cockpit.flight.is_active() { break }
+        if is_guided { last = cockpit.plan.try_pop() ?? break }
+        cockpit.flight.tick(last)
+        cockpit.tape.push(last)
+    }
+    cockpit.move_ghost()
+    last
+}
+
+pub fn Cockpit.follow(mut cockpit: Cockpit, tape: [Controls]) {
+    for controls in tape { let _ = cockpit.fly(controls, 1) }
+}
+
+pub fn Cockpit.rewind(mut cockpit: Cockpit, tick: u64) {
+    cockpit.seek(tick)
+    cockpit.take_over()
+}
+
+pub fn Cockpit.last_change(cockpit: Cockpit) -> u64 {
+    let start = cockpit.tape.len()
+    while start > 0 && cockpit.tape[start - 1] == cockpit.tape[cockpit.tape.len() - 1] { start -= 1 }
+    start
+}
+
+pub fn Cockpit.replay(mut cockpit: Cockpit, ticks: u64) -> Controls {
+    let start = cockpit.flight.clock
+    let end = std.num.min(start + ticks, cockpit.tape.len())
+    cockpit.flight.fly(cockpit.tape.view_of()[start..end])
+    cockpit.move_ghost()
+    if end > 0 { cockpit.tape[end - 1] } else { HANDS_OFF }
+}
+
+pub fn Cockpit.seek(mut cockpit: Cockpit, tick: u64) {
+    let end = std.num.min(tick, cockpit.tape.len())
+    cockpit.plan.clear()
+    let (seed, job) = (cockpit.flight.terrain.chart.seed, cockpit.flight.job)
+    cockpit.flight = Flight.replay(seed, job, cockpit.tape.view_of()[..end])
+    if cockpit.rival.take() is .Some(rival) {
+        cockpit.rival = .Some(Rival { ghost: Flight.new(seed, job), ..rival })
+        cockpit.move_ghost()
+    }
+}
+
+pub fn Cockpit.race(mut cockpit: Cockpit, move recording: Recording) fails { LogError, RaceError } {
+    let finish = recording.fly()?
+    let _ = Race.compare(cockpit.flight, finish)?
+    let ghost = Flight.new(recording.seed, recording.job)
+    cockpit.rival = .Some(Rival { tape: std.mem.take(mut recording.tape), finish, ghost })
+    cockpit.move_ghost()
+}
+
+pub fn Cockpit.rival_recording(cockpit: Cockpit) -> Option<Recording> {
+    let .Some(rival) = cockpit.rival else { return .None }
+    let flight = rival.finish
+    .Some(Recording { seed: flight.terrain.chart.seed, job: flight.job, tape: rival.tape.clone() })
+}
+
+pub fn Cockpit.standings(cockpit: Cockpit) -> Option<Race> {
+    let .Some(rival) = cockpit.rival else { return .None }
+    (try Race.compare(cockpit.flight, rival.finish)).ok()
+}
+
+priv fn Cockpit.move_ghost(mut cockpit: Cockpit) {
+    let .Some(rival) = cockpit.rival.take() else { return }
+    let end = std.num.min(cockpit.flight.clock, rival.tape.len())
+    rival.ghost.fly(rival.tape.view_of()[rival.ghost.clock..end])
+    cockpit.rival = .Some(rival)
+}

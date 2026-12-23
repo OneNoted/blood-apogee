@@ -1,0 +1,28 @@
+namespace apogee
+
+pub fn square(x: f64) -> f64 { x * x }
+
+pub fn mix(a: f64, b: f64, t: f64) -> f64 { a + (b - a) * t }
+
+pub fn smooth(t: f64) -> f64 {
+    let x = t.clamp(0.0, 1.0)
+    x * x * (3.0 - 2.0 * x)
+}
+
+pub fn ramp(low: f64, high: f64, value: f64) -> f64 { smooth((value - low) / (high - low)) }
+
+pub fn wrap_angle(radians: f64) -> f64 {
+    radians - std.f64.TAU * ((radians + std.f64.PI) / std.f64.TAU).floor()
+}
+
+pub fn compass(radians: f64) -> u64 { (360.5 + radians * 180.0 / std.f64.PI).floor().to_u64() % 360 }
+
+pub const DICE: u64 = 65521
+
+pub fn dice(seed: u64, a: u64, b: u64) -> u64 {
+    let n = (seed * 1013 + a * 2719 + b * 3571 + 197) % DICE
+    n = (n * n + 239 * n + 653) % DICE
+    (n * 3911 + 139) % DICE
+}
+
+pub fn noise(seed: u64, a: u64, b: u64) -> f64 { dice(seed, a, b).to_f64() / 32760.0 - 1.0 }

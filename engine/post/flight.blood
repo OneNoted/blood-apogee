@@ -1,0 +1,137 @@
+namespace apogee
+
+pub const CHARGE_RATE: f64 = 5.0
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+pub enum Ending { Delivered, Wrecked, Late, Stranded }
+
+pub const ENDINGS: [Ending; 4] = [.Delivered, .Wrecked, .Late, .Stranded]
+
+pub fn Ending.name(ending: Ending) -> str {
+    match ending {
+        .Delivered => "Delivered",
+        .Wrecked => "Flight lost",
+        .Late => "Deadline missed",
+        .Stranded => "Stranded",
+    }
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct Receipt {
+    pub pad: Pad
+    pub tick: u64
+    pub offset: f64
+    pub speed: f64
+    pub sink: f64
+    pub quality: u64
+}
+
+pub struct Flight {
+    pub terrain: Terrain
+    pub job: Job
+    pub contract: Contract
+    pub craft: Craft
+    pub clock: u64 = 0
+    pub ending: Option<Ending> = .None
+    pub recharged: f64 = 0.0
+    pub receipts: Vec<Receipt> = []
+    pub stamps: StampBook
+}
+
+pub fn Flight.new(seed: u16, job: Job) -> Flight {
+    let chart = Chart.survey(seed)
+    let craft = Craft.docked(chart, .SparQuay)
+    let stamps = StampBook.new(chart, job)
+    Flight { terrain: Terrain.new(move chart), job, contract: job.contract(), craft, stamps }
+}
+
+pub fn Flight.replay(seed: u16, job: Job, tape: [Controls]) -> Flight {
+    let flight = Flight.new(seed, job)
+    flight.fly(tape)
+    flight
+}
+
+pub fn Flight.is_active(flight: Flight) -> bool { flight.ending is .None }
+
+pub fn Flight.stops(flight: Flight) -> u64 { flight.receipts.len() }
+
+pub fn Flight.leg(flight: Flight) -> Option<Leg> { flight.contract.legs.get_cloned(flight.stops()) }
+
+pub fn Flight.load(flight: Flight) -> f64 { if flight.leg() is .Some(leg) { leg.load } else { 0.0 } }
+
+pub fn Flight.target(flight: Flight) -> Vec3 {
+    if flight.leg() is .Some(leg) { flight.terrain.chart.pad(leg.to) } else { flight.craft.position }
+}
+
+pub fn Flight.wind(flight: Flight) -> Wind {
+    flight.terrain.chart.wind(flight.contract.sky, flight.clock, flight.craft.position)
+}
+
+pub fn Flight.score(flight: Flight) -> u64 {
+    if !(flight.ending is .Some(.Delivered)) { return 0 }
+    let score = 250 * flight.stops() + (flight.contract.limit - flight.clock) * 2 / HZ
+    if flight.clock <= flight.contract.par { score += 100 }
+    for receipt in flight.receipts { score += receipt.quality }
+    score
+}
+
+pub fn Flight.is_charging(flight: Flight, controls: Controls) -> bool {
+    let .Docked(pad) = flight.craft.status else { return false }
+    controls.drive == .Brake && controls.lift != .Rise && pad.has_charger()
+}
+
+pub fn Flight.fly(mut flight: Flight, tape: [Controls]) {
+    for controls in tape { flight.tick(controls) }
+}
+
+pub fn Flight.tick(mut flight: Flight, controls: Controls) {
+    if !flight.is_active() { return }
+    let from = flight.craft.position
+    let leg = flight.stops()
+    let was_docked = flight.craft.status is .Docked { .. }
+    if flight.is_charging(controls) {
+        flight.plug_in()
+    } else {
+        let air = flight.terrain.air(flight.contract.sky, flight.clock, flight.load(), from)
+        flight.craft.step(mut flight.terrain, controls, air)
+    }
+    flight.stamps.record(leg, from, flight.craft.position, flight.clock)
+    flight.clock += 1
+    flight.settle(was_docked)
+}
+
+priv fn Flight.plug_in(mut flight: Flight) {
+    let amount = (DT * CHARGE_RATE).min(FULL_CHARGE - flight.craft.charge)
+    flight.craft.charge += amount
+    flight.recharged += amount
+}
+
+priv fn Flight.settle(mut flight: Flight, was_docked: bool) {
+    match flight.craft.status {
+        .Lost { .. } => flight.ending = .Some(.Wrecked),
+        .Flying => flight.check_deadline(),
+        .Docked(pad) => {
+            if !was_docked { flight.hand_over(pad) }
+            flight.check_deadline()
+            let is_stuck = !flight.craft.has_power() && !pad.has_charger()
+            if is_stuck && flight.is_active() { flight.ending = .Some(.Stranded) }
+        },
+    }
+}
+
+priv fn Flight.check_deadline(mut flight: Flight) {
+    if flight.is_active() && flight.clock >= flight.contract.limit { flight.ending = .Some(.Late) }
+}
+
+priv fn Flight.hand_over(mut flight: Flight, pad: Pad) {
+    let .Some(leg) = flight.leg() else { return }
+    if leg.to != pad { return }
+    let landing = flight.craft.touchdown ?? Touchdown { speed: 0.0, sink: 0.0 }
+    let offset = flight.craft.position.ground_distance(flight.terrain.chart.pad(pad))
+    let penalty = 50.0 * offset / PAD_RADIUS + 25.0 * landing.speed / MAX_SLIDE + 25.0 * landing.sink / MAX_SINK
+    flight.receipts.push(Receipt {
+        pad, tick: flight.clock, offset, speed: landing.speed, sink: landing.sink,
+        quality: (100.0 - penalty).clamp(0.0, 100.0).floor().to_u64(),
+    })
+    if flight.stops() == flight.contract.legs.len() { flight.ending = .Some(.Delivered) }
+}

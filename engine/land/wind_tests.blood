@@ -1,0 +1,39 @@
+namespace apogee
+
+priv const FRONTS: [Sky; 3] = [.Crosswind, .Flurries, .Squall]
+
+test "wind moves a hovering courier, and the clear sky does not" {
+    let tape = parse_script("r160w260")?
+    let terrain = Terrain.new(Chart.survey(27))
+    let calm = drift(mut terrain, .Clear, tape)
+    let windy = drift(mut terrain, .Crosswind, tape)
+    assert windy.position.x > calm.position.x + 15.0 && windy.status == .Flying && calm.position.x == 0.0
+    let free = drift(mut terrain, .Crosswind, parse_script("r130.250")?)
+    let held = drift(mut terrain, .Crosswind, parse_script("r130s250")?)
+    assert free.position.x - held.position.x > 25.0 && held.speed() < 0.05 && held.status == .Flying
+}
+
+test "the ground shelters a parked courier, and a front varies in time and height" {
+    let chart = Chart.survey(21)
+    let pad = chart.pad(.LarkIsland)
+    for sky in FRONTS {
+        assert chart.wind(sky, 300, pad).flow == ZERO
+        let wind = chart.wind(sky, 300, pad.raised(105.0))
+        assert wind.speed > 2.0 && wind.speed < 31.0 && wind.flow.y.abs() < 5.0 && wind.heading < 360
+        assert wind.strength >= 0.0 && wind.strength <= 1.0
+        assert wind.speed != chart.wind(sky, 740, pad.raised(105.0)).speed
+        assert wind.speed != chart.wind(sky, 300, pad.raised(305.0)).speed
+        assert (wind.snow > 0.0) == (sky == .Flurries) && (wind.dusk > 0.0) == (sky == .Squall)
+    }
+}
+
+test "half a second changes the wind only a little" {
+    let chart = Chart.survey(65535)
+    let p = vec3(115.0, 900.0, 216.0)
+    for sky in FRONTS {
+        for i in 0..30 {
+            let change = chart.wind(sky, i * 450, p).flow.sub(chart.wind(sky, i * 450 + 25, p).flow)
+            assert change.ground_length() < 3.0 && change.y.abs() < 2.4
+        }
+    }
+}

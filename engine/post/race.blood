@@ -1,0 +1,83 @@
+namespace apogee
+
+pub const CHECKS_PER_LEG: u64 = RINGS_PER_LEG + 1
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+pub enum Standing { Racing, Won, Lost, Tied, DidNotFinish }
+
+pub fn Standing.name(standing: Standing) -> str {
+    match standing {
+        .Racing => "In flight",
+        .Won => "Won",
+        .Lost => "Lost",
+        .Tied => "Tie",
+        .DidNotFinish => "Did not finish",
+    }
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct Split {
+    pub leg: u64
+    pub gate: u64
+    pub pilot_ms: u64
+    pub rival_ms: u64
+    pub gap_ms: i64
+    pub sector_ms: i64
+    pub stamps: i64
+}
+
+@derive(std.Json)
+pub struct Race {
+    pub standing: Standing
+    pub splits: Vec<Split>
+}
+
+@derive(Copy, Eq)
+pub enum RaceError { DifferentChart, DifferentJob, UnfinishedRival }
+
+pub fn RaceError.message(error: RaceError) -> str {
+    match error {
+        .DifferentChart => "the rival flew another chart",
+        .DifferentJob => "the rival flew another job",
+        .UnfinishedRival => "the rival did not deliver everything",
+    }
+}
+
+pub fn Race.compare(pilot: Flight, rival: Flight) -> Race fails { RaceError } {
+    if pilot.terrain.chart.seed != rival.terrain.chart.seed { fail .DifferentChart }
+    if pilot.job != rival.job { fail .DifferentJob }
+    if !(rival.ending is .Some(.Delivered)) { fail .UnfinishedRival }
+    let splits: Vec<Split> = []
+    let gap_before: i64 = 0
+    let stamps: i64 = 0
+    for i in 0..pilot.stamps.passes.len() + pilot.stops() {
+        let (leg, gate) = (i / CHECKS_PER_LEG, i % CHECKS_PER_LEG)
+        if gate < RINGS_PER_LEG {
+            let ring = leg * RINGS_PER_LEG + gate
+            stamps += pilot.stamps.passes[ring].points.to_i64() - rival.stamps.passes[ring].points.to_i64()
+        }
+        let pilot_ms = pilot.time_at(leg, gate)
+        let rival_ms = rival.time_at(leg, gate)
+        let gap_ms = pilot_ms.to_i64() - rival_ms.to_i64()
+        splits.push(Split {
+            leg: leg + 1, gate: gate + 1, pilot_ms, rival_ms, gap_ms, sector_ms: gap_ms - gap_before, stamps,
+        })
+        gap_before = gap_ms
+    }
+    Race { standing: standing(pilot, rival.clock), splits }
+}
+
+priv fn standing(pilot: Flight, target: u64) -> Standing {
+    match pilot.ending {
+        .None => .Racing,
+        .Some(.Delivered) => match pilot.clock.cmp(target) { .Less => .Won, .Equal => .Tied, .Greater => .Lost },
+        .Some(_) => .DidNotFinish,
+    }
+}
+
+pub fn ticks_to_ms(ticks: u64) -> u64 { ticks * 1000 / HZ }
+
+pub fn Flight.time_at(flight: Flight, leg: u64, gate: u64) -> u64 {
+    if gate == RINGS_PER_LEG { return ticks_to_ms(flight.receipts[leg].tick) }
+    (flight.stamps.passes[leg * RINGS_PER_LEG + gate].tick * 1000.0 * DT).round().to_u64()
+}

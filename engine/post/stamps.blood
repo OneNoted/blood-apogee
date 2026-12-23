@@ -1,0 +1,117 @@
+namespace apogee
+
+pub const RINGS_PER_LEG: u64 = 3
+
+@derive(Copy, std.Json)
+pub struct Ring {
+    pub centre: Vec3
+    pub ahead: Vec3
+    pub radius: f64
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct Pass {
+    pub tick: f64
+    pub right: f64
+    pub high: f64
+    pub points: u64
+}
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+pub enum Badge { Unranked, Bronze, Silver, Gold }
+
+pub const BADGES: [Badge; 4] = [.Unranked, .Bronze, .Silver, .Gold]
+
+pub fn Badge.name(badge: Badge) -> str {
+    match badge {
+        .Unranked => "Unranked",
+        .Bronze => "Bronze",
+        .Silver => "Silver",
+        .Gold => "Gold",
+    }
+}
+
+pub fn Ring.right(ring: Ring) -> Vec3 { vec3(-ring.ahead.z, 0.0, ring.ahead.x) }
+
+pub fn Ring.points(ring: Ring, right: f64, high: f64) -> u64 {
+    let miss = square(right) + square(high)
+    if miss > square(ring.radius) { return 0 }
+    (100.0 - 80.0 * miss / square(ring.radius)).round().to_u64()
+}
+
+pub fn Ring.cross(ring: Ring, from: Vec3, to: Vec3, tick: u64) -> Option<Pass> {
+    let start = from.sub(ring.centre).dot(ring.ahead)
+    let end = to.sub(ring.centre).dot(ring.ahead)
+    if start >= 0.0 || end < 0.0 { return .None }
+    let t = -start / (end - start)
+    let offset = from.lerp(to, t).sub(ring.centre)
+    let right = offset.dot(ring.right())
+    .Some(Pass { tick: tick.to_f64() + t, right, high: offset.y, points: ring.points(right, offset.y) })
+}
+
+@derive(std.Json)
+pub struct StampBook {
+    pub rings: Vec<Ring>
+    pub passes: Vec<Pass>
+}
+
+pub fn StampBook.new(chart: Chart, job: Job) -> StampBook {
+    let rings: Vec<Ring> = []
+    let contract = job.contract()
+    let from = Pad.SparQuay
+    for leg in contract.legs {
+        let track = Corridor.plan(chart, chart.pad(from), chart.pad(leg.to), leg.load)
+        for _ in 0..RINGS_PER_LEG { rings.push(place_ring(chart, track, job, contract.sky, rings.len())) }
+        from = leg.to
+    }
+    StampBook { rings, passes: [] }
+}
+
+priv fn place_ring(chart: Chart, track: Corridor, job: Job, sky: Sky, index: u64) -> Ring {
+    let order = index % RINGS_PER_LEG
+    let along = track.length * (order + 1).to_f64() / 4.0
+    let n = dice(chart.seed.to_u64(), job.index() + 11, index + 29)
+    let side = if order == 1 { -1.0 } else { 1.0 }
+    let (right, high, radius): (f64, f64, f64) = if job == .FirstFerry { (0.0, -8.0, 22.0) } else {
+        (side * (2.0 + (n % 5).to_f64()), (n / 5 % 19).to_f64() - 8.0, if sky == .Clear { 19.0 } else { 17.0 })
+    }
+    let p = track.at(along, right)
+    Ring { centre: vec3(p.x, track.level_at(along) + high, p.z), ahead: track.ahead, radius }
+}
+
+pub fn StampBook.record(mut book: StampBook, leg: u64, from: Vec3, to: Vec3, tick: u64) {
+    while book.due(leg) is .Some(ring) {
+        let .Some(pass) = ring.cross(from, to, tick) else { return }
+        book.passes.push(pass)
+    }
+}
+
+pub fn StampBook.due(book: StampBook, leg: u64) -> Option<Ring> {
+    let next = book.passes.len()
+    if next < book.rings.len() && next / RINGS_PER_LEG == leg { .Some(book.rings[next]) } else { .None }
+}
+
+pub fn StampBook.hits(book: StampBook) -> u64 {
+    let hits: u64 = 0
+    for pass in book.passes {
+        if pass.points > 0 { hits += 1 }
+    }
+    hits
+}
+
+pub fn StampBook.points(book: StampBook) -> u64 {
+    let points: u64 = 0
+    for pass in book.passes { points += pass.points }
+    points
+}
+
+pub fn StampBook.badge(book: StampBook, ending: Option<Ending>) -> Badge {
+    if !(ending is .Some(.Delivered)) { return .Unranked }
+    let count = book.rings.len()
+    let points = book.points()
+    let hits = book.hits()
+    if hits == count && points >= 90 * count { .Gold }
+    else if points >= 65 * count { .Silver }
+    else if hits * 2 >= count { .Bronze }
+    else { .Unranked }
+}

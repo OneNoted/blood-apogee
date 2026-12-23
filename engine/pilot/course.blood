@@ -1,0 +1,35 @@
+namespace apogee
+
+pub fn cruise_speed(load: f64) -> f64 { 68.0 - 8.0 * load }
+
+pub fn braking_range(speed: f64) -> f64 { 9.0 + speed * 0.25 + speed * speed / 56.0 }
+
+pub fn drift_correction(from: Vec3, to: Vec3, flow: Vec3, load: f64) -> f64 {
+    let range = from.ground_distance(to)
+    if range < 1.0 { return 0.0 }
+    let across = (flow.x * (from.z - to.z) + flow.z * (to.x - from.x)) / range
+    -(across / cruise_speed(load)).clamp(-0.65, 0.65).asin()
+}
+
+pub fn Flight.course_error(flight: Flight) -> f64 {
+    let craft = flight.craft
+    let goal = flight.target()
+    let error = wrap_angle(craft.position.course_to(goal) - craft.heading - 0.18 * craft.yaw_rate)
+    if flight.contract.sky == .Clear { return error }
+    wrap_angle(error + drift_correction(craft.position, goal, flight.wind().flow, flight.load()))
+}
+
+pub fn Flight.charge_needed(flight: Flight) -> f64 {
+    let from = flight.craft.position
+    let need: f64 = 10.0
+    for leg in flight.contract.legs.view_of()[flight.stops()..] {
+        let to = flight.terrain.chart.pad(leg.to)
+        let transit = from.ground_distance(to) / (62.0 - 8.0 * leg.load)
+        let climb = ((from.y - to.y).abs() / 12.0 - transit).max(0.0)
+        need += (transit + 14.0 + climb) * (1.29 + leg.load * 0.34)
+        if leg.to.has_charger() { break }
+        from = to
+    }
+    if flight.contract.sky != .Clear { need = need * 1.19 + 6.0 }
+    need.min(FULL_CHARGE)
+}

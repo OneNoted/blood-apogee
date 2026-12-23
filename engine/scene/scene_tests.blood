@@ -1,0 +1,172 @@
+namespace apogee
+
+priv fn point(v: Vertex) -> Vec3 { vec3(v.x.to_f64(), v.y.to_f64(), v.z.to_f64()) }
+
+test "vertices carry position, colour, material and detail" {
+    let mesh = Mesh { material: .Rim, detail: 7.0 }
+    mesh.triangle(vec3(1.0, 0.0, 0.0), vec3(0.0, 2.0, 0.0), vec3(0.0, 0.0, 3.0), 0xFE5200)
+    assert mesh.vertices.len() == 3 && std.mem.size_of<Vertex>() == 24
+    assert mesh.vertices[1] == Vertex { x: 0.0, y: 2.0, z: 0.0, paint: 16667136.0, material: 10.0, detail: 7.0 }
+    assert blend(0x000000, 0xFFFFFF, 0.5) == 0x808080 && blend(0x13BE5C, 0x459365, -1.0) == 0x13BE5C
+}
+
+test "a shore tile keeps its bed under a sheet that knows the depth" {
+    let mesh = Mesh {}
+    mesh.tile(2, vec3(0.0, 20.0, 0.0), 40.0, 60.0, 70.0)
+    assert mesh.vertices.len() == 12 && mesh.vertices[0].y == 20.0 && mesh.vertices[6].y == 24.0
+    assert mesh.vertices[6].detail == 4.0 && mesh.vertices[7].detail == -36.0
+    mesh.clear()
+    mesh.tile(5, vec3(0.0, 31.0, 0.0), 64.0, 80.0, 47.0)
+    let (a, b, c) = (point(mesh.vertices[0]), point(mesh.vertices[1]), point(mesh.vertices[2]))
+    assert mesh.vertices.len() == 6 && b.sub(a).cross(c.sub(a)).y > 0.0
+}
+
+test "the distant mountains close around the chart" {
+    for band in 0..3 {
+        assert peak_point(27, band, 0, 3) == peak_point(27, band, PEAKS, 3)
+        assert peak_point(27, band, 0, 3).ground_length() > 3450.0
+    }
+}
+
+test "the courier stands on its skids and fits a box of thirteen metres" {
+    let mesh = Mesh {}
+    mesh.courier(Flight.new(27, .FirstFerry), 1.1)
+    let low: f64 = 9.0
+    for v in mesh.vertices {
+        let p = point(v)
+        low = low.min(p.y)
+        assert p.x.abs() <= 6.5 && p.z.abs() < 5.0 && p.y <= 4.4
+    }
+    assert low == 0.0 && mesh.vertices.len() % 3 == 0 && mesh.vertices.len() > 2700
+}
+
+test "only the blades turn, and they stop with the motor" {
+    let flight = Flight.new(27, .FirstFerry)
+    let first = Mesh {}
+    let second = Mesh {}
+    first.courier(flight, 1.1)
+    second.courier(flight, 1.2)
+    assert first.vertices.len() == second.vertices.len()
+    let moved: u64 = 0
+    for i in 0..first.vertices.len() {
+        if first.vertices[i] == second.vertices[i] { continue }
+        let p = point(first.vertices[i])
+        assert vec3(p.x.abs(), 0.0, p.z).ground_distance(vec3(4.38, 0.0, -0.44)) < 1.77 && p.y > 2.1 && p.y < 2.4
+        moved += 1
+    }
+    assert moved >= 64
+    flight.craft.status = .Lost(.Terrain)
+    first.clear()
+    second.clear()
+    first.courier(flight, 1.1)
+    second.courier(flight, 1.2)
+    assert first.vertices == second.vertices
+}
+
+test "the painted ring of a pad is its real landing circle" {
+    let p = Chart.survey(27).pad(.Blueglass)
+    let mesh = Mesh {}
+    mesh.apron(p, CORAL)
+    let is_marked = false
+    for v in mesh.vertices {
+        let range = p.ground_distance(point(v))
+        assert range < PAD_RADIUS + 2.0 && (range >= PAD_RADIUS - 0.1 || v.y.to_f64() - p.y < 0.23)
+        if (range - PAD_RADIUS).abs() < 0.001 { is_marked = true }
+    }
+    assert is_marked
+}
+
+test "landmarks stand on level ground outside the circle" {
+    for seed in SEEDS {
+        let chart = Chart.survey(seed)
+        for pad in PADS {
+            let site = chart.landmark(pad)
+            let range = site.ground_distance(chart.pad(pad))
+            assert range > 65.0 && range < 115.0 && chart.ground(site.x, site.z).height() == site.y
+        }
+    }
+}
+
+test "trees avoid water, pads, cliffs and snow" {
+    let chart = Chart.survey(27)
+    assert !chart.can_grow(0.0, 0.0, chart.ground(0.0, 0.0)) && !chart.can_grow(0.0, 1440.0, chart.ground(0.0, 1440.0))
+    assert !chart.can_grow(11.0, 1235.0, Ground { bed: 130.0 })
+    assert !chart.can_grow(740.0, 1200.0, Ground { bed: 156.0, slope_east: 2.0 })
+    assert !chart.can_grow(740.0, 1200.0, Ground { bed: 610.0 }) && chart.can_grow(740.0, 1200.0, Ground { bed: 210.0 })
+    let mesh = Mesh {}
+    mesh.tree(vec3(0.0, 100.0, 0.0), 18.0, 37)
+    assert mesh.vertices.len() == 42
+    for v in mesh.vertices { assert v.y > 97.0 && v.y <= 118.0 }
+}
+
+test "clouds float above the ceiling" {
+    let mesh = Mesh {}
+    mesh.clouds(Chart.survey(27))
+    assert mesh.vertices.len() > 3000
+    for v in mesh.vertices { assert v.y.to_f64() > CEILING && point(v).ground_length() > 3600.0 }
+}
+
+test "the next ring leaves its opening clear" {
+    let ring = Flight.new(27, .FirstFerry).stamps.rings[0]
+    let mesh = Mesh {}
+    mesh.lead_ring(ring, 240.0, 0.0)
+    for v in mesh.vertices {
+        let offset = point(v).sub(ring.centre)
+        let radius = (square(offset.dot(ring.right())) + square(offset.y)).sqrt()
+        assert radius >= ring.radius - 0.0001 && radius < ring.radius + 16.0 && offset.dot(ring.ahead).abs() < 0.86
+    }
+}
+
+test "rings show for this leg only, and a pass leaves a short burst" {
+    let mesh = Mesh {}
+    mesh.rings(Flight.new(27, .SignedAndSealed))
+    assert mesh.vertices.len() > 900
+    for v in mesh.vertices { assert v.z > 710.0 && v.z < 1210.0 }
+    let tape = parse_script(HIGH_FERRY)?
+    for (tick, is_lit) in [(756u64, true), (900, false), (1304, false)] {
+        mesh.clear()
+        mesh.rings(Flight.replay(27, .FirstFerry, tape.view_of()[..tick]))
+        assert mesh.vertices.is_empty() != is_lit
+    }
+}
+
+test "chevrons line the track without covering rings, pads or the pilot" {
+    let chart = Chart.survey(27)
+    for pad in PADS {
+        if pad == .SparQuay { continue }
+        let track = Corridor.plan(chart, chart.pad(.SparQuay), chart.pad(pad), 0.2)
+        let mesh = Mesh {}
+        mesh.chevrons(track, track.origin)
+        assert !mesh.vertices.is_empty()
+        for v in mesh.vertices {
+            let offset = point(v).sub(track.origin)
+            let along = offset.dot(track.ahead)
+            let beside = offset.dot(track.right()).abs()
+            assert beside >= 11.99 && beside <= 24.0 && along > 60.0 && track.length - along > 155.0
+            for i in 1..4 { assert (along - track.length * i.to_f64() / 4.0).abs() >= 35.0 }
+        }
+        mesh.clear()
+        mesh.chevrons(track, track.at(track.length - 165.0, 0.0))
+        assert mesh.vertices.is_empty()
+    }
+}
+
+test "snow stays near the lens, falls and comes back the same" {
+    let flight = Flight.new(3, .FrostLine)
+    let lens = flight.camera(Look { aspect: 1.5 })
+    let particles = flight.terrain.chart.particles(.Flurries)
+    let mesh = Mesh {}
+    mesh.weather(particles, false, flight.wind(), lens, 0.5)
+    let first = mesh.vertices.clone()
+    assert first.len() > 75 && Chart.survey(3).particles(.Crosswind).is_empty()
+    for v in first { assert v.detail >= 0.0 && v.detail <= 1.0 && point(v).sub(lens.pose.origin).length() < 60.0 }
+    mesh.clear()
+    mesh.weather(particles, false, flight.wind(), lens, 0.5)
+    assert mesh.vertices == first
+    let eye = vec3(80.0, 340.0, -900.0)
+    for is_rain in [false, true] {
+        let p = particles[73].at(is_rain, 2.0, eye)
+        let q = particles[73].at(is_rain, 2.02, eye)
+        assert p.y > q.y && p.y - q.y < 1.0 && p.ground_distance(q) < 1.0
+    }
+}

@@ -1,0 +1,58 @@
+namespace apogee
+
+@derive(Copy, Eq, std.Json)
+pub struct Offset {
+    pub right: f64
+    pub back: f64
+}
+
+@derive(std.Json)
+pub struct Approach {
+    pub advice: Advice
+    pub craft: Offset
+    pub stop: Offset
+    pub speed: f64
+    pub sink: f64
+    pub bank: f64
+    pub braking: f64
+    pub miss: f64
+    pub can_stop_inside: bool
+    pub is_aligned: bool
+    pub has_no_power: bool
+    pub charge_seconds: f64
+}
+
+pub fn Flight.approach(flight: Flight, controls: Controls) -> Approach {
+    let ahead = flight.look_ahead(controls)
+    let craft = flight.craft
+    let goal = flight.target()
+    let speed = craft.speed() / MAX_SLIDE
+    let sink = craft.sink() / MAX_SINK
+    let bank = craft.roll.abs() / MAX_BANK
+    let is_flying = craft.status == .Flying
+    let has_no_power = is_flying && !craft.has_power()
+    let is_stop_safe = ahead.brake.has_stopped() && ahead.brake.ending is .None | .Some(.Delivered)
+    let can_stop_inside = flight.is_active() && !has_no_power && is_stop_safe && ahead.miss <= PAD_RADIUS
+    let is_inside = goal.ground_distance(craft.position) <= PAD_RADIUS
+    let is_gentle = speed <= 1.0 && sink <= 1.0 && bank <= 1.0
+    let needed = if flight.is_active() { flight.charge_needed() } else { 0.0 }
+    Approach {
+        advice: ahead.advice,
+        craft: offset_from(goal, craft.position, craft.heading),
+        stop: offset_from(goal, ahead.brake.position, craft.heading),
+        speed, sink, bank, braking: ahead.braking, miss: ahead.miss,
+        can_stop_inside, is_aligned: is_flying && is_inside && is_gentle && can_stop_inside, has_no_power,
+        charge_seconds: (needed - craft.charge).max(0.0) / CHARGE_RATE,
+    }
+}
+
+pub fn Approach.is_urgent(approach: Approach) -> bool { approach.has_no_power || approach.advice.is_urgent() }
+
+priv fn offset_from(goal: Vec3, p: Vec3, heading: f64) -> Offset {
+    let (east, north) = heading.sin_cos()
+    let away = p.sub(goal)
+    Offset {
+        right: (away.x * north + away.z * east) / PAD_RADIUS,
+        back: (away.z * north - away.x * east) / PAD_RADIUS,
+    }
+}

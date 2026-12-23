@@ -1,0 +1,22 @@
+namespace apogee
+
+pub fn Flight.ghost_opacity(pilot: Flight, ghost: Flight, lens: Lens) -> f64 {
+    if !ghost.is_active() { return 0.0 }
+    let eye = lens.pose.origin
+    let subject = pilot.craft.position
+    let distance = ghost.craft.position.sub(subject).length()
+    let to_eye = eye.sub(ghost.craft.position.raised(2.0))
+    let is_clear_of_eye = ramp(8.0, 24.0, to_eye.length())
+    let is_clear_of_pilot = ramp(4.0, 18.0, distance)
+    let is_in_range = 1.0 - ramp(700.0, 1550.0, distance)
+    0.66 * is_clear_of_pilot * is_in_range * is_clear_of_eye * clear_sightline(subject, eye, to_eye)
+}
+
+priv fn clear_sightline(subject: Vec3, eye: Vec3, from_ghost: Vec3) -> f64 {
+    let ray = eye.sub(subject.raised(2.0))
+    let squared = ray.dot(ray)
+    if squared < 100.0 { return 1.0 }
+    let depth = ray.dot(from_ghost) / squared
+    let beside = from_ghost.sub(ray.scale(depth))
+    ramp(4.0, 16.0, beside.length()).max(ramp(0.55, 0.93, depth))
+}

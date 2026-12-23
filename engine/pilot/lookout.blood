@@ -1,0 +1,128 @@
+namespace apogee
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+pub enum Advice {
+    Cruise
+    Launch
+    Charge
+    TurnLeft
+    TurnRight
+    Brake
+    Descend
+    HardLanding
+    Terrain
+    Water
+    RangeLimit
+    LowCharge
+    Climb
+    Ended
+}
+
+pub const ADVICE: [Advice; 14] = [
+    .Cruise, .Launch, .Charge, .TurnLeft, .TurnRight, .Brake, .Descend,
+    .HardLanding, .Terrain, .Water, .RangeLimit, .LowCharge, .Climb, .Ended,
+]
+
+pub fn Advice.call(advice: Advice) -> str {
+    match advice {
+        .Cruise => "Fly toward the beacon",
+        .Launch => "Climb off the pad",
+        .Charge => "Hold the brake to charge",
+        .TurnLeft => "Turn left",
+        .TurnRight => "Turn right",
+        .Brake => "Brake for the pad",
+        .Descend => "Hold brake and descend",
+        .HardLanding => "Hard landing ahead",
+        .Terrain => "Pull up · terrain",
+        .Water => "Pull up · lake",
+        .RangeLimit => "Turn back · range limit",
+        .LowCharge => "Low charge",
+        .Climb => "Gain altitude",
+        .Ended => "Flight complete",
+    }
+}
+
+pub fn Advice.is_urgent(advice: Advice) -> bool { advice is .HardLanding | .Terrain | .Water | .RangeLimit }
+
+pub fn Advice.controls(advice: Advice) -> Controls {
+    match advice {
+        .Cruise => Controls { drive: .Thrust },
+        .Launch | .Terrain | .Water | .Climb => Controls { lift: .Rise },
+        .Charge | .Brake => Controls { drive: .Brake },
+        .TurnLeft => Controls { turn: .Left },
+        .TurnRight => Controls { turn: .Right },
+        .Descend => Controls { drive: .Brake, lift: .Sink },
+        .HardLanding => Controls { drive: .Brake, lift: .Rise },
+        .RangeLimit | .LowCharge | .Ended => HANDS_OFF,
+    }
+}
+
+@derive(Copy, std.Json)
+pub struct Projection {
+    pub position: Vec3
+    pub ticks: u64
+    pub speed: f64
+    pub status: Status
+    pub ending: Option<Ending>
+}
+
+pub fn Projection.has_stopped(end: Projection) -> bool { end.speed < 0.5 && !(end.status is .Lost { .. }) }
+
+@derive(std.Json)
+pub struct Lookout {
+    pub hold: Projection
+    pub brake: Projection
+    pub braking: f64
+    pub miss: f64
+    pub advice: Advice
+}
+
+priv const HOLD_TICKS: u64 = 3 * HZ
+priv const BRAKE_TICKS: u64 = 9 * HZ / 2
+
+pub fn Flight.look_ahead(flight: Flight, controls: Controls) -> Lookout {
+    let hold = flight.project(controls, HOLD_TICKS, false)
+    let brake = flight.project(Controls { drive: .Brake }, BRAKE_TICKS, true)
+    let p = flight.craft.position
+    let goal = flight.target()
+    let range = p.ground_distance(goal)
+    let v = flight.craft.velocity
+    let closing = if range < 0.0001 { 0.0 } else { ((goal.x - p.x) * v.x + (goal.z - p.z) * v.z) / range }
+    let braking = p.ground_distance(brake.position)
+    let miss = goal.ground_distance(brake.position)
+    let advice = flight.advise(hold.status, range, braking, miss, closing)
+    Lookout { hold, brake, braking, miss, advice }
+}
+
+priv fn Flight.project(flight: Flight, controls: Controls, ticks: u64, until_stopped: bool) -> Projection {
+    let copy = flight.clone()
+    for _ in 0..ticks {
+        if !copy.is_active() || copy.stops() > flight.stops() { break }
+        if until_stopped && copy.craft.speed() < 0.5 { break }
+        copy.tick(controls)
+    }
+    Projection {
+        position: copy.craft.position, ticks: copy.clock - flight.clock, speed: copy.craft.speed(),
+        status: copy.craft.status, ending: copy.ending,
+    }
+}
+
+priv fn Flight.advise(flight: Flight, ahead: Status, range: f64, braking: f64, miss: f64, closing: f64) -> Advice {
+    if !flight.is_active() { return .Ended }
+    if ahead is .Lost(loss) {
+        return match loss { .Water => .Water, .Terrain => .Terrain, .OffChart => .RangeLimit, .HardLanding => .HardLanding }
+    }
+    let craft = flight.craft
+    if craft.status is .Docked(pad) {
+        return if pad.has_charger() && craft.charge < flight.charge_needed() { .Charge } else { .Launch }
+    }
+    let is_slow = craft.speed() <= MAX_SLIDE
+    if range < PAD_RADIUS && is_slow && miss <= PAD_RADIUS { return .Descend }
+    if range <= braking + 27.0 && closing > 4.0 || range < 77.0 && !is_slow { return .Brake }
+    if craft.charge < 14.0 { return .LowCharge }
+    let p = craft.position
+    let clearance = p.y - flight.terrain.chart.ground(p.x, p.z).height()
+    if p.y < flight.target().y + 23.0 || clearance < 16.0 { return .Climb }
+    let error = flight.course_error()
+    if error < -0.24 { .TurnLeft } else if error > 0.24 { .TurnRight } else { .Cruise }
+}

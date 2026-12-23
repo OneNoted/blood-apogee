@@ -1,0 +1,44 @@
+namespace apogee
+
+pub enum Refusal {
+    File { path: str, kind: std.sys.IoKind }
+    Log { path: str, error: LogError }
+    Rival { error: RaceError }
+    Weather { error: BriefingError }
+    Script { error: ScriptError }
+    Plain { reason: str }
+}
+
+pub fn Refusal.message(refusal: Refusal) -> str {
+    match refusal {
+        .File { path, kind } => "$path: $kind",
+        .Log { path, error } => "$path: ${error.message()}",
+        .Rival(error) => error.message(),
+        .Weather(error) => error.message(),
+        .Script(error) => error.message(),
+        .Plain(reason) => reason.clone(),
+    }
+}
+
+priv fn print(text: str) needs { std.sys.Stdio } fails { Refusal } {
+    try { std.sys.Stdio.write_out(text)? } catch {
+        std.sys.IoError { path, kind } => fail .File { path, kind },
+    }
+}
+
+priv fn open_log(path: str) -> Cockpit needs { std.sys.Fs } fails { Refusal } {
+    let data = try { std.sys.Fs.read_regular_bounded(path, MAX_FILE)? } catch {
+        std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind },
+    }
+    try { Cockpit.open(Recording.decode(data)?)? } catch { error => fail .Log { path: path.clone(), error } }
+}
+
+priv fn write_new(path: str, data: [u8]) needs { std.sys.Fs } fails { Refusal } {
+    try { create(path, data)? } catch { std.sys.IoError { kind, .. } => fail .File { path: path.clone(), kind } }
+}
+
+priv fn create(path: str, data: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.Fs.open(path, .CreateNew)?
+    defer std.sys.Fs.close_quiet(move file)
+    std.sys.Fs.write_all(file, data)?
+}

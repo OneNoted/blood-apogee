@@ -1,0 +1,63 @@
+namespace apogee
+
+priv struct Script { pub tape: Vec<Controls> }
+
+impl cli.Value for Script {
+    fn kind() -> cli.Kind { .One }
+    fn choices() -> Vec<str> { [] }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = last_text(texts)
+        try { Script { tape: parse_script(text)? } } catch { error => fail refuse(text, error) }
+    }
+}
+
+@derive(Copy)
+priv struct Chord { pub controls: Controls }
+
+impl cli.Value for Chord {
+    fn kind() -> cli.Kind { .One }
+    fn choices() -> Vec<str> { [] }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = last_text(texts)
+        try { Chord { controls: parse_chord(text)? } } catch { error => fail refuse(text, error) }
+    }
+}
+
+priv enum Entry {
+    Director
+    Log { path: str }
+    Flown { tape: Vec<Controls> }
+}
+
+impl cli.Value for Entry {
+    fn kind() -> cli.Kind { .One }
+    fn choices() -> Vec<str> { [] }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = last_text(texts)
+        if text == "director" { return .Director }
+        if text.len() > 1 && text.starts_with("@") { return .Log(text[1..].clone()) }
+        try { .Flown(parse_script(text)?) } catch { error => fail refuse(text, error) }
+    }
+}
+
+priv fn last_text(texts: Vec<str>) -> str { texts.get(texts.len() - 1) ?? "" }
+
+priv fn refuse(text: str, error: ScriptError) -> cli.ValueError {
+    cli.ValueError { text: text.clone(), detail: error.message() }
+}
+
+@derive(Copy)
+priv struct Metres { pub value: f64 }
+
+impl cli.Value for Metres {
+    fn kind() -> cli.Kind { .One }
+    fn choices() -> Vec<str> { [] }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = last_text(texts)
+        let value = std.num.parse_f64(text) ?? std.f64.NAN
+        if !(value >= 0.0 && value <= CEILING) {
+            fail cli.ValueError { text, expected: "a height from 0 to ${CEILING.to_u64()} metres" }
+        }
+        Metres { value }
+    }
+}

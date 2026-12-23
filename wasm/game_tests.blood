@@ -1,0 +1,62 @@
+namespace apogee
+
+test "a game flies, reports, seeks and flies on" {
+    let game = Game.new()
+    game.take_off(27, .FirstFerry)
+    game.fly(Controls { lift: .Rise }, 50)
+    game.fly(Controls { drive: .Thrust }, 780)
+    let report = game.report()
+    assert report.flight.clock == 830 && report.recorded == 830 && report.held == 1 && report.suggested == 2
+    assert report.approach.advice == .Brake && report.approach.miss < 5.0 && !report.is_guided && report.rival.is_none()
+    game.seek(300)
+    assert game.report().flight.clock == 300 && game.report().recorded == 830 && game.report().held == 0
+    game.replay(1000)
+    assert game.report().flight.clock == 830 && std.json.encode(game.report().flight) == std.json.encode(report.flight)
+    game.restart()
+    assert game.report().recorded == 0
+}
+
+test "a finished flight can be raced, a lost one cannot" {
+    let game = Game.new()
+    game.take_off(27, .FirstFerry)
+    game.cockpit.guide(1)
+    game.fly(HANDS_OFF, 4000)
+    assert game.challenge()
+    game.fly(Controls { lift: .Rise }, 60)
+    let rival = game.report().rival.get()?
+    assert rival.standing == .Racing && rival.target_ms == 22_880 && rival.ghost_status == .Flying
+    assert !game.challenge() && game.report().rival.is_some()
+}
+
+test "every model builds whole triangles and reuses one buffer" {
+    let game = Game.new()
+    game.take_off(27, .LastLight)
+    game.fly(Controls { lift: .Rise }, 140)
+    let _ = game.look(Look { aspect: 1.6 }, 2.8)
+    for model in MODELS {
+        let count = game.build(model, 2.8)
+        assert count % 3 == 0 && (count > 0) == (model != .Ghost)
+    }
+}
+
+test "the rig names every part once and fills it" {
+    let game = Game.new()
+    for view in VIEWS {
+        let rig = game.look(Look { view, aspect: 1.6 }, 9.0)
+        let end: u64 = 0
+        for part in rig.parts {
+            assert part.at == end && part.size > 0
+            end += part.size
+        }
+        assert end == rig.values.len()
+        for value in rig.values { assert value.is_finite() }
+    }
+}
+
+test "the handbook lists every name the page shows" {
+    let book = Handbook.new()
+    assert book.jobs.len() == 7 && book.fields.len() == 6 && book.advice.len() == 14 && book.voices.len() == 20
+    let text = std.json.encode(book)
+    assert text.contains("\"name\":\"Lark Island\"") && text.contains("\"models\":[\"Landscape\",\"Towns\"")
+    assert text.contains("\"materials\":[\"Ground\",\"Water\"")
+}

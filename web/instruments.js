@@ -8,20 +8,21 @@ const clock = seconds => `${Math.floor(seconds / 60)}:${pad(Math.floor(seconds %
 const visible = (id, yes) => { el(id).hidden = !yes }
 const show = id => document.querySelectorAll("body>section").forEach(s => { s.hidden = s.id !== id })
 
-function offer(board, seed, job, best, carry, record) {
-    const card = board.jobs[job]
+function offer(book, seed, job, best, carry, record) {
+    const card = book.jobs[job]
     text("chart-number", pad(seed, 4))
     const [rank,score] = (record || "0/0").split("/").map(Number)
-    const stamp = board.badges[rank] && rank ? `★ ${board.badges[rank]} ${score}` : card.level
-    text("rank", `Job ${pad(job+1)} / ${pad(board.jobs.length)} · ${stamp}`)
+    const stamp = rank && book.badges[rank] ? `★ ${book.badges[rank]} ${score}` : card.grade
+    text("rank", `Job ${pad(job+1)} / ${pad(book.jobs.length)} · ${stamp}`)
     text("job-name", card.name)
     text("notice", card.notice)
     text("stops", card.legs.length === 1 ? "1 stop" : `${card.legs.length} stops`)
-    text("deadline", clock(card.deadline))
-    text("best", best ? `Best ${best}` : `Par ${clock(card.par)}`)
+    text("deadline", clock(card.deadline_seconds))
+    text("best", best ? `Best ${best}` : `Par ${clock(card.par_seconds)}`)
     visible("continue", !!carry)
 }
 
+const named = (cards, id) => cards.find(card => card.id === id)?.name
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const angle = value => pad(Math.round(value), 3) + "°"
 const rangeText = metres => metres > 1000 ? (metres / 1000).toFixed(2) + " km" : Math.round(metres) + " m"
@@ -48,31 +49,32 @@ function compass(heading, bearing) {
     text("course", angle(heading))
 }
 
-function reticle(deck) {
-    function dot(id, x, z) {
-        const factor = 50 / Math.max(1, Math.hypot(x, z) / 1.34)
-        el(id).setAttribute("transform", `translate(${x * factor} ${z * factor})`)
+function reticle(approach) {
+    function dot(id, { right, back }) {
+        const factor = 50 / Math.max(1, Math.hypot(right, back) / 1.34)
+        el(id).setAttribute("transform", `translate(${right * factor} ${back * factor})`)
     }
-    dot("plane-dot",deck[1],deck[2])
-    dot("stop-dot",deck[3],deck[4])
-    el("landing").classList.toggle("capture", !!deck[11])
-    el("landing").classList.toggle("safe", !!deck[12])
-    text("brake-info", deck[12] ? "Lined up" : deck[11] ? "Brake now" : "Stop in " + rangeText(deck[8]))
-    text("limits", "Miss " + rangeText(deck[9]))
+    dot("plane-dot",approach.craft)
+    dot("stop-dot",approach.stop)
+    el("landing").classList.toggle("capture", approach.can_stop_inside)
+    el("landing").classList.toggle("safe", approach.is_aligned)
+    text("brake-info", approach.is_aligned ? "Lined up" : approach.can_stop_inside ? "Brake now" : "Stop in " + rangeText(approach.braking))
+    text("limits", "Miss " + rangeText(approach.miss))
 }
 
-function beacon(frame, rig) {
+function beacon({ now, parts }) {
+    const { ending, navigation } = now.flight
     const node = el("beacon")
-    const ahead = rig[59] > 0
-    const u = rig[57], v = rig[58]
-    const end = frame[4] || frame[63] < 215
+    const [u, v, depth] = parts.beacon
+    const end = ending || navigation.range < 215
     node.hidden = !!end
     if (end) return
+    const ahead = depth > 0
     const side = !ahead || u < .06 || u > .94
-    const left = ahead ? u < .5 : frame[64] < 0
+    const left = ahead ? u < .5 : navigation.turn < 0
     const position = side ? (left ? .08 : .88) : u
     const y = side ? innerHeight * .42 : v * innerHeight - 14
-    const label = rangeText(frame[63])
+    const label = rangeText(navigation.range)
     node.classList.toggle("out", side)
     text("beacon", side ? (left ? "‹ " + label : label + " ›") : label)
     const x = clamp(position * innerWidth,55,innerWidth - 113)
@@ -85,118 +87,98 @@ function beacon(frame, rig) {
     put(node,x,clamp(y,high,innerHeight * .58))
 }
 
-function stampGauge(engine, path) {
-    const { frame, stamps } = engine
-    const next = stamps[6], start = frame[5]*3
-    const k = 26+10*(next-1)
-    const recent = next > start && frame[3]-stamps[k] < 55
-    const show = path && !frame[4] && frame[63] >= 215 && (stamps[10] || recent)
+function stampGauge({ now }, path) {
+    const { clock: tick, ending, navigation, receipts, stamps } = now.flight
+    const next = stamps.passes.length, start = receipts.length * 3
+    const last = stamps.passes[next-1]
+    const recent = next > start && tick - last.tick < 55
+    const show = path && !ending && navigation.range >= 215 && (stamps.climb !== null || recent)
     visible("stamp-strip",!!show)
     if (!show) return
     const pips = el("ink").children
     for (let i=0;i<3;i++) {
         const id = start+i
-        pips[i].className = id===next ? "due" : id>next ? "" : stamps[29+10*id] ? "taken" : "miss"
+        pips[i].className = id===next ? "due" : id>next ? "" : stamps.passes[id].points ? "taken" : "miss"
     }
-    const dy = Math.round(stamps[13])
+    const dy = Math.round(stamps.climb ?? 0)
     const offset = Math.abs(dy)<2 ? "Level" : (dy>0 ? "↑ " : "↓ ")+Math.abs(dy)+" m"
-    const points = stamps[k+3]
-    text("seal", recent ? (points ? `+${points} pts` : "Missed") : `Ring ${offset}`)
+    text("seal", recent ? (last.points ? `+${last.points} pts` : "Missed") : `Ring ${offset}`)
 }
 
 const raceTime = ms => (Math.abs(ms)/1000).toFixed(ms && Math.abs(ms)<10 ? 3 : 2)+" s"
 const timeGap = ms => !ms ? "Level" : raceTime(ms) + (ms<0 ? " ahead" : " behind")
-const splitOffset = card => 8+(card[1]-1)*7
 
-function raceClock(engine, enabled) {
-    visible("split-clock",engine.racing)
-    if (!engine.racing) return
-    const { card, moving, model } = engine
-    const k = splitOffset(card)
-    const gap = card[1] ? timeGap(card[k+4]) : "Target "+raceTime(card[2])
-    const label = !card[1] ? "Ghost" : card[k+1]===4 ? "Pad "+card[k] : "Ring "+card[k+1]
-    const angle = Math.atan2(model[20],model[22])
-    const arrow = "↑↗→↘↓↙←↖"[(8+Math.round(angle*4/Math.PI))%8]
-    const direction = Math.hypot(model[20],model[22]) >= 1 ? arrow+" " : ""
-    const distance = moving[4] ? "Landed" : direction+rangeText(model[19])
+function raceClock({ now, parts }, enabled) {
+    const { rival } = now
+    visible("split-clock",!!rival)
+    if (!rival) return
+    const split = rival.splits.at(-1)
+    const [distance, right, ahead] = parts.ghost_offset
+    const label = !split ? "Ghost" : split.gate===4 ? "Pad "+split.leg : "Ring "+split.gate
+    const arrow = "↑↗→↘↓↙←↖"[(8+Math.round(Math.atan2(right,ahead)*4/Math.PI))%8]
+    const direction = Math.hypot(right,ahead) >= 1 ? arrow+" " : ""
+    const place = rival.ghost_ending ? "Landed" : direction+rangeText(distance)
     el("split-clock").setAttribute("aria-pressed",String(enabled))
-    el("split-gap").dataset.ahead = String(card[1] && Math.sign(card[k+4]))
-    text("rival-status",label+" · "+(enabled ? distance : "Hidden"))
-    text("split-gap",gap)
+    el("split-gap").dataset.ahead = String(split ? Math.sign(split.gap_ms) : 0)
+    text("rival-status",label+" · "+(enabled ? place : "Hidden"))
+    text("split-gap",split ? timeGap(split.gap_ms) : "Target "+raceTime(rival.target_ms))
 }
 
-function raceSummary(engine) {
-    const { racing, card, frame } = engine
-    visible("race",frame[4] === 1)
-    visible("comparison",racing)
+const standings = { Racing: "Racing", Won: "Race won", Lost: "Race lost", Tied: "Dead heat", DidNotFinish: "Did not finish" }
+
+function raceSummary({ now }) {
+    const { rival, flight } = now
+    visible("race",flight.ending === "Delivered")
+    visible("comparison",!!rival)
     el("comparison").open = false
-    if (!racing) return
+    if (!rival) return
     const signed = (n,places) => (n<0 ? "−" : n>0 ? "+" : "") + Math.abs(n).toFixed(places)
-    const status = ["Racing","Race won","Race lost","Dead heat","Did not finish"][card[0]]
-    const target = "Target "+raceTime(card[2])
-    text("race-title",status)
-    text("race-gap",card[1] ? timeGap(card[splitOffset(card)+4]) : target)
-    text("race-detail",`${target} · ${card[3]} delivery points · ${card[4]} stamp points. Negative times mean seconds gained.`)
-    visible("race-table",!!card[1])
+    const target = "Target "+raceTime(rival.target_ms)
+    const split = rival.splits.at(-1)
+    text("race-title",standings[rival.standing])
+    text("race-gap",split ? timeGap(split.gap_ms) : target)
+    text("race-detail",`${target} · ${rival.target_score} delivery points · ${rival.target_stamps} stamp points. Negative times mean seconds gained.`)
+    visible("race-table",!!split)
     el("splits").replaceChildren()
-    for (let i=0; i<card[1]; i++) {
-        const k = 8+7*i
-        const title = card[k+1]===4 ? "Stop "+card[k] : "L"+card[k]+" R"+card[k+1]
+    for (const { leg, gate, gap_ms, sector_ms, stamps } of rival.splits) {
         const row = el("splits").insertRow()
-        row.insertCell().textContent = title
-        for (const column of [5,4,6]) {
+        row.insertCell().textContent = gate===4 ? "Stop "+leg : "L"+leg+" R"+gate
+        for (const [value, label, gain] of [
+            [sector_ms, signed(sector_ms/1000,3), sector_ms<0], [gap_ms, signed(gap_ms/1000,3), gap_ms<0],
+            [stamps, signed(stamps,0), stamps>0],
+        ]) {
             const cell = row.insertCell()
-            const value = card[k+column]
-            cell.textContent = column===6 ? signed(value,0) : signed(value/1000,3)
-            if (value) cell.className = (column===6 ? value>0 : value<0) ? "gain" : "loss"
+            cell.textContent = label
+            if (value) cell.className = gain ? "gain" : "loss"
         }
     }
 }
 
-function instruments(engine, board, rig, state, camera) {
-    const { frame, deck } = engine
-    const current = board.fields[frame[55]]
-    const complete = frame[4] !== 0
-    const target = current || board.fields[frame[8]] || board.fields[frame[62]]
-    const leg = Math.min(frame[5] + 1, frame[75])
-    text("leg", `${state.replay ? "Replay" : "Stop"} ${leg} / ${frame[75]} · ${Math.round(frame[56]*100)}% load`)
-    text("next-field",target.name)
-    text("range",complete ? board.results[frame[4]] : `${rangeText(frame[63])} · ${angle(frame[66])} · ${frame[67]} m`)
-    text("clock",clock(Math.ceil(frame[79])))
-    text("charge",Math.ceil(frame[78]) + "%")
-    el("charge").classList.toggle("warn",frame[78] < 14)
-    el("clock").classList.toggle("warn",frame[79] <= 20)
-    text("speed",Math.round(frame[61]) + " m/s")
-    text("clearance",Math.round(frame[60]) + " m")
-    text("elevation",Math.round(frame[11]) + " m")
-    text("vertical",(frame[14] > .05 ? "+" : "") + (Math.abs(frame[14]) < .05 ? "0" : frame[14].toFixed(1)) + " m/s")
-    compass(frame[65],frame[64])
-    const windy = board.jobs[frame[2]].sky > 0 && !complete
+function windGauge({ now }, windy) {
     visible("wind", windy)
-    if (windy) {
-        const { weather } = engine
-        const dock = frame[7] === 0
-        const speed = weather[dock ? 14 : 3]
-        const heading = weather[dock ? 15 : 4]
-        el("flow").style.transform = `rotate(${heading-frame[65]}deg)`
-        el("flow").style.opacity = speed >= .5 ? 1 : .35
-        text("strength",Math.round(speed)+" m/s")
-        const local = speed < .5 ? "Calm" : "Wind " + angle(heading)
-        const target = frame[63] < 120 ? local : "Aim " + angle(weather[13])
-        text("steer",dock ? "Aloft " + angle(heading) : target)
-    }
-    stampGauge(engine,camera.path)
-    raceClock(engine,camera.rival)
-    beacon(frame,rig)
-    visible("landing",!complete && frame[7] === 1 && frame[63] < 215)
-    if (!el("landing").hidden) reticle(deck)
-    let message = board.calls[deck[0]]
-    let suggestion = buttons.filter(key => deck[22] & +key.dataset.key).map(key => key.querySelector("kbd").textContent).join(" + ")
-    if (deck[0] === 2) message = `Charge ${Math.ceil(deck[15])} s`
-    if (deck[13]) { message = "Power lost"; suggestion = "" }
-    if (complete) { message = board.results[frame[4]]; suggestion = "" }
-    if (engine.guided) {
-        message = frame[77] && state.mask === 2 ? "Director · Charging" : "Director flying"
+    if (!windy) return
+    const { breeze, flight } = now
+    const dock = !!flight.craft.status.Docked
+    const speed = dock ? breeze.aloft_speed : breeze.speed
+    const heading = dock ? breeze.aloft_heading : breeze.heading
+    el("flow").style.transform = `rotate(${heading-flight.navigation.heading}deg)`
+    el("flow").style.opacity = speed >= .5 ? 1 : .35
+    text("strength",Math.round(speed)+" m/s")
+    const local = speed < .5 ? "Calm" : "Wind " + angle(heading)
+    const target = flight.navigation.range < 120 ? local : "Aim " + angle(breeze.aim)
+    text("steer",dock ? "Aloft " + angle(heading) : target)
+}
+
+function coach({ book, now }, state) {
+    const { approach, flight } = now
+    const keys = buttons.filter(key => now.suggested & +key.dataset.key).map(key => key.querySelector("kbd").textContent)
+    let message = book.advice.find(({ id }) => id === approach.advice).call
+    let suggestion = keys.join(" + ")
+    if (approach.advice === "Charge") message = `Charge ${Math.ceil(approach.charge_seconds)} s`
+    if (approach.has_no_power) { message = "Power lost"; suggestion = "" }
+    if (flight.ending) { message = named(book.endings, flight.ending); suggestion = "" }
+    if (now.is_guided) {
+        message = now.can_charge && now.held === 2 ? "Director · Charging" : "Director flying"
         suggestion = "E to take over"
     } else if (state.replay) {
         message = state.running ? "Replay" : "Replay paused"
@@ -204,55 +186,91 @@ function instruments(engine, board, rig, state, camera) {
     }
     text("callout",message)
     text("suggest",suggestion)
-    el("coach").classList.toggle("danger",!!deck[23] && !engine.guided)
-    el("coach").classList.toggle("okay",!!deck[12] && !engine.guided)
-    el("pilot").setAttribute("aria-pressed", String(engine.guided))
-    el("pilot").querySelector("span").textContent = engine.guided ? "Cancel" : "Assist"
-    visible("rate", engine.guided)
+    el("coach").classList.toggle("danger",now.is_urgent && !now.is_guided)
+    el("coach").classList.toggle("okay",approach.is_aligned && !now.is_guided)
+}
+
+function instruments(engine, state, camera) {
+    const { book, now } = engine
+    const { flight } = now
+    const { craft, ending, navigation } = flight
+    const job = jobCard(book, flight.job)
+    const stops = flight.receipts.length
+    const target = navigation.destination ?? craft.status.Docked?.pad ?? navigation.nearest
+    text("leg", `${state.replay ? "Replay" : "Stop"} ${Math.min(stops + 1, job.legs.length)} / ${job.legs.length} · ${Math.round(flight.load*100)}% load`)
+    text("next-field",named(book.fields, target))
+    text("range",ending ? named(book.endings, ending) : `${rangeText(navigation.range)} · ${angle(navigation.bearing)} · ${navigation.altitude} m`)
+    text("clock",clock(Math.ceil(flight.seconds_left)))
+    const charge = craft.charge / 1.8
+    text("charge",Math.ceil(charge) + "%")
+    el("charge").classList.toggle("warn",charge < 14)
+    el("clock").classList.toggle("warn",flight.seconds_left <= 20)
+    const climb = craft.velocity.y
+    text("speed",Math.round(navigation.speed) + " m/s")
+    text("clearance",Math.round(navigation.clearance) + " m")
+    text("elevation",Math.round(craft.position.y) + " m")
+    text("vertical",(climb > .05 ? "+" : "") + (Math.abs(climb) < .05 ? "0" : climb.toFixed(1)) + " m/s")
+    compass(navigation.heading,navigation.turn)
+    windGauge(engine,job.sky !== "Clear" && !ending)
+    stampGauge(engine,camera.path)
+    raceClock(engine,camera.rival)
+    beacon(engine)
+    visible("landing",!ending && craft.status === "Flying" && navigation.range < 215)
+    if (!el("landing").hidden) reticle(now.approach)
+    coach(engine,state)
+    el("pilot").setAttribute("aria-pressed", String(now.is_guided))
+    el("pilot").querySelector("span").textContent = now.is_guided ? "Cancel" : "Assist"
+    visible("rate", now.is_guided)
     for (const key of buttons) key.classList.toggle("active", !!(state.mask & +key.dataset.key))
     if (state.replay) {
-        el("seek").max = engine.length
-        el("seek").value = frame[3]
-        text("stamp",clock(frame[3] / board.hz) + " / " + clock(engine.length / board.hz))
+        el("seek").max = now.recorded
+        el("seek").value = flight.clock
+        text("stamp",clock(flight.clock / book.ticks_per_second) + " / " + clock(now.recorded / book.ticks_per_second))
         text("playback",state.running ? "Hold" : "Play")
-        el("takeover").disabled = !!frame[4]
+        el("takeover").disabled = !!ending
     }
 }
 
-function atlas(engine, board, rig) {
-    const {frame,pads} = engine
-    const job = board.jobs[frame[2]]
-    const x = i => rig[36 + i * 3] * innerWidth
-    const y = i => rig[37 + i * 3] * innerHeight
+const jobCard = (book, id) => book.jobs.find(job => job.id === id)
+
+function atlas({ book, now, parts }) {
+    const { flight, rival } = now
+    const { craft, ending, navigation } = flight
+    const job = jobCard(book, flight.job)
+    const place = id => {
+        const i = 3 * book.fields.findIndex(field => field.id === id)
+        return [parts.pads[i] * innerWidth, parts.pads[i + 1] * innerHeight]
+    }
     const pins = el("pins")
     pins.replaceChildren()
     const svg = el("map-line")
     svg.replaceChildren()
-    let last = 0
+    let last = "SparQuay"
     for (const [stop, id] of job.legs.entries()) {
         const path = document.createElementNS("http://www.w3.org/2000/svg","line")
-        const tone = stop < frame[5] ? "#8dffd0" : stop === frame[5] ? "#ffb542" : "#fff3c9"
-        const attrs = { x1:x(last), y1:y(last), x2:x(id), y2:y(id), stroke:tone,
-            "stroke-width":3, "stroke-dasharray":stop === frame[5] ? "none" : "6 7" }
+        const done = flight.receipts.length
+        const tone = stop < done ? "#8dffd0" : stop === done ? "#ffb542" : "#fff3c9"
+        const [x1, y1] = place(last), [x2, y2] = place(id)
+        const attrs = { x1, y1, x2, y2, stroke:tone, "stroke-width":3, "stroke-dasharray":stop === done ? "none" : "6 7" }
         for(const [name,value] of Object.entries(attrs))path.setAttribute(name,value)
         svg.append(path)
         last = id
     }
-    for (const [i, field] of board.fields.entries()) {
+    for (const field of book.fields) {
         const label = document.createElement("span")
-        label.className = "pin" + (frame[55] === i ? " current" : "")
+        label.className = "pin" + (navigation.destination === field.id ? " current" : "")
         label.textContent = field.name
         const sub = document.createElement("small")
-        sub.textContent = `${pads[i*4+1]} m${field.charge ? " ϟ" : ""}`
+        sub.textContent = `${now.pad_altitudes[book.fields.indexOf(field)]} m${field.has_charger ? " ϟ" : ""}`
         label.append(sub)
-        put(label,x(i),y(i))
+        put(label,...place(field.id))
         pins.append(label)
     }
-    if (engine.racing) {
+    if (rival) {
         const marker = document.createElement("span")
         marker.id = "ghost-pin"
-        marker.title = "Replay · "+rangeText(engine.model[19])
-        put(marker,engine.model[16]*innerWidth + (engine.moving[7]===0 ? 52 : 0),engine.model[17]*innerHeight)
+        marker.title = "Replay · "+rangeText(parts.ghost_offset[0])
+        put(marker,parts.ghost_mark[0]*innerWidth + (rival.ghost_status.Docked ? 52 : 0),parts.ghost_mark[1]*innerHeight)
         pins.append(marker)
     }
     const here = document.createElementNS("http://www.w3.org/2000/svg","svg")
@@ -260,36 +278,46 @@ function atlas(engine, board, rig) {
     const arrow = document.createElementNS(here.namespaceURI,"use")
     arrow.setAttribute("href","#auto")
     here.append(arrow)
-    here.style.transform = `translate(-50%,-50%) rotate(${frame[16]}rad)`
-    put(here,rig[54]*innerWidth + (frame[7]===0 ? -52 : 0),rig[55]*innerHeight)
+    here.style.transform = `translate(-50%,-50%) rotate(${craft.heading}rad)`
+    put(here,parts.courier[0]*innerWidth + (craft.status.Docked ? -52 : 0),parts.courier[1]*innerHeight)
     pins.append(here)
-    text("map-id",`Chart ${pad(frame[1],4)} · 4.8 km`)
+    text("map-id",`Chart ${pad(flight.chart,4)} · 4.8 km`)
     text("map-name",job.name)
-    text("map-hint",frame[4] ? board.results[frame[4]] : `Next · ${board.fields[frame[55]].name}`)
+    text("map-hint",ending ? named(book.endings, ending) : `Next · ${named(book.fields, navigation.destination)}`)
 }
 
-function summary(engine, board, logKind) {
-    const {frame} = engine
-    const result = frame[4], job = board.jobs[frame[2]]
-    const done = !!result
-    const reason = board.conditions[frame[7]]
-    text("log-label",`${job.name} · ${pad(frame[1],4)}${[""," · Assisted"," · Practice"," · Imported"][logKind]}`)
-    text("log-title",done ? (result === 2 ? reason : board.results[result]) : "Flight paused")
-    const next = board.fields[frame[55]]
-    let sub = next ? `Next stop · ${next.name}, ${rangeText(frame[63])} away. ${clock(Math.ceil(frame[79]))} left.` : ""
-    if (result === 1) sub = `${frame[59]} points. ${frame[3] <= frame[57] ? "Includes a 100-point time bonus." : "Finish by " + clock(job.par) + " for 100 extra points."}`
-    if (result === 2) sub = [
-        "", "", "Land inside a marked circle. Climb early to clear the slopes.",
-        "Brake to 10 m/s or less and level the wings before lowering. Keep sink below 4.5 m/s.",
-        "The lake is too deep for a landing. Rise early and hold your altitude.",
-        "Stay within the chart and below the 1,100 m ceiling.",
-    ][frame[7]]
-    if (result === 3) sub = "The bag missed its connection. Try braking later or flying a tighter line."
-    if (result === 4) sub = "Recharge at Spar Quay, Rookstead or Blueglass before heading out again."
-    text("summary",sub)
+const lossAdvice = {
+    Terrain: "Land inside a marked circle. Climb early to clear the slopes.",
+    HardLanding: "Brake to 10 m/s or less and level the wings before lowering. Keep sink below 4.5 m/s.",
+    Water: "The lake is too deep for a landing. Rise early and hold your altitude.",
+    OffChart: "Stay within the chart and below the 1,100 m ceiling.",
+}
+
+function closing({ book, now }) {
+    const { clock: tick, craft, ending, navigation, score, seconds_left } = now.flight
+    const par = jobCard(book, now.flight.job).par_seconds
+    switch (ending) {
+        case "Delivered": return `${score} points. ${tick <= par * book.ticks_per_second ? "Includes a 100-point time bonus." : "Finish by " + clock(par) + " for 100 extra points."}`
+        case "Wrecked": return lossAdvice[craft.status.Lost.cause]
+        case "Late": return "The bag missed its connection. Try braking later or flying a tighter line."
+        case "Stranded": return "Recharge at Spar Quay, Rookstead or Blueglass before heading out again."
+    }
+    const next = named(book.fields, navigation.destination)
+    return `Next stop · ${next}, ${rangeText(navigation.range)} away. ${clock(Math.ceil(seconds_left))} left.`
+}
+
+function summary(engine, logKind) {
+    const { book, now } = engine
+    const { chart, clock: tick, craft, ending, receipts, stamps } = now.flight
+    const job = jobCard(book, now.flight.job)
+    const title = ending === "Wrecked" ? named(book.losses, craft.status.Lost.cause) : named(book.endings, ending)
+    text("log-label",`${job.name} · ${pad(chart,4)}${[""," · Assisted"," · Practice"," · Imported"][logKind]}`)
+    text("log-title",ending ? title : "Flight paused")
+    text("summary",closing(engine))
     const box = el("summary-metrics")
     box.replaceChildren()
-    for (const [label,value] of [["Stops",frame[5]+" / "+frame[75]],["Elapsed",(frame[3]/board.hz).toFixed(2)+" s"],["Distance",rangeText(frame[22])]]) {
+    for (const [label,value] of [["Stops",receipts.length+" / "+job.legs.length],
+        ["Elapsed",(tick/book.ticks_per_second).toFixed(2)+" s"],["Distance",rangeText(craft.metres)]]) {
         const field = document.createElement("span")
         field.textContent = label
         const amount = document.createElement("b")
@@ -297,24 +325,23 @@ function summary(engine, board, logKind) {
         field.append(amount)
         box.append(field)
     }
-    const { stamps } = engine
-    visible("stamps", !!stamps[6])
-    text("stamp-count",`Sky stamps · ${stamps[7]}/${stamps[5]}`)
-    text("stamp-score",(stamps[9] ? board.badges[stamps[9]]+" · " : "")+stamps[8]+" pts")
-    el("stamps").dataset.medal = stamps[9]
+    const medal = book.badges.indexOf(stamps.badge)
+    visible("stamps", !!stamps.passes.length)
+    text("stamp-count",`Sky stamps · ${stamps.hits}/${stamps.rings}`)
+    text("stamp-score",(medal ? stamps.badge+" · " : "")+stamps.points+" pts")
+    el("stamps").dataset.medal = medal
     el("receipts").replaceChildren()
-    for (let i = 0; i < frame[5]; i++) {
-        const k = 25 + i * 6
+    for (const { pad: field, offset, quality } of receipts) {
         const line = document.createElement("div")
-        line.textContent = board.fields[frame[k]].name
+        line.textContent = named(book.fields, field)
         const score = document.createElement("b")
-        score.textContent = `${frame[k+2].toFixed(1)} m · ${frame[k+5]}/100`
+        score.textContent = `${offset.toFixed(1)} m · ${quality}/100`
         line.append(score)
         el("receipts").append(line)
     }
-    visible("resume",!done)
-    visible("again",done)
-    text("again",engine.racing ? "Rematch" : result === 1 ? "Fly again" : "Try again")
+    visible("resume",!ending)
+    visible("again",!!ending)
+    text("again",now.rival ? "Rematch" : ending === "Delivered" ? "Fly again" : "Try again")
     raceSummary(engine)
-    for (const id of ["back","replay-start","download"]) el(id).disabled = !frame[3]
+    for (const id of ["back","replay-start","download"]) el(id).disabled = !tick
 }

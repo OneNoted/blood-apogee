@@ -1,0 +1,82 @@
+namespace apogee
+
+pub const EDGE: f64 = 2400.0
+pub const LAKE: f64 = 24.0
+pub const TILE: f64 = 40.0
+pub const TILES: u64 = 120
+
+pub struct Chart {
+    pub seed: u16
+    pub pads: [Vec3; 6]
+}
+
+pub fn Chart.survey(seed: u16) -> Chart {
+    let pads = [
+        vec3(0.0, 120.0, 1440.0), vec3(0.0, 120.0, 480.0), vec3(-1280.0, 205.0, 0.0),
+        vec3(-840.0, 308.0, -1360.0), vec3(640.0, 412.0, -1520.0), vec3(1400.0, 228.0, -120.0),
+    ]
+    for i in 2..PADS.len() {
+        let n = dice(seed.to_u64(), i, 23)
+        pads[i].x += ((n % 7).to_f64() - 3.0) * TILE
+        pads[i].z += ((n / 7 % 7).to_f64() - 3.0) * TILE
+        pads[i].y += (n / 49 % 61).to_f64() - 30.0
+    }
+    Chart { seed, pads }
+}
+
+pub fn Chart.pad(chart: Chart, pad: Pad) -> Vec3 { chart.pads[pad.index()] }
+
+pub fn Chart.nearest_pad(chart: Chart, x: f64, z: f64) -> Pad {
+    let nearest = PADS[0]
+    let range = std.f64.INFINITY
+    for pad in PADS {
+        let p = chart.pad(pad)
+        let distance = square(x - p.x) + square(z - p.z)
+        if distance < range {
+            nearest = pad
+            range = distance
+        }
+    }
+    nearest
+}
+
+pub fn Chart.height(chart: Chart, i: u64, j: u64) -> f64 {
+    let x = grid_line(i)
+    let z = grid_line(j)
+    let field = chart.pad(chart.nearest_pad(x, z))
+    let distance = (square(x - field.x) + square(z - field.z)).sqrt()
+    if distance <= 145.0 { return field.y }
+    let wild = mountains(chart.seed.to_u64(), i, j, x, z)
+    let in_valley = z >= 480.0 && z <= 1440.0
+    let shaped = if in_valley { mix(wild.min(85.0), wild, ramp(120.0, 420.0, x.abs())) } else { wild }
+    mix(field.y, shaped, ramp(145.0, 410.0, distance)).floor()
+}
+
+pub fn on_chart(x: f64, z: f64) -> bool { x.abs() <= EDGE && z.abs() <= EDGE }
+
+pub fn grid_line(i: u64) -> f64 { i.to_f64() * TILE - EDGE }
+
+pub fn grid_position(metres: f64) -> f64 { (metres.clamp(-EDGE, EDGE) + EDGE) / TILE }
+
+pub fn swell(seed: u64, i: u64, j: u64, period: u64) -> f64 {
+    let u = i / period
+    let v = j / period
+    let s = smooth((i % period).to_f64() / period.to_f64())
+    let t = smooth((j % period).to_f64() / period.to_f64())
+    let north = mix(noise(seed, u, v), noise(seed, u + 1, v), s)
+    let south = mix(noise(seed, u, v + 1), noise(seed, u + 1, v + 1), s)
+    mix(north, south, t)
+}
+
+priv fn mountains(seed: u64, i: u64, j: u64, x: f64, z: f64) -> f64 {
+    let fold = swell(seed + 117, i, j, 21)
+    let spur = swell(seed + 831, i, j, 9)
+    let crags = swell(seed + 661, i, j, 4)
+    let grit = swell(seed + 312, i, j, 2)
+    let from_lake = (square(x - 100.0) + square((z + 80.0) * 0.94)).sqrt()
+    let rim = ramp(490.0, 1900.0, from_lake + 290.0 * fold + 68.0 * spur)
+    let massif = 465.0 - 254.0 * fold.abs() + 136.0 * spur + 60.0 * crags + 25.0 * grit
+    let rampart = 230.0 * ramp(1700.0, EDGE, x.abs().max(z.abs()))
+    let floor = -40.0 + 34.0 * fold + 19.0 * spur + 5.0 * crags
+    floor + rim * massif + rampart
+}

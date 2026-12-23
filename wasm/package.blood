@@ -1,0 +1,7 @@
+Package {
+    name: "apogee.wasm"
+    src: "."
+    deps: [Dep { name: "apogee" }]
+    caps: []
+    ffi: Ffi { symbols: ["*"] }
+}

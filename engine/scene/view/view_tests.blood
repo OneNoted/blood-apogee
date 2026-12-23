@@ -1,0 +1,95 @@
+namespace apogee
+
+test "the chase view keeps craft and goal in the frame at every shape" {
+    let flight = Flight.new(27, .FirstFerry)
+    let subject = flight.craft.position.raised(2.0)
+    for aspect in [0.42f64, 0.63, 1.0, 1.78, 2.45] {
+        let open = flight.camera(Look { aspect })
+        assert close(open.project(subject).x, 0.5) && close(open.project(subject).y, 0.66)
+        let lens = flight.camera(Look { aspect, inset: 0.35 })
+        let craft = lens.project(subject)
+        let island = lens.project(flight.target())
+        assert craft.y > 0.40 && craft.y < 0.58 && craft.z > 0.0
+        assert close(island.x, 0.5) && island.y > 0.12 && island.z > craft.z
+        for side in SIDES { assert lens.project(vec3(side, 120.0, 1442.1)).y < 0.65 }
+    }
+}
+
+test "the camera rises over the pad while the courier slows, and only then" {
+    let flight = flown(27, .FirstFerry, "r50w780s170")?
+    let lens = flight.camera(Look { aspect: 1.5, inset: 0.2 })
+    assert lens.pose.back.y > 0.81 && lens.project(flight.target()).y < 0.8
+    assert flown(27, .FirstFerry, "r50w780s170f225")?.landing_tilt() < 0.08
+    assert Flight.new(27, .FirstFerry).landing_tilt() == 0.0
+    let above = flight.target().raised(70.0)
+    assert hovering(27, .FirstFerry, above, ZERO).landing_tilt() > 0.7
+    assert hovering(27, .FirstFerry, above, vec3(67.0, 0.0, 0.0)).landing_tilt() == 0.0
+}
+
+test "the map shows every pad with north on top" {
+    let flight = Flight.new(772, .FirstFerry)
+    let chart = flight.terrain.chart
+    for aspect in [0.4f64, 1.7] {
+        let lens = flight.camera(Look { view: .Map, aspect })
+        for pad in PADS {
+            let mark = lens.project(chart.pad(pad))
+            assert mark.x > 0.0 && mark.x < 1.0 && mark.y > 0.0 && mark.y < 1.0 && mark.z > 0.0
+        }
+        assert lens.project(chart.pad(.OldChime)).y < lens.project(chart.pad(.SparQuay)).y
+    }
+}
+
+test "a camera backed into a mountain keeps sight of its subject" {
+    let chart = Chart.survey(27)
+    for i in 0..20 {
+        let (x, z) = (grid_line(21 + i), grid_line(18 + i))
+        let flight = hovering(27, .FirstFerry, vec3(x, chart.ground(x, z).height() + 0.5, z), ZERO)
+        let eye = flight.camera(Look { view: .Orbit, aspect: 1.77, yaw: i.to_f64(), tilt: -0.25, zoom: 0.55 }).pose.origin
+        let terrain = Terrain.new(chart.clone())
+        assert eye.y > chart.ground(eye.x, eye.z).height()
+        assert terrain.sweep(flight.craft.position.raised(2.0), eye).contact.is_none()
+    }
+}
+
+test "the nose view looks ahead, and what is behind has negative depth" {
+    let flight = Flight.new(27, .FirstFerry)
+    let lens = flight.camera(Look { view: .Nose, aspect: 1.77 })
+    assert lens.project(flight.craft.position).z < 0.0 && lens.project(flight.target()).z > 0.0
+    let middle = lens.project(lens.pose.to_world(vec3(0.0, 0.0, -90.0)))
+    assert close(middle.x, 0.5) && close(middle.y, 0.5) && close(middle.z, 90.0)
+}
+
+test "the opening flyby frames the whole aircraft at any width" {
+    let mesh = Mesh {}
+    mesh.courier(Flight.new(27, .BellCircuit), 1.0)
+    for aspect in [0.2f64, 0.39, 0.79, 1.11, 1.36, 1.85, 2.64, 6.0] {
+        for i in 0..12 {
+            let seconds = i.to_f64() * 15.0
+            let craft = Craft.docked(Chart.survey(27), .SparQuay)
+            craft.fly_past(seconds)
+            let lens = craft.cover(seconds, aspect)
+            let focus = lens.project(craft.position.raised(2.0))
+            assert focus.y > 0.27 && focus.y < 0.6 && (aspect < 1.36 || focus.x > 0.6 && focus.x < 0.75)
+            for j in 0..mesh.vertices.len() / 7 {
+                let mark = lens.project(craft.pose().to_world(point(mesh.vertices[7 * j])))
+                assert mark.z > lens.near && mark.x > 0.012 && mark.x < 0.988 && mark.y > 0.025 && mark.y < 0.975
+            }
+        }
+    }
+}
+
+test "a ghost fades near the pilot, near the lens and in the line of sight" {
+    let pilot = Flight.new(27, .FirstFerry)
+    let eye = pilot.craft.position.add(vec3(0.0, 2.0, 60.0))
+    let lens = Lens.new(Pose.facing(eye, 0.0, 0.0, 0.0), 0.5, 1.6)
+    let ghosts: Vec<(Vec3, bool)> = [
+        (ZERO, false), (vec3(0.0, 0.0, 36.0), false), (vec3(20.0, 0.0, 36.0), true), (vec3(0.0, 0.0, -36.0), true),
+        (vec3(0.0, 0.0, 58.0), false), (vec3(0.0, 0.0, -1600.0), false),
+    ]
+    for (offset, is_visible) in ghosts {
+        let ghost = hovering(27, .FirstFerry, pilot.craft.position.add(offset), ZERO)
+        let opacity = pilot.ghost_opacity(ghost, lens)
+        assert opacity >= 0.0 && opacity < 1.0 && (opacity > 0.4) == is_visible && (opacity == 0.0) != is_visible
+    }
+    assert pilot.ghost_opacity(flown(27, .FirstFerry, FERRY)?, lens) == 0.0
+}

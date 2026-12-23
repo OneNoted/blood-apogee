@@ -1,0 +1,84 @@
+namespace apogee
+
+@derive(Copy, Eq)
+pub enum Drive {
+    Coast
+    Thrust
+    Brake
+    Reverse
+}
+
+@derive(Copy, Eq)
+pub enum Turn {
+    Ahead
+    Left
+    Right
+}
+
+@derive(Copy, Eq)
+pub enum Lift {
+    Hold
+    Rise
+    Sink
+}
+
+@derive(Copy, Eq)
+pub struct Controls {
+    pub drive: Drive = .Coast
+    pub turn: Turn = .Ahead
+    pub lift: Lift = .Hold
+}
+
+pub const HANDS_OFF: Controls = Controls { drive: .Coast, turn: .Ahead, lift: .Hold }
+
+priv const THRUST: u8 = 1
+priv const BRAKE: u8 = 2
+priv const LEFT: u8 = 4
+priv const RIGHT: u8 = 8
+priv const RISE: u8 = 16
+priv const SINK: u8 = 32
+priv const REVERSE: u8 = 64
+
+pub fn Controls.to_byte(controls: Controls) -> u8 {
+    let drive = match controls.drive { .Coast => 0u8, .Thrust => THRUST, .Brake => BRAKE, .Reverse => REVERSE }
+    let turn = match controls.turn { .Ahead => 0u8, .Left => LEFT, .Right => RIGHT }
+    let lift = match controls.lift { .Hold => 0u8, .Rise => RISE, .Sink => SINK }
+    drive | turn | lift
+}
+
+pub fn Controls.from_byte(byte: u8) -> Option<Controls> {
+    let controls = Controls.from_buttons(byte)
+    if controls.to_byte() == byte { .Some(controls) } else { .None }
+}
+
+pub fn Controls.from_buttons(held: u8) -> Controls {
+    let is_down = held & BRAKE != 0
+    Controls {
+        drive: if is_down { .Brake } else {
+            match held & (THRUST | REVERSE) { THRUST => .Thrust, REVERSE => .Reverse, _ => .Coast }
+        },
+        turn: match held & (LEFT | RIGHT) { LEFT => .Left, RIGHT => .Right, _ => .Ahead },
+        lift: match held & (RISE | SINK) { RISE => .Rise, SINK => .Sink, _ => .Hold },
+    }
+}
+
+priv const KEYS: [(u8, u8); 7] = [
+    ('w', THRUST), ('s', BRAKE), ('x', REVERSE), ('a', LEFT), ('d', RIGHT), ('r', RISE), ('f', SINK),
+]
+
+pub fn Controls.keys(controls: Controls) -> str {
+    let byte = controls.to_byte()
+    if byte == 0 { return "." }
+    let keys = std.bytes.Bytes.with_capacity(3)
+    for (key, bit) in KEYS {
+        if byte & bit != 0 { keys.push_byte(key) }
+    }
+    keys.to_str() ?? "."
+}
+
+priv fn key_bit(key: u8) -> Option<u8> {
+    for (known, bit) in KEYS {
+        if known == key { return .Some(bit) }
+    }
+    .None
+}

@@ -1,0 +1,63 @@
+namespace apogee
+
+@derive(std.Json)
+pub struct Part {
+    pub name: str
+    pub at: u64
+    pub size: u64
+}
+
+pub struct Rig {
+    pub values: Vec<f32> = []
+    pub parts: Vec<Part> = []
+}
+
+priv fn Rig.part(mut rig: Rig, name: str, values: [f64]) {
+    rig.parts.push(Part { name: name.clone(), at: rig.values.len(), size: values.len() })
+    for x in values { rig.values.push(x.to_f32()) }
+}
+
+priv fn Rig.pose(mut rig: Rig, name: str, pose: Pose) {
+    let (r, u, b, p) = (pose.right, pose.up, pose.back, pose.origin)
+    rig.part(name, [r.x, r.y, r.z, 0.0, u.x, u.y, u.z, 0.0, b.x, b.y, b.z, 0.0, p.x, p.y, p.z, 1.0])
+}
+
+priv fn Rig.point(mut rig: Rig, name: str, p: Vec3) { rig.part(name, [p.x, p.y, p.z]) }
+
+pub fn Game.look(mut game: Game, look: Look, seconds: f64) -> Rig {
+    let flight = game.cockpit.flight
+    let craft = flight.craft.clone()
+    if look.view == .Flyby {
+        craft.fly_past(seconds)
+        game.lens = craft.cover(seconds, look.aspect)
+    } else {
+        game.lens = flight.camera(look)
+    }
+    let lens = game.lens
+    let rig = Rig {}
+    rig.pose("eye", lens.pose)
+    rig.pose("craft", craft.pose())
+    rig.part("lens", [lens.half_width, lens.half_height, lens.near, lens.far])
+    let wind = if look.view == .Map { CALM.clone() } else { flight.wind() }
+    rig.part("weather", [wind.haze, wind.snow, wind.rain, wind.dusk])
+    rig.part("socks", flight.windsocks())
+    let pads: Vec<f64> = []
+    for pad in PADS {
+        let p = lens.project(flight.terrain.chart.pad(pad))
+        pads.append_copy([p.x, p.y, p.z])
+    }
+    rig.part("pads", pads)
+    rig.point("courier", lens.project(craft.position.raised(2.0)))
+    rig.point("beacon", lens.project(flight.target().raised(54.0)))
+    if game.cockpit.rival is .Some(rival) { rig.ghost(flight, rival.ghost, lens) } else { rig.ghost(flight, flight, lens) }
+    rig
+}
+
+priv fn Rig.ghost(mut rig: Rig, flight: Flight, ghost: Flight, lens: Lens) {
+    let away = ghost.craft.position.sub(flight.craft.position)
+    let level = Pose.facing(flight.craft.position, flight.craft.heading, 0.0, 0.0)
+    rig.pose("ghost", ghost.craft.pose())
+    rig.point("ghost_mark", lens.project(ghost.craft.position.raised(2.0)))
+    rig.part("ghost_offset", [away.length(), away.dot(level.right), -away.dot(level.back)])
+    rig.part("ghost_opacity", [flight.ghost_opacity(ghost, lens)])
+}

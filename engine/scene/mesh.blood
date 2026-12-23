@@ -1,0 +1,127 @@
+namespace apogee
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+pub enum Material { Ground, Water, Range, Enamel, Lamp, Glass, Cloud, Sock, Snow, Rain, Rim, Burst }
+
+pub const MATERIALS: [Material; 12] = [
+    .Ground, .Water, .Range, .Enamel, .Lamp, .Glass, .Cloud, .Sock, .Snow, .Rain, .Rim, .Burst,
+]
+
+@repr(C)
+@derive(Copy, Eq)
+pub struct Vertex {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub paint: f32
+    pub material: f32
+    pub detail: f32
+}
+
+pub struct Mesh {
+    pub vertices: Vec<Vertex> = []
+    pub material: Material = .Enamel
+    pub detail: f64 = 0.0
+}
+
+pub fn Mesh.clear(mut mesh: Mesh) {
+    mesh.vertices.clear()
+    mesh.material = .Enamel
+    mesh.detail = 0.0
+}
+
+pub fn Mesh.corner(mut mesh: Mesh, p: Vec3, paint: u32) {
+    mesh.vertices.push(Vertex {
+        x: p.x.to_f32(), y: p.y.to_f32(), z: p.z.to_f32(), paint: paint.to_f32(),
+        material: mesh.material.index().to_f32(), detail: mesh.detail.to_f32(),
+    })
+}
+
+pub fn Mesh.triangle(mut mesh: Mesh, a: Vec3, b: Vec3, c: Vec3, paint: u32) {
+    mesh.corner(a, paint)
+    mesh.corner(b, paint)
+    mesh.corner(c, paint)
+}
+
+pub fn Mesh.quad(mut mesh: Mesh, a: Vec3, b: Vec3, c: Vec3, d: Vec3, paint: u32) {
+    mesh.triangle(a, b, c, paint)
+    mesh.triangle(a, c, d, paint)
+}
+
+pub fn Mesh.box(mut mesh: Mesh, centre: Vec3, size: Vec3, paint: u32) {
+    let low = centre.sub(size.scale(0.5))
+    let high = centre.add(size.scale(0.5))
+    let a = low
+    let b = vec3(high.x, low.y, low.z)
+    let c = vec3(high.x, low.y, high.z)
+    let d = vec3(low.x, low.y, high.z)
+    let e = a.raised(size.y)
+    let f = b.raised(size.y)
+    let g = high
+    let h = d.raised(size.y)
+    mesh.quad(a, b, c, d, paint)
+    mesh.quad(e, h, g, f, paint)
+    mesh.quad(a, e, f, b, paint)
+    mesh.quad(b, f, g, c, paint)
+    mesh.quad(c, g, h, d, paint)
+    mesh.quad(d, h, e, a, paint)
+}
+
+pub fn Mesh.lamp(mut mesh: Mesh, centre: Vec3, size: Vec3, paint: u32) {
+    mesh.material = .Lamp
+    mesh.box(centre, size, paint)
+    mesh.material = .Enamel
+}
+
+pub fn Mesh.cone(mut mesh: Mesh, p: Vec3, q: Vec3, low: f64, high: f64, sides: u64, paint: u32) {
+    let axis = q.sub(p).normalize_or_zero()
+    let guide = if axis.y.abs() < 0.85 { vec3(0.0, 1.0, 0.0) } else { vec3(1.0, 0.0, 0.0) }
+    let right = axis.cross(guide).normalize_or_zero()
+    let top = axis.cross(right)
+    let a = p.add(right.scale(low))
+    let b = q.add(right.scale(high))
+    for i in 1..=sides {
+        let (s, c) = turn_of(i, sides).sin_cos()
+        let spoke = right.scale(c).add(top.scale(s))
+        let next_b = q.add(spoke.scale(high))
+        let next_a = p.add(spoke.scale(low))
+        mesh.triangle(p, a, next_a, paint)
+        mesh.triangle(a, next_a, next_b, paint)
+        if high > 0.0 {
+            mesh.triangle(a, next_b, b, paint)
+            mesh.triangle(q, next_b, b, paint)
+        }
+        a = next_a
+        b = next_b
+    }
+}
+
+pub fn Mesh.strut(mut mesh: Mesh, a: Vec3, b: Vec3, radius: f64, paint: u32) { mesh.cone(a, b, radius, radius, 5, paint) }
+
+pub fn Mesh.hoop(mut mesh: Mesh, centre: Vec3, inner: f64, outer: f64, sides: u64, paint: u32) {
+    let a = centre.around(inner, 0.0)
+    let b = centre.around(outer, 0.0)
+    for i in 1..=sides {
+        let angle = turn_of(i, sides)
+        let next_b = centre.around(outer, angle)
+        let next_a = centre.around(inner, angle)
+        mesh.quad(a, next_a, next_b, b, paint)
+        a = next_a
+        b = next_b
+    }
+}
+
+pub fn Mesh.stripe(mut mesh: Mesh, a: Vec3, b: Vec3, width: f64, paint: u32) {
+    let ahead = b.sub(a).normalize_or_zero()
+    let half = vec3(-ahead.z * width / 2.0, 0.0, ahead.x * width / 2.0)
+    mesh.quad(a.add(half), b.add(half), b.sub(half), a.sub(half), paint)
+}
+
+pub const SIDES: [f64; 2] = [-1.0, 1.0]
+
+pub fn turn_of(i: u64, parts: u64) -> f64 { std.f64.TAU * i.to_f64() / parts.to_f64() }
+
+pub fn Vec3.around(p: Vec3, radius: f64, angle: f64) -> Vec3 {
+    let (s, c) = angle.sin_cos()
+    vec3(p.x + radius * c, p.y, p.z + radius * s)
+}

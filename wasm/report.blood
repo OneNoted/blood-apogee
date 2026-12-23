@@ -1,0 +1,49 @@
+namespace apogee
+
+@derive(std.Json)
+pub struct RivalReport {
+    standing: Standing
+    splits: Vec<Split>
+    target_ms: u64
+    target_score: u64
+    target_stamps: u64
+    ghost_status: Status
+    ghost_ending: Option<Ending>
+}
+
+@derive(std.Json)
+pub struct GameReport {
+    flight: FlightReport
+    approach: Approach
+    suggested: u8
+    held: u8
+    is_urgent: bool
+    can_charge: bool
+    breeze: Breeze
+    recorded: u64
+    pad_altitudes: Vec<f64>
+    is_guided: bool
+    rival: Option<RivalReport>
+}
+
+pub fn Game.report(game: Game) -> GameReport {
+    let flight = game.cockpit.flight
+    GameReport {
+        flight: flight.report(), approach: game.approach.clone(), held: game.held.to_byte(),
+        suggested: game.approach.advice.controls().to_byte(), is_urgent: game.approach.is_urgent(),
+        can_charge: if flight.craft.status is .Docked(pad) { pad.has_charger() } else { false },
+        breeze: flight.breeze(), recorded: game.cockpit.tape.len(),
+        pad_altitudes: [p.y for p in flight.terrain.chart.pads], is_guided: game.cockpit.is_guided(),
+        rival: game.rival_report(),
+    }
+}
+
+priv fn Game.rival_report(game: Game) -> Option<RivalReport> {
+    let .Some(rival) = game.cockpit.rival else { return .None }
+    let .Some(race) = game.cockpit.standings() else { return .None }
+    .Some(RivalReport {
+        standing: race.standing, splits: race.splits.clone(), target_ms: ticks_to_ms(rival.finish.clock),
+        target_score: rival.finish.score(), target_stamps: rival.finish.stamps.points(),
+        ghost_status: rival.ghost.craft.status, ghost_ending: rival.ghost.ending,
+    })
+}

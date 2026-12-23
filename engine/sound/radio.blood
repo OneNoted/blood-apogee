@@ -1,0 +1,74 @@
+namespace apogee
+
+priv const LAST_CALL: u64 = 10 * HZ
+priv const LOCKOUT: u64 = 2 * HZ
+
+pub fn Flight.radio_call(flight: Flight, since: u64) -> Option<Voice> {
+    if flight.clock <= since { return .None }
+    if flight.ending is .Some(ending) { return .Some(flight.closing_call(ending)) }
+    if flight.stops() > 0 && flight.receipts[flight.stops() - 1].tick > since { return .Some(.HandedOver) }
+    let warning = flight.contract.limit - LAST_CALL
+    if flight.clock >= warning && since < warning { return .Some(.TenSeconds) }
+    let passes = flight.stamps.passes
+    if !passes.is_empty() {
+        let pass = passes[passes.len() - 1]
+        if pass.tick > since.to_f64() {
+            return .Some(if pass.points >= 95 { .CentreStamp } else if pass.points == 0 { .MissedRing } else { .Stamp })
+        }
+    }
+    let ticks = flight.craft.ticks
+    if ticks > 0 && ticks <= flight.clock - since && flight.craft.status == .Flying { .Some(.Airborne) } else { .None }
+}
+
+priv fn Flight.closing_call(flight: Flight, ending: Ending) -> Voice {
+    match (ending, flight.craft.status) {
+        (.Delivered, _) => if flight.stamps.badge(flight.ending) == .Gold { .GoldComplete } else { .Complete },
+        (.Wrecked, .Lost(.Water)) => .Splash,
+        (.Wrecked, .Lost(.Terrain)) | (.Wrecked, .Lost(.HardLanding)) => .Crash,
+        _ => .Abandoned,
+    }
+}
+
+@derive(Copy)
+pub struct Radio {
+    heard: u64 = 0
+    stops: u64 = 0
+    alert: Option<Voice> = .None
+    quiet_until: [u64; 3] = [0; 3]
+}
+
+priv fn alert_slot(alert: Voice) -> u64 { alert.index() - Voice.BrakeNow.index() }
+
+pub fn Radio.tune(mut radio: Radio, flight: Flight, approach: Approach) {
+    radio = Radio { heard: flight.clock, stops: flight.stops(), alert: flight.alert(approach) }
+}
+
+pub fn Radio.listen(mut radio: Radio, flight: Flight, approach: Approach, is_fast: bool) -> Option<Voice> {
+    let event = flight.radio_call(radio.heard)
+    let alert = flight.alert(approach)
+    let is_new_leg = flight.stops() != radio.stops
+    let is_change = alert != radio.alert && !is_new_leg
+    if is_new_leg { radio.quiet_until = [0; 3] }
+    radio.heard = flight.clock
+    radio.stops = flight.stops()
+    radio.alert = alert
+    let signal: Option<Voice> = if is_change { radio.raise(alert) } else { .None }
+    if is_fast { return if !flight.is_active() || event == .Some(.HandedOver) { event } else { .None } }
+    if event.is_some() { event } else { signal }
+}
+
+priv fn Radio.raise(mut radio: Radio, alert: Option<Voice>) -> Option<Voice> {
+    let .Some(voice) = alert else { return .None }
+    let slot = alert_slot(voice)
+    if radio.heard < radio.quiet_until[slot] { return .None }
+    radio.quiet_until[slot] = radio.heard + LOCKOUT
+    alert
+}
+
+pub fn Flight.alert(flight: Flight, approach: Approach) -> Option<Voice> {
+    if !flight.is_active() || flight.craft.status != .Flying { .None }
+    else if approach.is_urgent() { .Some(.Danger) }
+    else if approach.is_aligned { .Some(.LinedUp) }
+    else if approach.can_stop_inside { .Some(.BrakeNow) }
+    else { .None }
+}

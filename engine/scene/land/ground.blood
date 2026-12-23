@@ -1,0 +1,44 @@
+namespace apogee
+
+pub fn Mesh.landscape(mut mesh: Mesh, chart: Chart) {
+    let north: Vec<f64> = [chart.height(i, 0) for i in 0..=TILES]
+    for j in 0..TILES {
+        let south: Vec<f64> = [chart.height(i, j + 1) for i in 0..=TILES]
+        for i in 0..TILES {
+            let n = dice(chart.seed.to_u64(), i, j)
+            let (x, z) = (grid_line(i), grid_line(j))
+            mesh.tile(n, vec3(x, north[i], z), north[i + 1], south[i], south[i + 1])
+        }
+        north = south
+    }
+    mesh.skyline(chart.seed.to_u64())
+}
+
+pub fn Mesh.tile(mut mesh: Mesh, n: u64, nw: Vec3, ne: f64, sw: f64, se: f64) {
+    let b = vec3(nw.x + TILE, ne, nw.z)
+    let c = vec3(nw.x, sw, nw.z + TILE)
+    let d = vec3(nw.x + TILE, se, nw.z + TILE)
+    mesh.material = .Ground
+    mesh.detail = 0.0
+    mesh.triangle(nw, c, d, rock_paint(nw, c, d, n))
+    mesh.triangle(nw, d, b, rock_paint(nw, d, b, n / 31))
+    if nw.y.min(ne).min(sw).min(se) > LAKE { return }
+    mesh.material = .Water
+    for p in [nw, c, d, nw, d, b] {
+        mesh.detail = LAKE - p.y
+        mesh.corner(vec3(p.x, LAKE, p.z), 0x168FA0)
+    }
+}
+
+priv fn rock_paint(a: Vec3, b: Vec3, c: Vec3, n: u64) -> u32 {
+    let altitude = (a.y + b.y + c.y) / 3.0
+    let steepness = 1.0 - b.sub(a).cross(c.sub(a)).normalize_or_zero().y
+    let speckle = (n % 99).to_f64() / 99.0
+    let paint = blend(0xB9B960, 0x7FA555, speckle)
+    if altitude < 47.0 { paint = blend(0xF5D388, paint, ramp(26.0, 47.0, altitude)) }
+    if altitude > 105.0 { paint = blend(paint, blend(0x478979, 0x649C71, speckle), ramp(105.0, 254.0, altitude)) }
+    let bareness = ramp(0.068, 0.23, steepness).max(ramp(316.0, 510.0, altitude))
+    paint = blend(paint, blend(0x706D76, 0xA49883, speckle), bareness)
+    let snowline = 491.0 + 105.0 * steepness + speckle * 72.0
+    blend(paint, 0xF5F7E5, ramp(snowline, snowline + 28.0, altitude))
+}

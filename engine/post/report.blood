@@ -1,0 +1,95 @@
+namespace apogee
+
+@derive(Copy, std.Json)
+pub struct Navigation {
+    pub destination: Option<Pad>
+    pub range: f64
+    pub bearing: u64
+    pub turn: f64
+    pub altitude: f64
+    pub nearest: Pad
+    pub heading: u64
+    pub speed: f64
+    pub clearance: f64
+}
+
+pub fn Flight.navigation(flight: Flight) -> Navigation {
+    let p = flight.craft.position
+    let chart = flight.terrain.chart
+    let goal = flight.target()
+    let range = p.ground_distance(goal)
+    let course = p.course_to(goal)
+    Navigation {
+        destination: if flight.leg() is .Some(leg) { .Some(leg.to) } else { .None },
+        range, bearing: compass(course), altitude: goal.y,
+        turn: if range > 0.0 { wrap_angle(course - flight.craft.heading) } else { 0.0 },
+        nearest: chart.nearest_pad(p.x, p.z), heading: compass(flight.craft.heading), speed: flight.craft.speed(),
+        clearance: p.y - chart.ground(p.x, p.z).height(),
+    }
+}
+
+@derive(std.Json)
+pub struct StampReport {
+    pub rings: u64
+    pub hits: u64
+    pub points: u64
+    pub badge: Badge
+    pub climb: Option<f64>
+    pub passes: Vec<Pass>
+}
+
+pub fn Flight.stamp_report(flight: Flight) -> StampReport {
+    let book = flight.stamps
+    let due = if flight.is_active() { book.due(flight.stops()) } else { Option<Ring>.None }
+    StampReport {
+        rings: book.rings.len(), hits: book.hits(), points: book.points(), badge: book.badge(flight.ending),
+        climb: if due is .Some(ring) { .Some(ring.centre.y - flight.craft.position.y) } else { .None },
+        passes: book.passes.clone(),
+    }
+}
+
+@derive(std.Json)
+pub struct FlightReport {
+    pub chart: u16
+    pub job: Job
+    pub clock: u64
+    pub ending: Option<Ending>
+    pub score: u64
+    pub seconds_left: f64
+    pub load: f64
+    pub recharged: f64
+    pub craft: Craft
+    pub navigation: Navigation
+    pub receipts: Vec<Receipt>
+    pub stamps: StampReport
+}
+
+pub fn Flight.report(flight: Flight) -> FlightReport {
+    FlightReport {
+        chart: flight.terrain.chart.seed, job: flight.job, clock: flight.clock, ending: flight.ending,
+        score: flight.score(), seconds_left: (flight.contract.limit - flight.clock).to_f64() * DT, load: flight.load(),
+        recharged: flight.recharged, craft: flight.craft.clone(), navigation: flight.navigation(),
+        receipts: flight.receipts.clone(), stamps: flight.stamp_report(),
+    }
+}
+
+@derive(Copy, std.Json)
+pub struct Breeze {
+    pub speed: f64
+    pub heading: u64
+    pub aloft_speed: f64
+    pub aloft_heading: u64
+    pub aim: u64
+}
+
+pub fn Flight.breeze(flight: Flight) -> Breeze {
+    let p = flight.craft.position
+    let goal = flight.target()
+    let wind = flight.wind()
+    let aloft = flight.terrain.chart.wind(flight.contract.sky, flight.clock, p.raised((CEILING - p.y).min(48.0)))
+    let correction = drift_correction(p, goal, wind.flow, flight.load())
+    Breeze {
+        speed: wind.speed, heading: wind.heading, aloft_speed: aloft.speed, aloft_heading: aloft.heading,
+        aim: compass(p.course_to(goal) + correction),
+    }
+}

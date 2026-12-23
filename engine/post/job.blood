@@ -1,0 +1,99 @@
+namespace apogee
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json, cli.Value)
+pub enum Job {
+    @cli.Value(alias: "0")
+    FirstFerry
+    @cli.Value(alias: "1")
+    SignedAndSealed
+    @cli.Value(alias: "2")
+    WinterLens
+    @cli.Value(alias: "3")
+    BellCircuit
+    @cli.Value(alias: "4")
+    PaperKites
+    @cli.Value(alias: "5")
+    FrostLine
+    @cli.Value(alias: "6")
+    LastLight
+}
+
+pub const JOBS: [Job; 7] = [
+    .FirstFerry, .SignedAndSealed, .WinterLens, .BellCircuit, .PaperKites, .FrostLine, .LastLight,
+]
+
+@derive(Copy, Eq, std.Json)
+pub struct Leg {
+    pub to: Pad
+    pub load: f64
+}
+
+@derive(std.Json)
+pub struct Contract {
+    pub sky: Sky
+    pub limit: u64
+    pub par: u64
+    pub legs: Vec<Leg>
+}
+
+pub fn Job.contract(job: Job) -> Contract {
+    match job {
+        .FirstFerry => terms(.Clear, 70, 32, [leg(.LarkIsland, 0.0)]),
+        .SignedAndSealed => terms(.Clear, 115, 68, [leg(.LarkIsland, 0.0), leg(.SparQuay, 0.0)]),
+        .WinterLens => terms(.Clear, 195, 130, [
+            leg(.LarkIsland, 0.0), leg(.Blueglass, 0.65), leg(.SparQuay, 0.20),
+        ]),
+        .BellCircuit => terms(.Clear, 320, 244, [
+            leg(.Rookstead, 0.55), leg(.OldChime, 1.0), leg(.AshCrane, 0.4), leg(.Blueglass, 0.75), leg(.SparQuay, 0.1),
+        ]),
+        .PaperKites => terms(.Crosswind, 106, 63, [leg(.LarkIsland, 0.0), leg(.Rookstead, 0.36)]),
+        .FrostLine => terms(.Flurries, 264, 189, [
+            leg(.Blueglass, 0.35), leg(.AshCrane, 0.8), leg(.Rookstead, 0.60), leg(.SparQuay, 0.15),
+        ]),
+        .LastLight => terms(.Squall, 267, 196, [
+            leg(.Rookstead, 0.4), leg(.OldChime, 1.0), leg(.Blueglass, 0.46), leg(.SparQuay, 0.12),
+        ]),
+    }
+}
+
+priv fn leg(to: Pad, load: f64) -> Leg { Leg { to, load } }
+
+priv fn terms(sky: Sky, limit: u64, par: u64, move legs: Vec<Leg>) -> Contract {
+    Contract { sky, limit: limit * HZ, par: par * HZ, legs }
+}
+
+pub fn Job.name(job: Job) -> str {
+    match job {
+        .FirstFerry => "First ferry",
+        .SignedAndSealed => "Signed and sealed",
+        .WinterLens => "The winter lens",
+        .BellCircuit => "The bell circuit",
+        .PaperKites => "Paper kites",
+        .FrostLine => "Frost line",
+        .LastLight => "Last light",
+    }
+}
+
+pub fn Job.grade(job: Job) -> str {
+    match job {
+        .FirstFerry => "Training",
+        .SignedAndSealed => "Local",
+        .WinterLens => "Uphill",
+        .BellCircuit => "Endurance",
+        .PaperKites => "Crosswind",
+        .FrostLine => "Flurries",
+        .LastLight => "Squall",
+    }
+}
+
+pub fn Job.notice(job: Job) -> str {
+    match job {
+        .FirstFerry => "Get the first post to Lark Island before the ferry casts off.",
+        .SignedAndSealed => "Return with a permit signed by the ferry master.",
+        .WinterLens => "Collect the new lens on Lark Island. Bring the old glass back from Blueglass.",
+        .BellCircuit => "Take a clapper up to Old Chime and trade ore for a bronze sleeve on the way home.",
+        .PaperKites => "Collect the island kites. Ride the west wind to the orchard festival at Rookstead.",
+        .FrostLine => "Carry ice picks to the quarry. Follow the snowplough lamps back to the lake.",
+        .LastLight => "Lift a new lamp to Old Chime. Outrun the squall on the long crossing to Blueglass.",
+    }
+}

@@ -1,0 +1,87 @@
+namespace apogee
+
+pub const MAX_TICKS: u64 = 18_000
+
+@derive(Copy, Eq)
+pub enum ScriptError {
+    NoKeys { at: u64 }
+    BadKey { at: u64 }
+    NoCount { at: u64 }
+    TooLong
+}
+
+pub fn ScriptError.message(error: ScriptError) -> str {
+    match error {
+        .NoKeys(at) => "missing controls at character $at",
+        .BadKey(at) => "unknown or conflicting control at character $at",
+        .NoCount(at) => "expected a number of ticks after the controls at character $at",
+        .TooLong => "a flight has at most $MAX_TICKS ticks",
+    }
+}
+
+pub fn parse_script(script: str) -> Vec<Controls> fails { ScriptError } {
+    let text: [u8] = script
+    let tape: Vec<Controls> = []
+    let i: u64 = 0
+    while i < text.len() {
+        if std.bytes.is_space(text[i]) {
+            i += 1
+            continue
+        }
+        let start = i
+        let chord = parse_keys(text, mut i)?
+        let count: u64 = 0
+        while i < text.len() && is_digit(text[i]) {
+            count = 10 * count + (text[i] - '0').to_u64()
+            if tape.len() + count > MAX_TICKS { fail .TooLong }
+            i += 1
+        }
+        if count == 0 { fail .NoCount(start + 1) }
+        for _ in 0..count { tape.push(chord) }
+    }
+    tape
+}
+
+pub fn parse_chord(keys: str) -> Controls fails { ScriptError } {
+    let at: u64 = 0
+    let text: [u8] = keys
+    let chord = parse_keys(text, mut at)?
+    if at < text.len() { fail .BadKey(at + 1) }
+    chord
+}
+
+priv fn parse_keys(text: [u8], mut i: u64) -> Controls fails { ScriptError } {
+    if i < text.len() && text[i] == '.' {
+        i += 1
+        return HANDS_OFF
+    }
+    let start = i
+    let byte: u8 = 0
+    while i < text.len() && !is_digit(text[i]) {
+        let bit = key_bit(text[i]) ?? fail .BadKey(i + 1)
+        if byte & bit != 0 || Controls.from_byte(byte | bit).is_none() { fail .BadKey(i + 1) }
+        byte |= bit
+        i += 1
+    }
+    if i == start { fail .NoKeys(i + 1) }
+    Controls.from_byte(byte) ?? fail .BadKey(i)
+}
+
+priv fn is_digit(c: u8) -> bool { c >= '0' && c <= '9' }
+
+pub fn run_length(tape: [Controls], start: u64) -> u64 {
+    let end = start
+    while end < tape.len() && tape[end] == tape[start] { end += 1 }
+    end - start
+}
+
+pub fn write_script(tape: [Controls]) -> str {
+    let script = ""
+    let i: u64 = 0
+    while i < tape.len() {
+        let count = run_length(tape, i)
+        script.push("${tape[i].keys()}$count")
+        i += count
+    }
+    script
+}

@@ -1,0 +1,27 @@
+namespace apogee
+
+pub fn Craft.fly_past(mut craft: Craft, seconds: f64) {
+    let heading = wrap_angle(-2.39 - 0.035 * seconds)
+    let height = 271.0 + 8.0 * (seconds * 0.43).sin()
+    craft.position = vec3(-432.0 * heading.cos(), height, -432.0 * heading.sin())
+    craft.heading = heading
+    craft.pitch = 0.045 + 0.021 * (seconds * 0.8).sin()
+    craft.roll = -0.09 + 0.088 * (seconds * 0.49).sin()
+    craft.status = .Flying
+}
+
+pub fn Craft.cover(craft: Craft, seconds: f64, aspect: f64) -> Lens {
+    let is_wide = aspect > 1.1
+    let yaw = craft.heading + 2.4 + (seconds * 0.19).sin() * 0.095
+    let pitch = 0.115 + (seconds * 0.28).sin() * 0.026
+    let half_width = aspect * HALF_FRAME
+    let distance = if is_wide { 10.0 + 16.0 / aspect } else { (15.4 / aspect).max(16.0) }
+    let offset = if is_wide { vec3(-0.28 * half_width * distance, -0.035 * distance, distance) } else {
+        vec3(0.0, -0.10 * distance, distance)
+    }
+    let pose = Pose.facing(ZERO, yaw, pitch, 0.0)
+    pose.origin = craft.position.raised(2.0).add(pose.turn(offset))
+    Lens { pose, half_width, half_height: HALF_FRAME }
+}
+
+priv const HALF_FRAME: f64 = 0.49

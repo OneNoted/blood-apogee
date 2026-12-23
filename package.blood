@@ -1,7 +1,8 @@
 Package {
-    name: "apogee"
+    name: "apogee.cli"
     version: "0.7.0"
-    src: "src"
+    src: "cli"
     entry: "apogee.main"
-    ffi: Ffi { symbols: ["*"] }
+    deps: [Dep { name: "apogee" }]
+    caps: [.Env, .Fs, .Stdio]
 }

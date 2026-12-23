@@ -1,0 +1,71 @@
+namespace apogee
+
+priv const SEEDS: [u16; 3] = [0, 27, 65535]
+
+test "the first two pads share a level training valley" {
+    let chart = Chart.survey(27)
+    let quay = chart.pad(.SparQuay)
+    let island = chart.pad(.LarkIsland)
+    assert quay.x == island.x && quay.z - island.z == 960.0 && quay.y == 120.0 && island.y == 120.0
+    for i in 0..49 { assert chart.ground(0.0, quay.z - 20.0 * i.to_f64()).height() <= 120.0 }
+}
+
+test "every landing circle is dry, flat and far from the other pads" {
+    for seed in SEEDS {
+        let chart = Chart.survey(seed)
+        for pad in PADS {
+            let p = chart.pad(pad)
+            assert on_chart(p.x, p.z) && p.y >= LAKE + 40.0 && chart.nearest_pad(p.x, p.z) == pad
+            for other in PADS { assert other == pad || p.ground_distance(chart.pad(other)) > 650.0 }
+            for side in 0..8 {
+                let (s, c) = (side.to_f64() * std.f64.PI / 4.0).sin_cos()
+                assert chart.ground(p.x + 68.0 * s, p.z + 68.0 * c) == Ground { bed: p.y }
+            }
+        }
+    }
+}
+
+test "a lake fills the middle, mountains stand around it and every seed differs" {
+    let chart = Chart.survey(27)
+    assert chart.ground(0.0, 0.0).is_water() && chart.ground(0.0, 0.0).height() == LAKE
+    assert chart.height(0, 0) > 250.0 && chart.height(5, 37) != Chart.survey(28).height(5, 37)
+    assert Chart.survey(27).pads == chart.pads && Chart.survey(0).pads != chart.pads
+}
+
+test "both triangles of a tile meet on the diagonal from northwest to southeast" {
+    let tile = Tile { i: 0, j: 0, nw: 100.0, ne: 140.0, sw: 180.0, se: 120.0 }
+    assert tile.ground(0.75, 0.25) == Ground { bed: 125.0, slope_east: 1.0, slope_south: -0.5 }
+    assert tile.ground(0.25, 0.75) == Ground { bed: 145.0, slope_east: -1.5, slope_south: 2.0 }
+    assert tile.ground(0.5, 0.5).height() == 110.0
+    let lake = Tile { i: 0, j: 0, nw: 0.0, ne: 0.0, sw: 0.0, se: 0.0 }
+    assert lake.ground(0.125, 0.875) == Ground { bed: 0.0 } && lake.ground(0.125, 0.875).height() == LAKE
+}
+
+test "the outer edge belongs to the last tile and queries outside clamp to it" {
+    let chart = Chart.survey(17)
+    assert on_chart(EDGE, -EDGE) && !on_chart(EDGE + 0.1, 0.0)
+    assert chart.ground(EDGE, EDGE).height() == chart.height(TILES, TILES)
+    assert chart.ground(-3000.0, -3000.0).height() == chart.height(0, 0)
+    assert chart.ground(EDGE, -EDGE).height() == chart.height(TILES, 0)
+}
+
+test "slopes agree with nearby heights" {
+    let chart = Chart.survey(27)
+    for i in 0..24 {
+        let x = -2300.0 + i.to_f64() * 173.0 + 0.25
+        let z = -1620.75 + i.to_f64() * 153.0
+        let g = chart.ground(x, z)
+        assert close(chart.ground(x + 0.01, z).height(), g.height() + g.slope_east * 0.01)
+        assert close(chart.ground(x, z + 0.01).height(), g.height() + g.slope_south * 0.01)
+    }
+}
+
+test "a terrain that remembers its last tile never serves stale rock" {
+    let chart = Chart.survey(77)
+    let terrain = Terrain.new(chart.clone())
+    for i in 0..60 {
+        let x = -1427.5 + 21.3 * i.to_f64()
+        assert terrain.ground(x, -1514.0) == chart.ground(x, -1514.0)
+        assert terrain.ground(-x, 40.0) == chart.ground(-x, 40.0)
+    }
+}

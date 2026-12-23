@@ -1,0 +1,170 @@
+namespace apogee
+
+pub const SAMPLE_RATE: u64 = 24_000
+priv const LOOP: u64 = 2 * SAMPLE_RATE
+
+@derive(Copy, Eq, std.arena.Ordinal, std.Json, cli.Value)
+pub enum Voice {
+    Fan
+    Air
+    Wash
+    Shower
+    Charger
+    Airborne
+    Stamp
+    CentreStamp
+    MissedRing
+    HandedOver
+    Complete
+    GoldComplete
+    Crash
+    Splash
+    Abandoned
+    TenSeconds
+    Ready
+    BrakeNow
+    LinedUp
+    Danger
+}
+
+pub const VOICES: [Voice; 20] = [
+    .Fan, .Air, .Wash, .Shower, .Charger, .Airborne, .Stamp, .CentreStamp, .MissedRing, .HandedOver,
+    .Complete, .GoldComplete, .Crash, .Splash, .Abandoned, .TenSeconds, .Ready, .BrakeNow, .LinedUp, .Danger,
+]
+
+pub fn Voice.is_loop(voice: Voice) -> bool { voice is .Fan | .Air | .Wash | .Shower | .Charger }
+
+pub fn Voice.caption(voice: Voice) -> str {
+    match voice {
+        .Fan => "Fan",
+        .Air => "Airflow",
+        .Wash => "Downwash",
+        .Shower => "Rain",
+        .Charger => "Charging hum",
+        .Airborne => "Airborne",
+        .Stamp => "Ring stamped",
+        .CentreStamp => "Centre stamp",
+        .MissedRing => "Ring missed",
+        .HandedOver => "Mail handed over",
+        .Complete => "Route complete",
+        .GoldComplete => "Gold route",
+        .Crash => "Forced landing",
+        .Splash => "Water strike",
+        .Abandoned => "Route abandoned",
+        .TenSeconds => "Ten seconds left",
+        .Ready => "Radio ready",
+        .BrakeNow => "Brake for the pad",
+        .LinedUp => "Lined up",
+        .Danger => "Check approach",
+    }
+}
+
+pub fn Voice.samples(voice: Voice) -> u64 {
+    if voice.is_loop() { LOOP }
+    else if voice is .Complete | .GoldComplete { SAMPLE_RATE * 3 / 2 }
+    else { SAMPLE_RATE * 3 / 4 }
+}
+
+pub fn Voice.sample(voice: Voice, at: u64) -> f64 {
+    let i = if voice.is_loop() { at % LOOP } else { at }
+    let t = i.to_f64() / SAMPLE_RATE.to_f64()
+    match voice {
+        .Fan => fan(t),
+        .Air => airflow(i),
+        .Wash => downwash(i, t),
+        .Shower => shower(i),
+        .Charger => charger(t),
+        .Airborne => bell(t, 220.0, 0.34) + 0.8 * bell(t - 0.13, 329.628, 0.44),
+        .Stamp => bell(t, 659.255, 0.52),
+        .CentreStamp => bell(t, 659.255, 0.48) + 0.7 * bell(t - 0.09, 987.767, 0.62),
+        .MissedRing => 0.68 * bell(t, 246.94, 0.20) + 0.72 * bell(t - 0.09, 184.997, 0.35),
+        .HandedOver => bell(t, 293.665, 0.46) + 0.8 * bell(t - 0.20, 440.0, 0.48),
+        .Complete => 0.64 * peal(t),
+        .GoldComplete => 0.64 * (peal(t) + (bell(t - 0.55, 880.0, 0.72) + bell(t - 0.69, 1174.66, 0.77))),
+        .Crash => decay(t) * (0.44 * tone(t, 101.0 - 57.0 * t) + 0.26 * grain(i, 9, 817)),
+        .Splash => decay(t) * (0.40 * grain(i, 27, 194) + 0.22 * grain(i, 5, 419) + 0.16 * grain(i, 2, 869)),
+        .Abandoned => bell(t, 246.94, 0.36) + 0.9 * bell(t - 0.20, 146.83, 0.48),
+        .TenSeconds => bell(t, 493.88, 0.19) + bell(t - 0.28, 493.88, 0.19),
+        .Ready => bell(t, 440.0, 0.25) + bell(t - 0.16, 587.33, 0.34),
+        .BrakeNow => bell(t, 392.0, 0.13) + bell(t - 0.15, 392.0, 0.13),
+        .LinedUp => bell(t, 523.25, 0.42) + 0.75 * bell(t - 0.1, 659.255, 0.4),
+        .Danger => bell(t, 311.13, 0.20) + bell(t - 0.16, 233.08, 0.34),
+    }
+}
+
+pub fn Voice.wav(voice: Voice) -> Vec<u8> {
+    let bytes = (voice.samples() * 2).to_u32()
+    let rate = SAMPLE_RATE.to_u32()
+    let out: Vec<u8> = Vec.with_capacity(44 + bytes.to_u64())
+    out.push_str("RIFF")
+    out.push_u32_le(36 + bytes)
+    out.push_str("WAVEfmt ")
+    out.push_u32_le(16)
+    out.push_u16_le(1)
+    out.push_u16_le(1)
+    out.push_u32_le(rate)
+    out.push_u32_le(rate * 2)
+    out.push_u16_le(2)
+    out.push_u16_le(16)
+    out.push_str("data")
+    out.push_u32_le(bytes)
+    for i in 0..voice.samples() {
+        let level = (voice.sample(i).to_f32().to_f64().clamp(-1.0, 1.0) * 32767.0).round()
+        out.push_u16_le(level.to_i16().to_u16())
+    }
+    out
+}
+
+priv fn tone(t: f64, hz: f64) -> f64 { (t * hz * 2.0 * std.f64.PI).sin() }
+
+priv fn bell(t: f64, hz: f64, seconds: f64) -> f64 {
+    if t <= 0.0 || t >= seconds { return 0.0 }
+    let tail = square(1.0 - t / seconds)
+    let strike = 0.44 * tone(t, hz) + 0.13 * tail * tone(t, hz * 2.013) + 0.065 * tail * tail * tone(t, hz * 3.78)
+    ramp(0.0, 0.007, t) * tail * strike
+}
+
+priv fn peal(t: f64) -> f64 {
+    let first = bell(t, 293.665, 0.42) + bell(t - 0.125, 440.0, 0.46)
+    first + (bell(t - 0.250, 587.33, 0.62) + bell(t - 0.415, 739.99, 0.66))
+}
+
+priv fn decay(t: f64) -> f64 { ramp(0.0, 0.006, t) * square(1.0 - t / 0.75) }
+
+priv fn hiss(i: u64, salt: u64) -> f64 { noise(dice(salt, i, 317), i, salt) }
+
+priv fn grain(at: u64, stride: u64, salt: u64) -> f64 {
+    let count = LOOP / stride
+    let i = at / stride
+    let t = (at % stride).to_f64() / stride.to_f64()
+    mix(hiss(i % count, salt), hiss((i + 1) % count, salt), smooth(t))
+}
+
+priv fn fan(t: f64) -> f64 {
+    let blade = std.f64.TAU * t * 84.0 + 0.075 * tone(t, 3.0) + 0.025 * tone(t, 32.0)
+    let motor = 0.16 * tone(t, 42.0) + 0.05 * tone(t, 1092.0)
+    let blades = 0.33 * blade.sin() + 0.18 * (blade * 2.0).sin() + 0.09 * (blade * 3.0).sin()
+    (motor + blades) * (0.88 + 0.08 * tone(t, 21.0) + 0.04 * tone(t, 1.5))
+}
+
+priv fn airflow(i: u64) -> f64 {
+    let flow = 0.37 * grain(i, 120, 71) + 0.20 * grain(i, 40, 523)
+    flow + (0.12 * grain(i, 16, 97) + 0.07 * grain(i, 4, 275))
+}
+
+priv fn downwash(i: u64, t: f64) -> f64 {
+    (0.72 + 0.28 * tone(t, 21.0)) * (0.46 * grain(i, 240, 585) + 0.20 * grain(i, 30, 213))
+}
+
+priv fn shower(i: u64) -> f64 {
+    let x = (i % 240).to_f64() / 240.0
+    let size = hiss(i / 240, 514)
+    let drop = size * size * (ramp(0.0, 0.06, x) * square(1.0 - x)) * tone(x, 15.0 + 5.0 * size)
+    0.11 * hiss(i, 118) + 0.18 * grain(i, 6, 444) + 0.51 * drop
+}
+
+priv fn charger(t: f64) -> f64 {
+    let phase = t * 2.0 - (t * 2.0).floor()
+    let tick = ramp(0.0, 0.02, phase) * square(1.0 - phase)
+    0.23 * tone(t, 120.0) + 0.09 * tone(t, 240.0) + 0.28 * tick * tone(t, 660.0)
+}

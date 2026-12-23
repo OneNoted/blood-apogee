@@ -1,0 +1,186 @@
+namespace apogee
+
+priv fn jobs_text() -> str {
+    let out = "KITEFALL MOUNTAIN POST    /    Jobs from Spar Quay"
+    for job in JOBS {
+        let contract = job.contract()
+        out.push("\n\n${job.index()}  ${job.name()}    ${cli_name(job)}    ${contract.limit / HZ} s limit    ${contract.par / HZ} s bonus time    ")
+        out.push("${contract.sky.name()}\n   Spar Quay")
+        for leg in contract.legs { out.push(" > ${leg.to.name()}") }
+        out.push("\n   ${job.notice()}")
+    }
+    out.push("\n\nHold s while docked at Spar Quay, Rookstead or Blueglass to charge.")
+    out
+}
+
+priv fn cli_name(job: Job) -> str {
+    let names = cli.Value.choices<Job>()
+    names[job.index()].clone()
+}
+
+priv fn contour(height: f64) -> str {
+    if height <= LAKE { "~" }
+    else if height < 120.0 { "." }
+    else if height < 220.0 { ":" }
+    else if height < 330.0 { "+" }
+    else if height < 460.0 { "*" }
+    else if height < 590.0 { "^" }
+    else { "#" }
+}
+
+priv fn map_text(chart: Chart) -> str {
+    let out = "KITEFALL RANGE    /    chart ${chart.seed}    /    north up    /    4.8 km"
+    for row in 0..31 {
+        out.push("\n")
+        for column in 0..61 {
+            let pad = pad_in_cell(chart, column, row)
+            out.push(if pad is .Some(p) { "${p.index()}" } else { contour(chart.height(2 * column, 4 * row)) })
+        }
+    }
+    out.push("\n~ lake   . : shore   + * upland   ^ # peaks   0–5 landing pads")
+    out
+}
+
+priv fn pad_in_cell(chart: Chart, column: u64, row: u64) -> Option<Pad> {
+    for pad in PADS {
+        let p = chart.pad(pad)
+        let east = (grid_position(p.x) + 1.0).floor().to_u64() / 2
+        let south = (grid_position(p.z) + 2.0).floor().to_u64() / 4
+        if east == column && south == row { return .Some(pad) }
+    }
+    .None
+}
+
+@derive(Copy, std.Json)
+priv struct PadCard {
+    pad: Pad
+    position: Vec3
+    has_charger: bool
+}
+
+priv fn pad_cards(chart: Chart) -> Vec<PadCard> {
+    [PadCard { pad, position: chart.pad(pad), has_charger: pad.has_charger() } for pad in PADS]
+}
+
+priv fn pads_text(chart: Chart) -> str {
+    let out = "Kitefall ${chart.seed}    /    east, north, elevation in metres"
+    for pad in PADS {
+        let p = chart.pad(pad)
+        out.push("\n${pad.index()}  ${pad.name()}    ${rounded(p.x)}, ${rounded(-p.z)}, ${rounded(p.y)}    ${pad.district()}")
+    }
+    out
+}
+
+pub struct Profile {
+    from: Pad
+    to: Pad
+    seed: u16
+    line: str
+    pub length: f64
+    pub bearing: u64
+    pub samples: Vec<(Vec3, Ground)>
+}
+
+pub fn Profile.sample(chart: Chart, from: Pad, to: Pad) -> Profile {
+    let start = chart.pad(from)
+    let end = chart.pad(to)
+    let length = start.ground_distance(end)
+    let steps = std.num.max((length / 20.0).ceil().to_u64(), 1)
+    let line = ""
+    for i in 0..61 {
+        let p = start.lerp(end, i.to_f64() / 60.0)
+        line.push(contour(chart.ground(p.x, p.z).height()))
+    }
+    let samples: Vec<(Vec3, Ground)> = Vec.from_fn(steps + 1) { i =>
+        let p = start.lerp(end, i.to_f64() / steps.to_f64())
+        (p, chart.ground(p.x, p.z))
+    }
+    Profile { from, to, seed: chart.seed, line, length, bearing: compass(start.course_to(end)), samples }
+}
+
+pub fn Profile.highest(profile: Profile) -> u64 {
+    let highest: f64 = 0.0
+    for (_, ground) in profile.samples { highest = highest.max(ground.height()) }
+    (highest - 0.000001).ceil().to_u64()
+}
+
+pub fn Profile.csv(profile: Profile) -> str {
+    let out = "metres,east,north,height,water"
+    let steps = (profile.samples.len() - 1).to_f64()
+    for i in 0..profile.samples.len() {
+        let (p, ground) = profile.samples[i]
+        out.push("\n${rounded(i.to_f64() / steps * profile.length)},${rounded(p.x)},${rounded(-p.z)},")
+        out.push("${rounded(ground.height())},${ground.is_water()}")
+    }
+    out
+}
+
+pub fn Profile.text(profile: Profile) -> str {
+    let out = "${profile.from.name()} to ${profile.to.name()}    /    chart ${profile.seed}"
+    out.push("\n${rounded(profile.length)} m on bearing ${profile.bearing} degrees")
+    out.push("\nHighest sample ${profile.highest()} m   /   ${profile.samples.len()} samples   /   ~ lake")
+    out.push("\n${profile.line}")
+    out
+}
+
+priv fn clearance_text(move chart: Chart, from: Pad, to: Pad, height: f64) -> str {
+    let length = chart.pad(from).ground_distance(chart.pad(to))
+    let terrain = Terrain.new(move chart)
+    let sweep = terrain.crossing(from, to, height)
+    let out = "${from.name()} to ${to.name()}    /    ${rounded(height)} m above both pads"
+    out.push("\nMinimum clearance ${(sweep.clearance + 0.000001).floor().to_i64()} m ")
+    out.push("at ${rounded(sweep.nearest * length)} m along the leg (${sweep.pieces} intervals)\n")
+    if sweep.contact is .Some(hit) {
+        let kind = if hit.ground.is_water() { "water" } else { "ground" }
+        let lift = (-sweep.clearance + 0.000001).floor().to_u64() + 1
+        out.push("First contact with $kind after ${rounded(hit.t * length)} m. Add $lift m to clear the crossing.")
+    } else {
+        out.push("Clear along the centre line.")
+    }
+    out
+}
+
+priv fn corridor_text(path: Corridor) -> str {
+    let out = "${rounded(path.length)} m   /   bearing ${compass(path.origin.course_to(path.goal))}   /   "
+    out.push("${(path.half_width * 2.0).floor().to_u64()} m wide\nHighest ground ${path.peak.ceil().to_u64()} m   /   ")
+    out.push("margin ${rounded(MARGIN)} m\nAlong (m)    Fly at (m)")
+    for i in 0..=path.steps() {
+        out.push("\n  ${rounded(i.to_f64() * path.stride)}          ${path.level[i].ceil().to_u64()}")
+    }
+    out
+}
+
+priv fn wind_text(wind: Wind, sky: Sky, pad: Pad, seconds: u64, height: f64) -> str {
+    let out = "${sky.name()} at ${pad.name()}   +$seconds s   ${rounded(height)} m over field"
+    out.push("\nSpeed ${rounded(wind.speed)} m/s toward ${wind.heading} degrees   Vertical ${rounded(wind.flow.y)} m/s")
+    out
+}
+
+priv fn wavefront(chart: Chart) -> str {
+    let width = TILES + 1
+    let out = "o Kitefall_${chart.seed}\ng terrain"
+    for j in 0..width {
+        for i in 0..width { out.push("\n${obj_vertex(grid_line(i), chart.height(i, j), grid_line(j))}") }
+    }
+    for j in 0..TILES {
+        for i in 0..TILES { out.push("\n${obj_faces(1 + i + j * width, width)}") }
+    }
+    out.push("\ng lake")
+    for z in [-EDGE, EDGE] {
+        for x in [-EDGE, EDGE] { out.push("\n${obj_vertex(x, LAKE, z)}") }
+    }
+    out.push("\n${obj_faces(1 + width * width, 2)}")
+    for pad in PADS {
+        let p = chart.pad(pad)
+        let point = 1 + grid_position(p.x).to_u64() + width * grid_position(p.z).to_u64()
+        out.push("\ng pad_${pad.index()}\np $point")
+    }
+    out
+}
+
+priv fn obj_vertex(x: f64, y: f64, z: f64) -> str { "v ${x.to_i64()} ${y.to_i64()} ${z.to_i64()}" }
+
+priv fn obj_faces(nw: u64, stride: u64) -> str {
+    let sw = nw + stride
+    "f $nw $sw ${sw + 1}\nf $nw ${sw + 1} ${nw + 1}"
+}

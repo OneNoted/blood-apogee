@@ -1,0 +1,84 @@
+namespace apogee
+
+priv const MAGIC: [u8; 4] = b"APG1"
+priv const HEADER: u64 = 12
+priv const CHECKSUM_AT: u64 = 10
+priv const RUN: u64 = 3
+pub const MAX_FILE: u64 = HEADER + RUN * MAX_TICKS
+
+@derive(Eq)
+pub struct Recording {
+    pub seed: u16
+    pub job: Job
+    pub tape: Vec<Controls>
+}
+
+@derive(Copy, Eq)
+pub enum LogError { NotALog, Damaged, BadControls, TooLong, Overrun }
+
+pub fn LogError.message(error: LogError) -> str {
+    match error {
+        .NotALog => "this is not an Apogee flight log",
+        .Damaged => "this flight log is damaged",
+        .BadControls => "this flight log holds impossible controls",
+        .TooLong => "this flight log is longer than its job allows",
+        .Overrun => "this flight log goes on after the flight has ended",
+    }
+}
+
+pub fn Recording.encode(recording: Recording) -> Vec<u8> {
+    let tape = recording.tape
+    let out: Vec<u8> = []
+    out.push_bytes(MAGIC)
+    out.push_u16_le(recording.seed)
+    out.push(recording.job.index().to_u8())
+    out.push(0)
+    out.push_u16_le(tape.len().to_u16())
+    out.push_u16_le(0)
+    let i: u64 = 0
+    while i < tape.len() {
+        let count = run_length(tape, i)
+        out.push(tape[i].to_byte())
+        out.push_u16_le(count.to_u16())
+        i += count
+    }
+    let sum = checksum(out)
+    out.put_u16_le(CHECKSUM_AT, sum)
+    out
+}
+
+pub fn Recording.decode(data: [u8]) -> Recording fails { LogError } {
+    if data.len() < HEADER || !data.starts_with(MAGIC) { fail .NotALog }
+    if data.len() > MAX_FILE || (data.len() - HEADER) % RUN != 0 || data[7] != 0 { fail .Damaged }
+    if std.bytes.load_u16_le(data, CHECKSUM_AT) != checksum(data) { fail .Damaged }
+    let index = data[6].to_u64()
+    if index >= JOBS.len() { fail .Damaged }
+    let job = JOBS[index]
+    let ticks = std.bytes.load_u16_le(data, 8).to_u64()
+    if ticks > job.contract().limit { fail .TooLong }
+    let tape: Vec<Controls> = Vec.with_capacity(ticks)
+    for i in 0..(data.len() - HEADER) / RUN {
+        let at = HEADER + RUN * i
+        let controls = Controls.from_byte(data[at]) ?? fail .BadControls
+        let count = std.bytes.load_u16_le(data, at + 1).to_u64()
+        let is_split = i > 0 && data[at] == data[at - RUN]
+        if count == 0 || is_split || tape.len() + count > ticks { fail .Damaged }
+        for _ in 0..count { tape.push(controls) }
+    }
+    if tape.len() != ticks { fail .Damaged }
+    Recording { seed: std.bytes.load_u16_le(data, 4), job, tape }
+}
+
+pub fn Recording.fly(recording: Recording) -> Flight fails { LogError } {
+    let flight = Flight.replay(recording.seed, recording.job, recording.tape)
+    if flight.clock != recording.tape.len() { fail .Overrun }
+    flight
+}
+
+priv fn checksum(data: [u8]) -> u16 {
+    let sum: u64 = 1
+    for i in 0..data.len() {
+        if i != CHECKSUM_AT && i != CHECKSUM_AT + 1 { sum = (257 * sum + data[i].to_u64()) % 65521 }
+    }
+    sum.to_u16()
+}

@@ -1,0 +1,216 @@
+namespace apogee
+
+priv fn rounded(x: f64) -> i64 { x.round().to_i64() }
+
+priv fn craft_text(chart: Chart, craft: Craft) -> str {
+    let p = craft.position
+    let clearance = p.y - chart.ground(p.x, p.z).height()
+    let out = "${status_text(craft)}   /   chart ${chart.seed}   /   tick ${craft.ticks} at $HZ Hz"
+    out.push("\nEast ${rounded(p.x)} m   North ${rounded(-p.z)} m   Altitude ${rounded(p.y)} m   ")
+    out.push("Clearance ${rounded(clearance)} m\nHeading ${compass(craft.heading)}   Speed ${rounded(craft.speed())} m/s   ")
+    out.push("Climb ${rounded(craft.velocity.y)} m/s\nTrack ${rounded(craft.metres)} m   ")
+    out.push("Battery ${rounded(100.0 * craft.charge / FULL_CHARGE)}%")
+    if craft.status == .Flying {
+        let pad = chart.nearest_pad(p.x, p.z)
+        let field = chart.pad(pad)
+        out.push("\nNearest ${pad.name()}   ${rounded(p.ground_distance(field))} m   Bearing ${compass(p.course_to(field))}")
+    }
+    out
+}
+
+priv fn flown_text(chart: Chart, sky: Sky, craft: Craft) -> str {
+    let text = craft_text(chart, craft)
+    if sky == .Clear { text } else { "${sky.name()}\n$text" }
+}
+
+priv fn status_text(craft: Craft) -> str {
+    match craft.status {
+        .Docked(pad) => "Docked at ${pad.name()}",
+        .Flying => if craft.has_power() { "Airborne" } else { "Power lost" },
+        .Lost(cause) => cause.name(),
+    }
+}
+
+priv fn debrief(flight: Flight) -> str {
+    let contract = flight.contract
+    let ending = if flight.ending is .Some(end) { end.name() } else { "On duty" }
+    let out = "${flight.job.name()}    /    $ending    /    ${flight.stops()} of ${contract.legs.len()} stops"
+    out.push("\n${craft_text(flight.terrain.chart, flight.craft)}")
+    out.push("\nElapsed ${ticks_to_ms(flight.clock)} ms    Limit ${contract.limit / HZ} s    ")
+    out.push("Recharged ${rounded(flight.recharged)} units")
+    for r in flight.receipts {
+        out.push("\n  ${r.pad.name()}   frame ${r.tick}   ${rounded(r.offset)} m from centre   ${r.quality}/100")
+    }
+    if flight.ending is .Some(.Delivered) { out.push("\nScore ${flight.score()} points") }
+    if flight.is_active() { out.push("\n${next_stop_text(flight)}") }
+    out
+}
+
+priv fn next_stop_text(flight: Flight) -> str {
+    let .Some(leg) = flight.leg() else { return "" }
+    let p = flight.craft.position
+    let goal = flight.target()
+    let out = "Next ${leg.to.name()}   ${rounded(p.ground_distance(goal))} m   Bearing ${compass(p.course_to(goal))}"
+    out.push("   Elevation ${rounded(goal.y)} m   Payload ${rounded(leg.load * 100.0)}%")
+    if flight.contract.sky != .Clear { out.push("\n${breeze_text(flight)}") }
+    out
+}
+
+priv fn breeze_text(flight: Flight) -> str {
+    let breeze = flight.breeze()
+    let name = flight.contract.sky.name()
+    if flight.craft.status is .Docked { .. } {
+        return "$name   Aloft ${rounded(breeze.aloft_speed)} m/s toward ${breeze.aloft_heading} degrees at +48 m"
+    }
+    let out = "$name   ${rounded(breeze.speed)} m/s toward ${breeze.heading} degrees"
+    if flight.navigation().range >= 120.0 { out.push("   Aim ${breeze.aim} degrees at cruise") }
+    out
+}
+
+priv fn stamps_text(flight: Flight) -> str {
+    let book = flight.stamps
+    let out = "Sky stamps   ${flight.job.name()}   ${book.hits()}/${book.rings.len()} collected   ${book.points()} points"
+    if flight.ending is .Some(.Delivered) { out.push("   ${book.badge(flight.ending).name()}") }
+    for i in 0..book.rings.len() {
+        if i % RINGS_PER_LEG == 0 { out.push("\nTo ${flight.contract.legs[i / RINGS_PER_LEG].to.name()}") }
+        out.push("\n  Ring ${i + 1}   ")
+        out.push(if i < book.passes.len() { pass_text(book.passes[i]) } else { ring_text(book.rings[i]) })
+    }
+    out
+}
+
+priv fn ring_text(ring: Ring) -> str {
+    let p = ring.centre
+    "East ${rounded(p.x)}   North ${rounded(-p.z)}   Elevation ${rounded(p.y)} m   Radius ${rounded(ring.radius)} m"
+}
+
+priv fn pass_text(pass: Pass) -> str {
+    let mark = if pass.points == 0 { "Missed" } else { "${pass.points}/100" }
+    "$mark   ${rounded(pass.tick * 1000.0 * DT)} ms   Right ${rounded(pass.right)} m   High ${rounded(pass.high)} m"
+}
+
+priv fn race_text(race: Race, pilot: Flight, rival: Flight) -> str {
+    let out = "${pilot.job.name()}   Chart ${pilot.terrain.chart.seed}   ${race.standing.name()}"
+    out.push("\nPilot ${ticks_to_ms(pilot.clock)} ms   Rival ${ticks_to_ms(rival.clock)} ms")
+    if pilot.ending is .Some(.Delivered) {
+        out.push("\nDelivery ${pilot.score()}/${rival.score()}   ")
+        out.push("Stamps ${pilot.stamps.points()}/${rival.stamps.points()}")
+    }
+    for split in race.splits {
+        if split.gate == 1 { out.push("\nTo ${pilot.contract.legs[split.leg - 1].to.name()}") }
+        let gate = if split.gate == CHECKS_PER_LEG { "Landed" } else { "Ring ${split.gate}" }
+        out.push("\n  $gate   ${split.pilot_ms} ms   ${gap_text(split.gap_ms)}")
+        out.push("   Sector ${split.sector_ms} ms   Stamp margin ${split.stamps}")
+    }
+    out
+}
+
+priv fn gap_text(gap_ms: i64) -> str {
+    if gap_ms == 0 { "Level" } else if gap_ms < 0 { "${-gap_ms} ms ahead" } else { "$gap_ms ms behind" }
+}
+
+@derive(std.Json)
+priv struct RadioCall {
+    tick: u64
+    voice: Voice
+    caption: str
+}
+
+@derive(std.Json)
+priv struct RadioLog {
+    pub ending: Option<Ending>
+    pub calls: Vec<RadioCall>
+    pub mix: Vec<Channel>
+}
+
+pub fn RadioLog.of(chart: u16, job: Job, tape: [Controls]) -> RadioLog {
+    let flight = Flight.new(chart, job)
+    let calls: Vec<RadioCall> = []
+    let held = HANDS_OFF
+    for controls in tape {
+        if !flight.is_active() { break }
+        held = controls
+        let since = flight.clock
+        flight.tick(controls)
+        if flight.radio_call(since) is .Some(voice) {
+            calls.push(RadioCall { tick: flight.clock, voice, caption: voice.caption() })
+        }
+    }
+    RadioLog { ending: flight.ending, calls, mix: [channel for channel in flight.sound(held)] }
+}
+
+priv fn radio_text(log: RadioLog, chart: u16, job: Job) -> str {
+    let out = "Kitefall radio   ${job.name()}   Chart $chart"
+    for call in log.calls { out.push("\n  ${ticks_to_ms(call.tick)} ms   ${call.caption}") }
+    if log.calls.is_empty() { out.push("\n  No calls") }
+    out
+}
+
+priv fn forecast_text(flight: Flight, held: Controls) -> str fails { Refusal } {
+    let .Some(leg) = flight.leg() else { fail .Plain("this flight has ended") }
+    if !flight.is_active() { fail .Plain("this flight has ended") }
+    let ahead = flight.look_ahead(held)
+    let p = ahead.hold.position
+    let out = ahead.advice.call()
+    if flight.contract.sky != .Clear { out.push("\n${breeze_text(flight)}") }
+    out.push("\nHolding ${held.keys()} for ${ahead.hold.ticks} ticks reaches east ${rounded(p.x)}, ")
+    out.push("north ${rounded(-p.z)}, elevation ${rounded(p.y)} m.")
+    out.push(if ahead.brake.has_stopped() { "\nStop" } else { "\nEnd of brake forecast" })
+    out.push(" after ${rounded(ahead.braking)} m, ${rounded(ahead.miss)} m from ${leg.to.name()}.")
+    out
+}
+
+priv fn approach_text(flight: Flight, approach: Approach) -> str {
+    let .Some(leg) = flight.leg() else { return debrief(flight) }
+    if !flight.is_active() { return debrief(flight) }
+    let out = if approach.has_no_power { "Power lost" } else { approach.advice.call() }
+    out.push("\nFrom ${leg.to.name()}   right ${rounded(approach.craft.right * PAD_RADIUS)} m   ")
+    out.push("forward ${rounded(-approach.craft.back * PAD_RADIUS)} m")
+    let verdict = if approach.can_stop_inside { "inside circle" } else { "outside or unsafe" }
+    out.push("\nBrake ${rounded(approach.braking)} m   miss ${rounded(approach.miss)} m   $verdict")
+    out.push("\nLanding limits used   speed ${rounded(approach.speed * 100.0)}%   ")
+    out.push("sink ${rounded(approach.sink * 100.0)}%   bank ${rounded(approach.bank * 100.0)}%")
+    if approach.is_aligned { out.push("\nWithin touchdown limits") }
+    if flight.craft.status is .Docked { .. } && approach.charge_seconds > 0.0 {
+        out.push("\nSuggested top-up ${rounded(approach.charge_seconds.ceil())} s at a charger")
+    }
+    out
+}
+
+priv fn briefing_text(briefing: Briefing) -> str {
+    let out = "${briefing.sky.name()} to ${briefing.destination.name()}   Bearing ${briefing.bearing}   "
+    out.push("Departure after ${briefing.departure / HZ} s")
+    out.push("\nPositive tail pushes ahead. Positive cross pushes right. All speeds in m/s.")
+    for i in 0..briefing.marks.len() {
+        let mark = briefing.marks[i]
+        let seconds = rounded((mark.tick - briefing.departure).to_f64() * DT)
+        out.push("\n${i * 25}%   +$seconds s   ${rounded(mark.position.y)} m   Tail ${rounded(mark.tail)}   ")
+        out.push("Cross ${rounded(mark.cross)}   Up ${rounded(mark.lift)}   Aim ${mark.heading}   ")
+        out.push("Ground ${rounded(mark.speed)}")
+    }
+    out.push("\nCruise only   ${rounded(briefing.seconds)} s   Allow extra time for climb, turns and landing.")
+    out
+}
+
+priv fn trace_csv(mut terrain: Terrain, sky: Sky, tape: [Controls]) -> str {
+    let craft = Craft.docked(terrain.chart, .SparQuay)
+    let out = "tick,keys,status,x,y,z,vx,vy,vz,heading,roll,pitch,yaw_rate,collective,charge,metres,wind_x,wind_y,wind_z"
+    out.push(trace_row(craft, HANDS_OFF, 0, ZERO))
+    for i in 0..tape.len() {
+        let air = terrain.air(sky, i, 0.0, craft.position)
+        craft.step(mut terrain, tape[i], air)
+        out.push(trace_row(craft, tape[i], i + 1, air.flow))
+        if craft.is_lost() { break }
+    }
+    out
+}
+
+priv fn trace_row(craft: Craft, held: Controls, tick: u64, wind: Vec3) -> str {
+    let p = craft.position
+    let v = craft.velocity
+    let status = match craft.status { .Docked { .. } => "docked", .Flying => "flying", .Lost { .. } => "lost" }
+    let out = "\n$tick,${held.keys()},$status,${p.x},${p.y},${p.z},${v.x},${v.y},${v.z},${craft.heading},${craft.roll},"
+    out.push("${craft.pitch},${craft.yaw_rate},${craft.collective},${craft.charge},${craft.metres},")
+    out.push("${wind.x},${wind.y},${wind.z}")
+    out
+}

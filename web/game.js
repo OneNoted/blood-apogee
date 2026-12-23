@@ -1,15 +1,18 @@
-function play(wasm, shaders, board) {
+function play(wasm, shaders) {
     const canvas = el("sky")
-    const engine = flightEngine(canvas, wasm, shaders, board)
-    const { frame } = engine
+    const engine = flightEngine(wasm)
+    const { book } = engine
+    const hz = book.ticks_per_second
+    const paint = renderer(canvas, engine, shaders)
+    const flight = () => engine.now.flight
     const reduced = matchMedia("(prefers-reduced-motion: reduce)")
     const state = { replay: false, running: false, mask: 0 }
-    const camera = { mode: 0, yaw: 0, tilt: 0, zoom: 1, path: true, rival: true }
+    const camera = { view: "Chase", yaw: 0, tilt: 0, zoom: 1, path: true, rival: true }
     const rates = [1, 4, 12]
     const held = new Map()
     let view = "home", beforeMap = "home", seed = 27, job = 0
     let preview = 60, rate = 1, fraction = 0, last = 0, animation = 0
-    let dirty = true, deckTick = -20, stored = 0, logKind = 0, ownsCheckpoint = false
+    let dirty = true, stored = 0, logKind = 0, ownsCheckpoint = false
     let drag, notice
     const on = (id, fn) => el(id).addEventListener("click", fn)
     const modal = () => document.querySelector("dialog[open]")
@@ -60,9 +63,10 @@ function play(wasm, shaders, board) {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     }
     function checkpoint() {
-        if (state.replay || !frame[3] || (stored === frame[3] && !frame[4])) return
-        stored = frame[3]
-        if (frame[4]) {
+        const { clock, ending } = flight()
+        if (state.replay || !clock || (stored === clock && !ending)) return
+        stored = clock
+        if (ending) {
             if (!ownsCheckpoint) return
             ownsCheckpoint = false
             carry = null
@@ -71,13 +75,14 @@ function play(wasm, shaders, board) {
         }
         ownsCheckpoint = true
         const pilot = String(logKind) + encode(engine.save())
-        carry = engine.racing ? pilot+"."+encode(engine.rival) : pilot
-        if (!store("apogee.live",carry) && engine.racing) store("apogee.live",pilot)
+        const rival = engine.saveRival()
+        carry = rival ? pilot+"."+encode(rival) : pilot
+        if (!store("apogee.live",carry) && rival) store("apogee.live",pilot)
     }
     function choose(index) {
-        job = (index + board.jobs.length) % board.jobs.length
+        job = (index + book.jobs.length) % book.jobs.length
         engine.start(seed, job)
-        offer(board, seed, job, Number(recall(bestKey())), carry, recall(stampKey()))
+        offer(book, seed, job, Number(recall(bestKey())), carry, recall(stampKey()))
         dirty = true
     }
     function home() {
@@ -94,18 +99,20 @@ function play(wasm, shaders, board) {
         text("replay-rate",value+"×")
     }
     function faster() {
-        if (engine.guided || state.replay) pace(rates[(rates.indexOf(rate)+1)%rates.length])
+        if (engine.now.is_guided || state.replay) pace(rates[(rates.indexOf(rate)+1)%rates.length])
     }
-    function viewFrom(mode) {
-        camera.mode = mode
-        camera.yaw = mode === 2 ? .98 : 0
+    function viewFrom(view) {
+        camera.view = view
+        camera.yaw = view === "Orbit" ? .98 : 0
         camera.tilt = 0
         camera.zoom = 1
         dirty = true
     }
+    const views = { Chase: "Chase view", Nose: "Nose view", Orbit: "Orbit · Drag to look around" }
     function cycle() {
-        viewFrom((camera.mode+1)%3)
-        toast(["Chase view","Nose view","Orbit · Drag to look around"][camera.mode])
+        const names = Object.keys(views)
+        viewFrom(names[(names.indexOf(camera.view)+1)%names.length])
+        toast(views[camera.view])
     }
     function route() {
         camera.path = !camera.path
@@ -114,7 +121,7 @@ function play(wasm, shaders, board) {
         dirty = true
     }
     function toggleRival() {
-        if (!engine.racing) return
+        if (!engine.now.rival) return
         camera.rival = !camera.rival
         dirty = true
     }
@@ -127,14 +134,13 @@ function play(wasm, shaders, board) {
         el("log").close()
         state.replay = false
         state.running = true
-        deckTick = -20
-        stored = frame[3]
-        viewFrom(0)
+        stored = flight().clock
+        viewFrom("Chase")
         pace(1)
         switchView("flight")
     }
     function direct(legs = 1) {
-        if (engine.guided) {
+        if (engine.now.is_guided) {
             engine.release()
             pace(1)
             toast("Manual controls")
@@ -156,10 +162,10 @@ function play(wasm, shaders, board) {
     function start(demo, rematch = false) {
         engine.start(seed,job,rematch)
         depart()
-        if (demo) direct(board.jobs[job].legs.length)
+        if (demo) direct(book.jobs[job].legs.length)
     }
     function showLog() {
-        radio.quiet(!frame[4])
+        radio.quiet(!flight().ending)
         if (state.replay) {
             state.running = false
             dirty = true
@@ -169,23 +175,22 @@ function play(wasm, shaders, board) {
         clear()
         resetClock()
         checkpoint()
-        summary(engine,board,logKind)
+        summary(engine,logKind)
         el("log").showModal()
     }
     function resume() {
-        if (frame[4]) return
+        if (flight().ending) return
         el("log").close()
         clear()
         resetClock()
     }
     function finish() {
-        if (frame[4] === 1 && !logKind) {
-            if (frame[59] > Number(recall(bestKey()))) store(bestKey(),frame[59])
-            const [rank,score] = (recall(stampKey()) || "0/0").split("/").map(Number)
-            const { stamps } = engine
-            if (stamps[9] > rank || (stamps[9] === rank && stamps[8] > score)) {
-                store(stampKey(),stamps[9]+"/"+stamps[8])
-            }
+        const { ending, score, stamps } = flight()
+        if (ending === "Delivered" && !logKind) {
+            if (score > Number(recall(bestKey()))) store(bestKey(),score)
+            const [rank,points] = (recall(stampKey()) || "0/0").split("/").map(Number)
+            const medal = book.badges.indexOf(stamps.badge)
+            if (medal > rank || (medal === rank && stamps.points > points)) store(stampKey(),medal+"/"+stamps.points)
         }
         showLog()
     }
@@ -203,16 +208,16 @@ function play(wasm, shaders, board) {
         state.replay = true
         state.running = true
         pace(1)
-        viewFrom(0)
+        viewFrom("Chase")
         switchView("flight")
     }
     function stopReplay() {
-        engine.seek(engine.length)
+        engine.seek(engine.now.recorded)
         begin()
         showLog()
     }
     function playback() {
-        if (!state.running && frame[3] === engine.length) engine.seek(0)
+        if (!state.running && flight().clock === engine.now.recorded) engine.seek(0)
         state.running = !state.running
         if (!state.running) radio.quiet()
         resetClock()
@@ -221,21 +226,21 @@ function play(wasm, shaders, board) {
         const file = new Blob([engine.save()], {type:"application/octet-stream"})
         const url = URL.createObjectURL(file)
         const link = document.createElement("a")
-        link.download = `apogee-${seed}-${job}-${engine.length}.apg`
+        link.download = `apogee-${seed}-${job}-${engine.now.recorded}.apg`
         link.href = url
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 30000)
     }
     function load(data, kind, continuing = false, rival = null) {
         if (!engine.open(data,rival)) return false
-        seed = frame[1]
-        job = frame[2]
+        seed = flight().chart
+        job = book.jobs.indexOf(jobCard(book, flight().job))
         logKind = kind
         ownsCheckpoint = continuing
         camera.rival = true
         begin()
         showLog()
-        if (rival && !engine.racing) text("summary",el("summary").textContent+" Rival unavailable. Your controls are intact.")
+        if (rival && !engine.now.rival) text("summary",el("summary").textContent+" Rival unavailable. Your controls are intact.")
         return true
     }
     function restore() {
@@ -258,7 +263,7 @@ function play(wasm, shaders, board) {
         const file = el("file").files[0]
         if (!file) return
         el("file").value = ""
-        if (file.size > board.file) { toast("That file is too large for a flight log."); return }
+        if (file.size > book.max_file) { toast("That file is too large for a flight log."); return }
         try {
             const data = new Uint8Array(await file.arrayBuffer())
             if (view !== "home" || modal()) return
@@ -267,8 +272,8 @@ function play(wasm, shaders, board) {
         toast("Choose a valid Apogee .apg flight log.")
     }
     function input(id, bit) {
-        if (view !== "flight" || modal() || state.replay || frame[4]) return
-        if (engine.guided) direct()
+        if (view !== "flight" || modal() || state.replay || flight().ending) return
+        if (engine.now.is_guided) direct()
         held.set(id,bit)
         state.mask = chord()
         dirty = true
@@ -276,7 +281,7 @@ function play(wasm, shaders, board) {
     function chord() {
         let mask = 0
         for (const bit of held.values()) mask |= bit
-        return engine.manual(mask)
+        return mask
     }
     function up(id) {
         if (!held.delete(id)) return
@@ -328,7 +333,7 @@ function play(wasm, shaders, board) {
             if (key === "escape") { if (state.replay) stopReplay(); else showLog() }
             else if (key === "c") cycle()
             else if (key === "q") route()
-            else if (key === "g" && engine.racing) toggleRival()
+            else if (key === "g" && engine.now.rival) toggleRival()
             else if (key === "t") faster()
             else if (key === "e" && !state.replay) direct()
             else if (key === " " && state.replay) playback()
@@ -349,7 +354,7 @@ function play(wasm, shaders, board) {
     })
     canvas.addEventListener("lostpointercapture",()=>{
         drag = undefined
-        if (camera.mode !== 2) { camera.yaw = 0; camera.tilt = 0; dirty = true }
+        if (camera.view !== "Orbit") { camera.yaw = 0; camera.tilt = 0; dirty = true }
     })
     canvas.addEventListener("wheel",event=>{
         if (view !== "flight") return
@@ -385,7 +390,7 @@ function play(wasm, shaders, board) {
     el("instructions").addEventListener("cancel",resetClock)
     el("log").addEventListener("cancel",event => {
         event.preventDefault()
-        if (frame[4]) home()
+        if (flight().ending) home()
         else resume()
     })
     on("guide-book",() => el("instructions").showModal())
@@ -405,15 +410,15 @@ function play(wasm, shaders, board) {
     on("pause",showLog)
     on("resume",resume)
     on("return",home)
-    on("again",() => start(false,engine.racing))
+    on("again",() => start(false,!!engine.now.rival))
     on("race",() => { if (engine.challenge()) depart() })
     on("split-clock",toggleRival)
     on("download",download)
-    on("back",() => returnToFlight(Math.max(0,engine.length-5*board.hz)))
+    on("back",() => returnToFlight(Math.max(0,engine.now.recorded-5*hz)))
     on("replay-start",replay)
     on("replay-rate",faster)
     on("playback",playback)
-    on("takeover",() => returnToFlight(frame[3]))
+    on("takeover",() => returnToFlight(flight().clock))
     on("exit-replay",stopReplay)
     el("seek").addEventListener("input",() => {
         radio.quiet()
@@ -422,30 +427,26 @@ function play(wasm, shaders, board) {
         resetClock()
     })
     function step(seconds) {
-        if (!state.running || (state.replay && frame[3] >= engine.length)) return
+        const { clock, ending, receipts } = flight()
+        if (!state.running || ending || (state.replay && clock >= engine.now.recorded)) return
         const mask = chord()
-        if (!state.replay && !engine.guided && !frame[3] && !(mask & 16)) return
-        fraction += seconds * board.hz * rate
+        if (!state.replay && !engine.now.is_guided && !clock && !(mask & 16)) return
+        fraction += seconds * hz * rate
         const ticks = Math.floor(fraction)
         if (ticks <= 0) return
         fraction -= ticks
-        const previous = frame[5], since = frame[3]
-        state.mask = engine.advance(ticks,mask,state.replay)
-        if (frame[3] < deckTick || frame[3] - deckTick >= 5 || previous !== frame[5] || frame[4]) {
-            engine.sample(state.mask)
-            deckTick = frame[3]
-        }
-        radio.update(since,state.mask,rate)
+        engine.advance(ticks,mask,state.replay)
+        state.mask = engine.now.held
+        radio.update(rate)
+        const after = flight()
         if (state.replay) {
-            if (frame[3] >= engine.length) state.running = false
+            if (after.clock >= engine.now.recorded) state.running = false
         } else {
-            if (frame[4]) { finish(); return }
-            if (!engine.guided && rate !== 1) pace(1)
-            if (frame[5] > previous) {
-                const receipt = 25 + (frame[5] - 1) * 6
-                toast(`Delivered · ${board.fields[frame[receipt]].name} · ${frame[receipt + 5]}/100`)
-            }
-            if (frame[3] - stored >= 3*board.hz || previous !== frame[5]) checkpoint()
+            if (after.ending) { finish(); return }
+            if (!engine.now.is_guided && rate !== 1) pace(1)
+            const receipt = after.receipts[receipts.length]
+            if (receipt) toast(`Delivered · ${named(book.fields, receipt.pad)} · ${receipt.quality}/100`)
+            if (after.clock - stored >= 3*hz || receipt) checkpoint()
         }
         dirty = true
     }
@@ -456,13 +457,13 @@ function play(wasm, shaders, board) {
         dirty = true
     }
     function draw() {
-        const mode = view === "home" ? 4 : view === "map" ? 3 : camera.mode
-        const t = mode === 4 ? preview : frame[3] / board.hz
+        const shown = view === "home" ? "Flyby" : view === "map" ? "Map" : camera.view
+        const t = shown === "Flyby" ? preview : flight().clock / hz
         const bottom = el("coach").getBoundingClientRect().top
-        const inset = mode === 0 ? clamp(1 - bottom / innerHeight, 0, .5) : 0
-        const rig = engine.draw(t,{ ...camera, mode, inset })
-        if (view === "flight") instruments(engine,board,rig,state,camera)
-        else if (view === "map") atlas(engine,board,rig)
+        const inset = shown === "Chase" ? clamp(1 - bottom / innerHeight, 0, .5) : 0
+        paint(t,{ ...camera, view: shown, inset })
+        if (view === "flight") instruments(engine,state,camera)
+        else if (view === "map") atlas(engine)
         dirty = false
     }
     function loop(now) {
@@ -476,7 +477,7 @@ function play(wasm, shaders, board) {
                 dirty = true
             }
         }
-        const audible = !document.hidden && view === "flight" && state.running && !modal() && !frame[4]
+        const audible = !document.hidden && view === "flight" && state.running && !modal() && !flight().ending
         radio.settle(audible,rate)
         if (dirty && !document.hidden) draw()
         requestAnimationFrame(loop)
