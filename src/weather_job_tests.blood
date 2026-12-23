@@ -2,8 +2,8 @@ namespace apogee
 
 test "four calm deliveries retain their reference times and points" {
     let a = reach(27)
-    let times = [1144, 2331, 4601, 9723]
-    let scores = [523, 893, 1290, 1993]
+    let times: Vec<u64> = [1144, 2331, 4601, 9723]
+    let scores: Vec<u64> = [523, 893, 1290, 1993]
     let keys = [0u8; 18000]
     for id in 0..4 {
         assert manifest(id).sky == STILL
@@ -22,8 +22,8 @@ test "three jobs carry weather through dispatch and the first unladen crossing" 
         assert manifest(id).sky == sky && cards.jobs[id].sky == sky
         assert cards.jobs[id].weather == weather_name(sky)
     }
-    let windy = run_post(a, 4, keys.view_of())
-    let free = drift(a, CROSSWIND, keys.view_of())
+    let windy = run_post(a, 4, keys)
+    let free = drift(a, CROSSWIND, keys)
     assert windy.craft.position.x == free.position.x && windy.craft.battery == free.battery
     assert windy.craft.position.x > 40.0 && windy.craft.state == FLYING
     let forecast = lookout(a, windy, DRIVE)

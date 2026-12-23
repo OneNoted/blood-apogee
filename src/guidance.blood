@@ -37,7 +37,6 @@ fn dial_change(row: [f64], since: u32, voice: u64, mut dial: [f64]) -> bool {
     true
 }
 
-@export
 pub fn flight_audio(row: [f64], data: [f64], display: [f64], since: u32, mask: u32,
                     rate: u32, mut dial: [f64], mut out: [f64]) -> u32 {
     if display.len() < 24 || dial.len() < 9 { return BAD_BUFFER }

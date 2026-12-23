@@ -15,10 +15,8 @@ fn write_split(mark: Split, mut out: [f64], i: u64) {
     out[k + 6] = mark.stamps.to_f64()
 }
 
-@export
 pub fn race_words() -> u32 { RACE_SIZE.to_u32() }
 
-@export
 pub fn race_card(row: [f64], book: [f64], rival: [f64], target: [f64], mut out: [f64]) -> u32 {
     if row.len() < FRAME_SIZE || rival.len() < FRAME_SIZE || book.len() < STAMP_SIZE ||
        target.len() < STAMP_SIZE || out.len() < RACE_SIZE { return BAD_BUFFER }

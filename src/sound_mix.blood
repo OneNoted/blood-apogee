@@ -6,14 +6,16 @@ const WASH_VOICE: u64 = 3
 const RAIN_VOICE: u64 = 4
 const HUM_VOICE: u64 = 5
 
-pub copy struct Channel {
+@derive(Copy, std.Json)
+pub struct Channel {
     voice: u64,
     gain: f64,
     rate: f64,
     pan: f64,
 }
 
-pub copy struct SoundMix {
+@derive(Copy, std.Json)
+pub struct SoundMix {
     left: Channel,
     right: Channel,
     rush: Channel,

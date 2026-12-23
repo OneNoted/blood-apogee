@@ -16,7 +16,7 @@ fn panel_command(mut b: Logbook, line: str) -> str needs { std.sys.Fs } fails { 
     if line == "map" { return atlas(b.a) }
     if line == "pads" { return directory(b.a) }
     if line.starts_with("check ") { return forecast_text(b, line[6..line.len()])? }
-    if line == "stamps" { return stamp_report(b.a, b.post.job.id, b.tape.view_of(), "")? }
+    if line == "stamps" { return stamp_report(b.a, b.post.job.id, b.tape, "")? }
     if line == "weather" { return brief_report(b, 0, "")? }
     if line.starts_with("weather ") {
         let delay = number(line[8..line.len()].trim(), MAX_TICKS / HZ)?
@@ -28,7 +28,7 @@ fn panel_command(mut b: Logbook, line: str) -> str needs { std.sys.Fs } fails { 
         return describe_path(route(b.a, b.post.craft.position, b.a.pads[dest], payload(b.post)))
     }
     if line == "jobs" { return job_board() }
-    if line == "tape" { return keystrokes(b.tape.view_of()) }
+    if line == "tape" { return keystrokes(b.tape) }
     if line.starts_with("save ") {
         let path = line[5..line.len()].trim()
         save(b, path)?
@@ -43,7 +43,7 @@ fn panel_input(mut b: Logbook, data: [u8]) -> bool needs { std.sys.Stdio, std.sy
         let command = std.text.from_utf8_slice(data)?.trim()
         if command == "quit" { return false }
         let answer = panel_command(mut b, command)?
-        std.sys.Stdio.println(answer)
+        std.sys.Stdio.write_out("${answer}\n")?
     } catch {
         Invalid { why } => { std.sys.Stdio.eprintln("Refused: $why") },
         std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind") },
@@ -53,23 +53,23 @@ fn panel_input(mut b: Logbook, data: [u8]) -> bool needs { std.sys.Stdio, std.sy
 }
 
 fn cockpit(mut b: Logbook) -> str needs { std.sys.Stdio, std.sys.Fs } fails { Invalid, std.sys.IoError } {
-    std.sys.Stdio.println(debrief(b.a, b.post))
-    std.sys.Stdio.println(panel_help())
+    std.sys.Stdio.write_out("${debrief(b.a, b.post)}\n")?
+    std.sys.Stdio.write_out("${panel_help()}\n")?
     let line: Vec<u8> = []
     let prompt = "flight> "
-    std.sys.Stdio.write_out(prompt.view_of())?
+    std.sys.Stdio.write_out(prompt)?
     loop {
         let chunk = std.bytes.Bytes.new()
         let n = std.sys.Stdio.read_in(mut chunk)?
         if n == 0 {
-            if line.len() > 0 { let _ = panel_input(mut b, line.view_of()) }
+            if line.len() > 0 { let _ = panel_input(mut b, line) }
             break
         }
         for byte in chunk.into_vec() {
             if byte == 10u8 {
-                if !panel_input(mut b, line.view_of()) { return "Cockpit closed." }
+                if !panel_input(mut b, line) { return "Cockpit closed." }
                 line = []
-                std.sys.Stdio.write_out(prompt.view_of())?
+                std.sys.Stdio.write_out(prompt)?
             } else {
                 if line.len() >= 72000 { fail Invalid { why: "input exceeds 72000 bytes" } }
                 line.push(byte)
@@ -96,7 +96,7 @@ fn disk_command(cmd: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio 
     if cmd == "load" && std.sys.Env.arg(3) is std.Option.None {
         let b = open_flight(path)?
         let extra = std.sys.Env.arg(2) ?? ""
-        if extra == "--tape" { return keystrokes(b.tape.view_of()) }
+        if extra == "--tape" { return keystrokes(b.tape) }
         if extra == "--json" { return post_json(b.a, b.post) }
         if extra != "" { revise(mut b, extra)? }
         return debrief(b.a, b.post)

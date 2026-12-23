@@ -26,7 +26,6 @@ fn same_moment(row: [f64], ghost: [f64]) -> bool {
     ghost[3] == row[3] && ghost[4] == ACTIVE.to_f64()
 }
 
-@export
 pub fn ghost_pose(row: [f64], ghost: [f64], view: [f32], mut out: [f32]) -> u32 {
     if row.len() < FRAME_SIZE || ghost.len() < FRAME_SIZE || view.len() < 60 || out.len() < 24 {
         return BAD_BUFFER

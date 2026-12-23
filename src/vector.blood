@@ -2,7 +2,8 @@ namespace apogee
 
 const PI: f64 = 3.141592653589793
 
-pub copy struct Point {
+@derive(Copy, std.Json)
+pub struct Point {
     x: f64 = 0.0,
     y: f64 = 0.0,
     z: f64 = 0.0,

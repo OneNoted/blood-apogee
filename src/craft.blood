@@ -18,19 +18,22 @@ const HARD_LANDING: u64 = 3
 const WATER: u64 = 4
 const LOST: u64 = 5
 
-pub copy struct Axes {
+@derive(Copy)
+pub struct Axes {
     drive: f64 = 0.0,
     turn: f64 = 0.0,
     lift: f64 = 0.0,
     brake: bool = false,
 }
 
-pub copy struct Air {
+@derive(Copy)
+pub struct Air {
     flow: Point = Point {},
     load: f64 = 0.0,
 }
 
-pub copy struct Craft {
+@derive(Copy, std.Json)
+pub struct Craft {
     position: Point,
     velocity: Point = Point {},
     heading: f64 = 0.0,

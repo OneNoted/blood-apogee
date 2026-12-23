@@ -3,7 +3,8 @@ namespace apogee
 const HEADER: u64 = 12
 const MAX_FILE: u64 = 54012
 
-pub copy struct Stamp {
+@derive(Copy)
+pub struct Stamp {
     ok: bool = false,
     seed: u64 = 0,
     id: u64 = 0,

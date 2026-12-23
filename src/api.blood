@@ -14,10 +14,8 @@ fn check_tape(tape: [u8]) -> u32 {
     API_OK
 }
 
-@export
 pub fn frame_words() -> u32 { FRAME_SIZE.to_u32() }
 
-@export
 pub fn flight(seed: u32, job: u32, tape: [u8], mut out: [f64]) -> u32 {
     if seed > 65535u32 || job.to_u64() >= JOB_COUNT { return BAD_RANGE }
     if out.len() < FRAME_SIZE { return BAD_BUFFER }
@@ -29,7 +27,6 @@ pub fn flight(seed: u32, job: u32, tape: [u8], mut out: [f64]) -> u32 {
     API_OK
 }
 
-@export
 pub fn advance_flight(mut row: [f64], tape: [u8]) -> u32 {
     if row.len() < FRAME_SIZE { return BAD_BUFFER }
     if !valid_frame(row) { return BAD_FRAME }
@@ -46,7 +43,6 @@ pub fn advance_flight(mut row: [f64], tape: [u8]) -> u32 {
     API_OK
 }
 
-@export
 pub fn stations(seed: u32, mut out: [f64]) -> u32 {
     if seed > 65535u32 { return BAD_RANGE }
     if out.len() < PAD_COUNT * 4 { return BAD_BUFFER }
@@ -61,7 +57,6 @@ pub fn stations(seed: u32, mut out: [f64]) -> u32 {
     API_OK
 }
 
-@export
 pub fn segment(seed: u32, x: f64, y: f64, z: f64, u: f64, v: f64, w: f64, mut out: [f64]) -> u32 {
     if out.len() < 12 { return BAD_BUFFER }
     if seed > 65535u32 || !in_bounds(x, z) || !in_bounds(u, w) { return BAD_RANGE }
@@ -82,7 +77,6 @@ pub fn segment(seed: u32, x: f64, y: f64, z: f64, u: f64, v: f64, w: f64, mut ou
     API_OK
 }
 
-@export
 pub fn export_flight(seed: u32, job: u32, tape: [u8], mut out: [u8]) -> u32 {
     if seed > 65535u32 || job.to_u64() >= JOB_COUNT || check_tape(tape) != API_OK { return 0u32 }
     let m = run_post(reach(seed.to_u64()), job.to_u64(), tape)
@@ -90,7 +84,6 @@ pub fn export_flight(seed: u32, job: u32, tape: [u8], mut out: [u8]) -> u32 {
     pack_flight(seed.to_u64(), job.to_u64(), tape, mut out).to_u32()
 }
 
-@export
 pub fn import_flight(data: [u8], mut tape: [u8], mut out: [f64]) -> u32 {
     if out.len() < FRAME_SIZE { return BAD_BUFFER }
     let scratch = [0u8; 18000]

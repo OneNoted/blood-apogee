@@ -5,7 +5,8 @@ const NOSE: u64 = 1
 const ORBIT: u64 = 2
 const OVERHEAD: u64 = 3
 
-pub copy struct Lens {
+@derive(Copy)
+pub struct Lens {
     pose: Pose,
     horizontal: f64,
     vertical: f64,
@@ -26,7 +27,7 @@ fn unobstructed(a: Reach, subject: Point, eye: Point) -> Point {
 }
 
 pub fn camera(a: Reach, c: Craft, mode: u64, aspect: f64, swing: f64, tilt: f64, zoom: f64) -> Lens {
-    let sy = 0.49
+    let sy: f64 = 0.49
     if mode == OVERHEAD {
         let height = (EDGE / (sy * aspect.min(1.0)) + 870.0) / zoom
         let p = xyz(0.0, height.max(1200.0), 0.0)
@@ -75,7 +76,6 @@ fn lens_request(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoom:
     API_OK
 }
 
-@export
 pub fn camera_rig(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoom: f64, mut out: [f32]) -> u32 {
     let status = lens_request(row, mode, aspect, swing, tilt, zoom, out.len())
     if status != API_OK { return status }

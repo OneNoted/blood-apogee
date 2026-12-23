@@ -1,6 +1,5 @@
 namespace apogee
 
-@export
 pub fn restore_rival(row: [f64], data: [u8], mut tape: [u8], mut finish: [f64], mut record: [f64]) -> u32 {
     if row.len() < FRAME_SIZE || finish.len() < FRAME_SIZE || record.len() < STAMP_SIZE { return BAD_BUFFER }
     if !valid_frame(row) { return BAD_FRAME }

@@ -9,7 +9,8 @@ const WINDOW: u64 = 5
 const SHADE: u64 = 6
 const MIST: u64 = 7
 
-pub copy struct Batch {
+@derive(Copy)
+pub struct Batch {
     used: u64 = 0,
     material: u64 = 3,
     aux: f64 = 0.0,

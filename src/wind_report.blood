@@ -26,13 +26,13 @@ fn wind_command(a: Reach) -> str needs { std.sys.Env } fails { Invalid } {
     let field = number(std.sys.Env.arg(3) ?? "", PAD_COUNT - 1)?
     let seconds = number(std.sys.Env.arg(4) ?? "", MAX_TICKS / HZ)?
     let height = number(std.sys.Env.arg(5) ?? "", ROOF.to_u64())?
-    wind_report(a, sky, field, seconds, height, std.sys.Env.arg(6) ?? "")
+    wind_report(a, sky, field, seconds, height, std.sys.Env.arg(6) ?? "")?
 }
 
 fn practice(a: Reach, sky: u64, script: str, mode: str) -> str fails { Invalid } {
     let tape = controls(script)?
-    if mode == "--csv" { return flight_trace(a, sky, tape.view_of(), true) }
-    let c = drift(a, sky, tape.view_of())
+    if mode == "--csv" { return flight_trace(a, sky, tape, true) }
+    let c = drift(a, sky, tape)
     if mode == "--json" { return std.json.encode(c) }
     if mode != "" { fail Invalid { why: "choose --csv or --json for wind practice telemetry" } }
     "${weather_name(sky)}\n${instruments(a, c)}"

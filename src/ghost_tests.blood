@@ -3,20 +3,20 @@ namespace apogee
 test "same-time ghost flies independently through nose, orbit and overhead cameras" {
     let tape = controls("r75w525")?
     let rival = controls("r50w550")?
-    let a = [0.0; 80]
-    let b = [0.0; 80]
+    let a = [0.0f64; 80]
+    let b = [0.0f64; 80]
     let rig = [0.0f32; 60]
     let out = [91.0f32; 25]
-    assert flight(27u32, 0u32, tape.view_of(), mut a) == API_OK
-    assert flight(27u32, 0u32, rival.view_of(), mut b) == API_OK
+    assert flight(27u32, 0u32, tape, mut a) == API_OK
+    assert flight(27u32, 0u32, rival, mut b) == API_OK
     for mode in 0..4 {
-        assert camera_rig(a.view_of(), mode.to_u32(), 1.6, 0.0, 0.0, 1.0, mut rig) == API_OK
-        assert ghost_pose(a.view_of(), b.view_of(), rig.view_of(), mut out) == API_OK
+        assert camera_rig(a, mode.to_u32(), 1.6, 0.0, 0.0, 1.0, mut rig) == API_OK
+        assert ghost_pose(a, b, rig, mut out) == API_OK
         assert out[12] == b[10].to_f32() && out[13] == b[11].to_f32() && out[14] == b[12].to_f32()
         assert out[15] == 1.0f32 && out[16] == 0.5f32 && out[18] > 0.0f32
         assert out[19] > 32.0f32 && out[20] == 0.0f32 && out[21] < -10.0f32 && out[22] > 29.0f32
         assert out[23] > 0.0f32 && out[23] < 1.0f32 && out[24] == 91.0f32
-        assert ghost_pose(a.view_of(), a.view_of(), rig.view_of(), mut out) == API_OK
+        assert ghost_pose(a, a, rig, mut out) == API_OK
         assert out[19] == 0.0f32 && out[23] == 0.0f32
     }
 }
@@ -24,44 +24,44 @@ test "same-time ghost flies independently through nose, orbit and overhead camer
 test "flying through a camera or parking after a completed race hides the model" {
     let tape = controls("r75w780s170f320")?
     let rival = controls("r50w780s170f260")?
-    let a = [0.0; 80]
-    let b = [0.0; 80]
+    let a = [0.0f64; 80]
+    let b = [0.0f64; 80]
     let rig = [0.0f32; 60]
     let out = [0.0f32; 24]
     assert flight(27u32, 0u32, tape[0..600], mut a) == API_OK
     assert flight(27u32, 0u32, rival[0..600], mut b) == API_OK
-    assert camera_rig(b.view_of(), 1u32, 1.6, 0.0, 0.0, 1.0, mut rig) == API_OK
-    assert ghost_pose(a.view_of(), b.view_of(), rig.view_of(), mut out) == API_OK
+    assert camera_rig(b, 1u32, 1.6, 0.0, 0.0, 1.0, mut rig) == API_OK
+    assert ghost_pose(a, b, rig, mut out) == API_OK
     assert out[23] == 0.0f32
-    assert flight(27u32, 0u32, tape.view_of(), mut a) == API_OK
-    assert flight(27u32, 0u32, rival.view_of(), mut b) == API_OK
-    assert a[3] > b[3] && ghost_pose(a.view_of(), b.view_of(), rig.view_of(), mut out) == API_OK
+    assert flight(27u32, 0u32, tape, mut a) == API_OK
+    assert flight(27u32, 0u32, rival, mut b) == API_OK
+    assert a[3] > b[3] && ghost_pose(a, b, rig, mut out) == API_OK
     assert out[23] == 0.0f32
-    assert ghost_pose(b.view_of(), a.view_of(), rig.view_of(), mut out) == BAD_FRAME
+    assert ghost_pose(b, a, rig, mut out) == BAD_FRAME
 }
 
 test "a stale rival clock, wrong chart or damaged lens leaves the pose untouched" {
-    let a = [0.0; 80]
-    let b = [0.0; 80]
+    let a = [0.0f64; 80]
+    let b = [0.0f64; 80]
     let rig = [0.0f32; 60]
     let out = [11.0f32; 24]
     assert flight(27u32, 0u32, b"", mut a) == API_OK
-    assert camera_rig(a.view_of(), 0u32, 1.0, 0.0, 0.0, 1.0, mut rig) == API_OK
-    assert flight(27u32, 0u32, [RISE].view_of(), mut b) == API_OK
-    assert ghost_pose(a.view_of(), b.view_of(), rig.view_of(), mut out) == BAD_FRAME
-    assert ghost_pose(b.view_of(), a.view_of(), rig.view_of(), mut out) == BAD_FRAME
+    assert camera_rig(a, 0u32, 1.0, 0.0, 0.0, 1.0, mut rig) == API_OK
+    assert flight(27u32, 0u32, [RISE], mut b) == API_OK
+    assert ghost_pose(a, b, rig, mut out) == BAD_FRAME
+    assert ghost_pose(b, a, rig, mut out) == BAD_FRAME
     assert flight(26u32, 0u32, b"", mut b) == API_OK
-    assert ghost_pose(a.view_of(), b.view_of(), rig.view_of(), mut out) == BAD_FRAME
+    assert ghost_pose(a, b, rig, mut out) == BAD_FRAME
     assert flight(27u32, 1u32, b"", mut b) == API_OK
-    assert ghost_pose(a.view_of(), b.view_of(), rig.view_of(), mut out) == BAD_FRAME
-    assert ghost_pose(a.view_of(), a.view_of(), rig[0..59], mut out) == BAD_BUFFER
+    assert ghost_pose(a, b, rig, mut out) == BAD_FRAME
+    assert ghost_pose(a, a, rig[0..59], mut out) == BAD_BUFFER
     rig[0] = 0.0f32
-    assert ghost_pose(a.view_of(), a.view_of(), rig.view_of(), mut out) == BAD_FRAME
+    assert ghost_pose(a, a, rig, mut out) == BAD_FRAME
     assert out[0] == 11.0f32 && out[23] == 11.0f32
 }
 
 test "a rival between the chase lens and the player clears the centre of the frame" {
-    let pilot = [0.0; 80]
+    let pilot = [0.0f64; 80]
     let out = [0.0f32; 24]
     let view = [0.0f32; 60]
     assert flight(27u32, 0u32, b"", mut pilot) == API_OK
@@ -71,13 +71,13 @@ test "a rival between the chase lens and the player clears the centre of the fra
     view[32] = 0.8f32
     view[33] = 0.5f32
     ghost[12] += 36.0
-    assert ghost_pose(pilot.view_of(), ghost.view_of(), view.view_of(), mut out) == API_OK
+    assert ghost_pose(pilot, ghost, view, mut out) == API_OK
     assert out[19] == 36.0f32 && out[23] == 0.0f32
     ghost[10] += 20.0
-    assert ghost_pose(pilot.view_of(), ghost.view_of(), view.view_of(), mut out) == API_OK
+    assert ghost_pose(pilot, ghost, view, mut out) == API_OK
     assert out[23] > 0.5f32
     ghost[10] -= 20.0
     ghost[12] -= 72.0
-    assert ghost_pose(pilot.view_of(), ghost.view_of(), view.view_of(), mut out) == API_OK
+    assert ghost_pose(pilot, ghost, view, mut out) == API_OK
     assert out[23] > 0.5f32
 }

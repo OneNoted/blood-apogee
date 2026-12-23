@@ -44,6 +44,9 @@ fn usage() -> str {
     help
 }
 
+@derive(std.Json)
+struct ReachCard { seed: u64, pads: Vec<Point> }
+
 fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { Invalid, std.sys.IoError } {
     let cmd = std.sys.Env.arg(0) ?? "--help"
     if cmd == "--help" && std.sys.Env.arg(1) is std.Option.None { return usage() }
@@ -67,7 +70,7 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
         return std.json.encode(sweep(a, p, q))
     }
     if cmd == "pads" && (std.sys.Env.arg(2) ?? "") == "--json" && std.sys.Env.arg(3) is std.Option.None {
-        return std.json.encode(a)
+        return std.json.encode(ReachCard { seed: a.seed, pads: [p for p in a.pads] })
     }
     if cmd == "approach" && std.sys.Env.arg(6) is std.Option.None {
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
@@ -99,8 +102,8 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
         let tape = controls(std.sys.Env.arg(3) ?? fail Invalid { why: usage() })?
         let mode = std.sys.Env.arg(4) ?? ""
-        if cmd == "radio" { return radio_report(a, id, tape.view_of(), mode)? }
-        return stamp_report(a, id, tape.view_of(), mode)?
+        if cmd == "radio" { return radio_report(a, id, tape, mode)? }
+        return stamp_report(a, id, tape, mode)?
     }
     if cmd == "post" && std.sys.Env.arg(5) is std.Option.None {
         let id = number(std.sys.Env.arg(2) ?? "", JOB_COUNT - 1)?
@@ -110,9 +113,9 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
     if cmd == "fly" && std.sys.Env.arg(4) is std.Option.None {
         let tape = controls(std.sys.Env.arg(2) ?? fail Invalid { why: usage() })?
         let mode = std.sys.Env.arg(3) ?? ""
-        if mode == "--csv" { return telegraph(a, tape.view_of()) }
-        if mode == "--json" { return std.json.encode(follow(a, tape.view_of())) }
-        if mode == "" { return instruments(a, follow(a, tape.view_of())) }
+        if mode == "--csv" { return telegraph(a, tape) }
+        if mode == "--json" { return std.json.encode(follow(a, tape)) }
+        if mode == "" { return instruments(a, follow(a, tape)) }
         fail Invalid { why: "choose --csv or --json for telemetry" }
     }
     if std.sys.Env.arg(2) is std.Option.None {
@@ -136,9 +139,9 @@ fn dispatch() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { In
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.SystemStdio, std.sys.SystemEnv, std.sys.SystemFs } {
+    provide { std.sys.Host } {
         try {
-            std.sys.Stdio.println(dispatch()?)
+            std.sys.Stdio.write_out("${dispatch()?}\n")?
             0u8
         } catch {
             std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind"); 1u8 },

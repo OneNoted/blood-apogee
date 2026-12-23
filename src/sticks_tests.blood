@@ -20,7 +20,7 @@ test "ambiguous, unknown and excessive control sequences fail before flight" {
 test "flight tapes replay identically after arbitrary subdivision" {
     let a = reach(12)
     let tape = controls("r20wr30w15dw40as18sf22")?
-    let one = follow(a, tape.view_of())
+    let one = follow(a, tape)
     let c = at_pad(a, 0)
     let cell = Cell {}
     for i in 0..tape.len() {
@@ -33,7 +33,7 @@ test "flight tapes replay identically after arbitrary subdivision" {
 
 test "a hand flown crossing lands at Lark Island on a single battery" {
     let a = reach(27)
-    let c = follow(a, controls("r50w780s170f260")?.view_of())
+    let c = follow(a, controls("r50w780s170f260")?)
     assert c.state == DOCKED && c.pad == 1 && c.ticks == 1232
     assert distance_xz(c.position, a.pads[1]) < 3.0 && c.battery > 150.0
     assert c.slide < 0.1 && c.sink < 2.0
@@ -43,7 +43,7 @@ test "a hand flown crossing lands at Lark Island on a single battery" {
 
 test "a missed approach stops at the first strike, before the tape runs out" {
     let a = reach(27)
-    let c = follow(a, controls("r50w350s150f650")?.view_of())
+    let c = follow(a, controls("r50w350s150f650")?)
     assert c.state == TERRAIN && c.ticks == 912
     assert close(c.position.y, surface(a, c.position.x, c.position.z).height)
     assert c.pad == NO_PAD && c.position.z > 1000.0

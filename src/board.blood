@@ -71,15 +71,42 @@ pub fn debrief(a: Reach, m: Post) -> str {
     out
 }
 
-struct Report { seed: u64, post: Post, score: u64 }
+@derive(std.Json)
+struct ManifestCard { id: u64, sky: u64, count: u64, route: Vec<u64>, load: Vec<f64>, limit: u64, par: u64 }
+
+@derive(std.Json)
+struct PostCard {
+    job: ManifestCard
+    craft: Craft
+    result: u64
+    delivered: u64
+    elapsed: u64
+    charged: f64
+    log: Vec<Receipt>
+}
+
+@derive(std.Json)
+struct Report { seed: u64, post: PostCard, score: u64 }
+
+fn post_card(m: Post) -> PostCard {
+    let job = m.job
+    PostCard {
+        job: ManifestCard {
+            id: job.id, sky: job.sky, count: job.count, route: [x for x in job.route],
+            load: [x for x in job.load], limit: job.limit, par: job.par,
+        },
+        craft: m.craft, result: m.result, delivered: m.delivered, elapsed: m.elapsed,
+        charged: m.charged, log: [r for r in m.log],
+    }
+}
 
 fn post_json(a: Reach, m: Post) -> str {
-    std.json.encode(Report { seed: a.seed, post: m, score: post_score(m) })
+    std.json.encode(Report { seed: a.seed, post: post_card(m), score: post_score(m) })
 }
 
 fn post_report(a: Reach, id: u64, script: str, mode: str) -> str fails { Invalid } {
     let tape = controls(script)?
-    let m = run_post(a, id, tape.view_of())
+    let m = run_post(a, id, tape)
     if mode == "--json" { return post_json(a, m) }
     if mode != "" { fail Invalid { why: "choose --json for numeric delivery details" } }
     debrief(a, m)

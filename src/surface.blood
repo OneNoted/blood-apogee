@@ -1,6 +1,7 @@
 namespace apogee
 
-pub copy struct Ground {
+@derive(Copy, std.Json)
+pub struct Ground {
     height: f64,
     bed: f64,
     dx: f64 = 0.0,
@@ -18,7 +19,8 @@ pub fn triangle(x: f64, z: f64, nw: f64, ne: f64, sw: f64, se: f64) -> Ground {
 
 fn grid_index(t: f64) -> f64 { (t.clamp(-EDGE, EDGE) + EDGE) / GRID }
 
-pub copy struct Cell {
+@derive(Copy)
+pub struct Cell {
     seed: u64 = 65536,
     i: u64 = 0,
     j: u64 = 0,
@@ -31,8 +33,8 @@ pub copy struct Cell {
 pub fn ground_at(a: Reach, mut cell: Cell, x: f64, z: f64) -> Ground {
     let u = grid_index(x)
     let v = grid_index(z)
-    let i = u.floor().to_u64().min(CELLS - 1)
-    let j = v.floor().to_u64().min(CELLS - 1)
+    let i = std.num.min(u.floor().to_u64(), CELLS - 1)
+    let j = std.num.min(v.floor().to_u64(), CELLS - 1)
     if cell.seed != a.seed || cell.i != i || cell.j != j {
         cell = Cell {
             seed: a.seed, i: i, j: j,
@@ -48,7 +50,8 @@ pub fn surface(a: Reach, x: f64, z: f64) -> Ground {
     ground_at(a, mut cell, x, z)
 }
 
-pub copy struct Profile {
+@derive(Copy)
+pub struct Profile {
     bearing: u64,
     distance: u64,
     highest: u64,
@@ -63,8 +66,8 @@ pub fn transect(a: Reach, from: u64, to: u64) -> Profile {
     let p = a.pads[from]
     let q = a.pads[to]
     let length = distance_xz(p, q)
-    let n = (length / 20.0).ceil().to_u64().max(1)
-    let highest = 0.0
+    let n = std.num.max((length / 20.0).ceil().to_u64(), 1)
+    let highest: f64 = 0.0
     for i in 0..(n + 1) {
         let g = sample_leg(a, p, q, i.to_f64() / n.to_f64())
         highest = highest.max(g.height)

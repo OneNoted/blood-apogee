@@ -8,7 +8,8 @@ const PETROL: u64 = 0x1B5261
 const BRASS: u64 = 0xC08842
 const METAL: u64 = 0x98ADB2
 
-copy struct Section {
+@derive(Copy)
+struct Section {
     z: f64,
     width: f64,
     base: f64,
@@ -87,7 +88,7 @@ fn landing_gear(mut v: Batch, mut out: [f32], side: f64) {
     let x = side * 0.99
     box(mut v, mut out, xyz(x, 0.07, -0.03), xyz(0.17, 0.14, 4.25), INK)
     strut(mut v, mut out, xyz(x, 0.09, -2.09), xyz(x, 0.42, -2.64), 0.09, INK)
-    for end in [-1.0, 1.0] {
+    for end in [-1.0f64, 1.0] {
         let p = xyz(x, 0.14, end * 1.56)
         let q = xyz(x * 0.57, 0.92, end * 1.25)
         strut(mut v, mut out, p, q, 0.097, METAL)
@@ -101,7 +102,7 @@ fn basket(mut v: Batch, mut out: [f32], side: f64, load: f64) {
     let h = 0.49 + 0.47 * load
     let color = if load > 0.8 { 0x729886u64 } else { 0xF1A83Bu64 }
     box(mut v, mut out, above(p, h * 0.5 + 0.08), xyz(0.75, h, 1.75), color)
-    for end in [-1.0, 1.0] {
+    for end in [-1.0f64, 1.0] {
         let band = xyz(p.x, p.y + h * 0.5 + 0.07, p.z + end * 0.56)
         box(mut v, mut out, band, xyz(0.78, h + 0.055, 0.095), PETROL)
     }

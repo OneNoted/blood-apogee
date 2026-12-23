@@ -15,7 +15,8 @@ const RESERVE: u64 = 11
 const CLIMB: u64 = 12
 const ENDED: u64 = 13
 
-pub copy struct Projection {
+@derive(Copy)
+pub struct Projection {
     position: Point,
     ticks: u64,
     result: u64,
@@ -25,7 +26,8 @@ pub copy struct Projection {
     speed: f64,
 }
 
-pub copy struct Lookout {
+@derive(Copy)
+pub struct Lookout {
     hold: Projection,
     brake: Projection,
     braking: f64,
@@ -94,7 +96,6 @@ pub fn lookout(a: Reach, m: Post, mask: u8) -> Lookout {
     }
 }
 
-@export
 pub fn forecast(row: [f64], mask: u32, mut out: [f64]) -> u32 {
     if out.len() < 20 { return BAD_BUFFER }
     if mask > 255u32 || !compatible(mask.to_u8()) { return BAD_RANGE }

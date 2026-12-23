@@ -29,7 +29,6 @@ fn cover_lens(c: Craft, t: f64, aspect: f64) -> Lens {
     Lens { pose: basis, horizontal: sx, vertical: 0.49 }
 }
 
-@export
 pub fn postcard(seed: u32, seconds: f64, aspect: f64, mut out: [f32]) -> u32 {
     if out.len() < 60 { return BAD_BUFFER }
     if seed > 65535u32 || !seconds.is_finite() || seconds.abs() > 10000000.0 { return BAD_RANGE }

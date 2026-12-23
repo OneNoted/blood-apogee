@@ -1,6 +1,7 @@
 namespace apogee
 
-pub copy struct WindMark {
+@derive(Copy, std.Json)
+pub struct WindMark {
     position: Point,
     tick: u64,
     tail: f64,
@@ -10,6 +11,7 @@ pub copy struct WindMark {
     heading: u64,
 }
 
+@derive(std.Json)
 pub struct Briefing {
     destination: u64,
     sky: u64,
@@ -50,7 +52,7 @@ pub fn briefing(a: Reach, m: Post, delay: u64) -> Briefing fails { Invalid } {
     if path.length < 1.0 { fail Invalid { why: "already above the field" } }
     let departure = m.elapsed + delay * HZ
     let step = path.length / 4.0
-    let seconds = 0.0
+    let seconds: f64 = 0.0
     let marks: Vec<WindMark> = []
     for i in 0..5 {
         let tick = departure + (seconds * HZ.to_f64()).round().to_u64()

@@ -42,7 +42,7 @@ fn apron(mut v: Batch, mut out: [f32], p: Point, id: u64) {
         paint_bar(mut v, mut out, radial(rings, 39.9 - length, angle), radial(rings, 39.9, angle), 0.78, PARCHMENT)
     }
     let pad = above(p, 0.116)
-    for side in [-1.0, 1.0] {
+    for side in [-1.0f64, 1.0] {
         let x = 4.0 * side
         paint_bar(mut v, mut out, plus(pad, xyz(x, 0.0, -6.4)), plus(pad, xyz(x, 0.0, 6.4)), 2.0, PARCHMENT)
         for i in 0..2 {

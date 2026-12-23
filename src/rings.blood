@@ -2,20 +2,23 @@ namespace apogee
 
 const RINGS_PER_LEG: u64 = 3
 
-pub copy struct Ring {
+@derive(Copy, std.Json)
+pub struct Ring {
     centre: Point = Point {},
     normal: Point = Point {},
     radius: f64 = 0.0,
 }
 
-pub copy struct Impression {
+@derive(Copy, std.Json)
+pub struct Impression {
     tick: f64 = 0.0,
     side: f64 = 0.0,
     high: f64 = 0.0,
     points: u64 = 0,
 }
 
-pub copy struct StampBook {
+@derive(Copy)
+pub struct StampBook {
     count: u64,
     next: u64 = 0,
     hits: u64 = 0,

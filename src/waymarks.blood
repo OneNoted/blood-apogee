@@ -51,7 +51,7 @@ fn lane(mut v: Batch, mut out: [f32], path: Corridor, position: Point) {
         if ahead < 70.0 || path.length - along < 165.0 || !clear_of_rings(path, along) { continue }
         let p = route_point(path, i)
         let size = 0.28 + 0.72 * fade(70.0, 265.0, ahead)
-        for side in [-1.0, 1.0] {
+        for side in [-1.0f64, 1.0] {
             let inner = plus(p, times(right, side * 13.0))
             let a = plus(inner, times(fore, 6.0 * size))
             let b = plus(inner, times(right, side * 8.5 * size))
@@ -63,10 +63,8 @@ fn lane(mut v: Batch, mut out: [f32], path: Corridor, position: Point) {
     }
 }
 
-@export
 pub fn mark_words() -> u32 { 14000u32 }
 
-@export
 pub fn waymarks(row: [f64], seconds: f64, path: u32, mut out: [f32]) -> u32 {
     if out.len() < mark_words().to_u64() || path > 1u32 || !valid_frame(row) { return 0u32 }
     if !seconds.is_finite() || seconds.abs() > 10000000.0 { return 0u32 }

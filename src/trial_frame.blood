@@ -99,9 +99,9 @@ fn valid_stamps(row: [f64], data: [f64]) -> bool {
     if !whole(data[7], next) || !whole(data[8], next * 100) || !whole(data[9], 3) { return false }
     let pending = row[4] == 0.0 && next < count && next / RINGS_PER_LEG == delivered
     if data[10] != flag(pending) { return false }
-    let hits = 0.0
-    let points = 0.0
-    let last = 0.0
+    let hits: f64 = 0.0
+    let points: f64 = 0.0
+    let last: f64 = 0.0
     for i in 0..count {
         let gate = read_ring(data, i)
         if !valid_ring(gate) { return false }

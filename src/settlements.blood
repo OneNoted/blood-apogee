@@ -35,10 +35,8 @@ fn township(mut v: Batch, mut out: [f32], a: Reach, id: u64) {
     }
 }
 
-@export
 pub fn settlement_words() -> u32 { 420000u32 }
 
-@export
 pub fn settlements(seed: u32, mut out: [f32]) -> u32 {
     if seed > 65535u32 || out.len() < settlement_words().to_u64() { return 0u32 }
     let v = Batch {}

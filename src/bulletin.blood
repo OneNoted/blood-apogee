@@ -1,5 +1,6 @@
 namespace apogee
 
+@derive(std.Json)
 struct FieldCard {
     name: str,
     district: str,
@@ -7,6 +8,7 @@ struct FieldCard {
     tint: u64,
 }
 
+@derive(std.Json)
 struct JobCard {
     name: str,
     notice: str,
@@ -18,6 +20,7 @@ struct JobCard {
     par: u64,
 }
 
+@derive(std.Json)
 struct Bulletin {
     fields: Vec<FieldCard>,
     jobs: Vec<JobCard>,

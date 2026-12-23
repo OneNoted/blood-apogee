@@ -1,0 +1,139 @@
+namespace apogee
+
+@export("frame_words")
+fn frame_words_export() -> u32 { frame_words() }
+
+@export("flight")
+fn flight_export(seed: u32, job: u32, tape: [u8], mut out: [f64]) -> u32 { flight(seed, job, tape, mut out) }
+
+@export("advance_flight")
+fn advance_flight_export(mut row: [f64], tape: [u8]) -> u32 { advance_flight(mut row, tape) }
+
+@export("stations")
+fn stations_export(seed: u32, mut out: [f64]) -> u32 { stations(seed, mut out) }
+
+@export("segment")
+fn segment_export(seed: u32, x: f64, y: f64, z: f64, u: f64, v: f64, w: f64, mut out: [f64]) -> u32 { segment(seed, x, y, z, u, v, w, mut out) }
+
+@export("export_flight")
+fn export_flight_export(seed: u32, job: u32, tape: [u8], mut out: [u8]) -> u32 { export_flight(seed, job, tape, mut out) }
+
+@export("import_flight")
+fn import_flight_export(data: [u8], mut tape: [u8], mut out: [f64]) -> u32 { import_flight(data, mut tape, mut out) }
+
+@export("atmosphere")
+fn atmosphere_export(row: [f64], mut out: [f64]) -> u32 { atmosphere(row, mut out) }
+
+@export("camera_rig")
+fn camera_rig_export(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoom: f64, mut out: [f32]) -> u32 { camera_rig(row, mode, aspect, swing, tilt, zoom, mut out) }
+
+@export("sample_rate")
+fn sample_rate_export() -> u32 { sample_rate() }
+
+@export("voice_frames")
+fn voice_frames_export(id: u32) -> u32 { voice_frames(id) }
+
+@export("voice_pcm")
+fn voice_pcm_export(id: u32, start: u32, mut out: [f32]) -> u32 { voice_pcm(id, start, mut out) }
+
+@export("cloud_words")
+fn cloud_words_export() -> u32 { cloud_words() }
+
+@export("clouds")
+fn clouds_export(seed: u32, mut out: [f32]) -> u32 { clouds(seed, mut out) }
+
+@export("courier_words")
+fn courier_words_export() -> u32 { courier_words() }
+
+@export("courier")
+fn courier_export(row: [f64], time: f64, mut out: [f32]) -> u32 { courier(row, time, mut out) }
+
+@export("hand_controls")
+fn hand_controls_export(buttons: u32) -> u32 { hand_controls(buttons) }
+
+@export("deck")
+fn deck_export(row: [f64], mask: u32, mut out: [f64]) -> u32 { deck(row, mask, mut out) }
+
+@export("guide_flight")
+fn guide_flight_export(row: [f64], legs: u32, mut out: [u8]) -> u32 { guide_flight(row, legs, mut out) }
+
+@export("forest_words")
+fn forest_words_export() -> u32 { forest_words() }
+
+@export("forest")
+fn forest_export(seed: u32, mut out: [f32]) -> u32 { forest(seed, mut out) }
+
+@export("pilot_rig")
+fn pilot_rig_export(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoom: f64, inset: f64, mut out: [f32]) -> u32 { pilot_rig(row, mode, aspect, swing, tilt, zoom, inset, mut out) }
+
+@export("ghost_pose")
+fn ghost_pose_export(row: [f64], ghost: [f64], view: [f32], mut out: [f32]) -> u32 { ghost_pose(row, ghost, view, mut out) }
+
+@export("flight_audio")
+fn flight_audio_export(row: [f64], data: [f64], display: [f64], since: u32, mask: u32, rate: u32, mut dial: [f64], mut out: [f64]) -> u32 { flight_audio(row, data, display, since, mask, rate, mut dial, mut out) }
+
+@export("landscape_words")
+fn landscape_words_export() -> u32 { landscape_words() }
+
+@export("landscape")
+fn landscape_export(seed: u32, mut out: [f32]) -> u32 { landscape(seed, mut out) }
+
+@export("forecast")
+fn forecast_export(row: [f64], mask: u32, mut out: [f64]) -> u32 { forecast(row, mask, mut out) }
+
+@export("postcard")
+fn postcard_export(seed: u32, seconds: f64, aspect: f64, mut out: [f32]) -> u32 { postcard(seed, seconds, aspect, mut out) }
+
+@export("storm_words")
+fn storm_words_export() -> u32 { storm_words() }
+
+@export("precipitation")
+fn precipitation_export(row: [f64], view: [f32], seconds: f64, mut out: [f32]) -> u32 { precipitation(row, view, seconds, mut out) }
+
+@export("race_words")
+fn race_words_export() -> u32 { race_words() }
+
+@export("race_card")
+fn race_card_export(row: [f64], book: [f64], rival: [f64], target: [f64], mut out: [f64]) -> u32 { race_card(row, book, rival, target, mut out) }
+
+@export("ring_words")
+fn ring_words_export() -> u32 { ring_words() }
+
+@export("ring_mesh")
+fn ring_mesh_export(row: [f64], data: [f64], mut out: [f32]) -> u32 { ring_mesh(row, data, mut out) }
+
+@export("restore_rival")
+fn restore_rival_export(row: [f64], data: [u8], mut tape: [u8], mut finish: [f64], mut record: [f64]) -> u32 { restore_rival(row, data, mut tape, mut finish, mut record) }
+
+@export("flight_path")
+fn flight_path_export(row: [f64], dest: u32, mut out: [f64]) -> u32 { flight_path(row, dest, mut out) }
+
+@export("settlement_words")
+fn settlement_words_export() -> u32 { settlement_words() }
+
+@export("settlements")
+fn settlements_export(seed: u32, mut out: [f32]) -> u32 { settlements(seed, mut out) }
+
+@export("sound_words")
+fn sound_words_export() -> u32 { sound_words() }
+
+@export("sound_panel")
+fn sound_panel_export(row: [f64], data: [f64], since: u32, mask: u32, mut out: [f64]) -> u32 { sound_panel(row, data, since, mask, mut out) }
+
+@export("stamp_words")
+fn stamp_words_export() -> u32 { stamp_words() }
+
+@export("trial_flight")
+fn trial_flight_export(seed: u32, job: u32, tape: [u8], mut row: [f64], mut data: [f64]) -> u32 { trial_flight(seed, job, tape, mut row, mut data) }
+
+@export("advance_trial")
+fn advance_trial_export(mut row: [f64], mut data: [f64], tape: [u8]) -> u32 { advance_trial(mut row, mut data, tape) }
+
+@export("mark_words")
+fn mark_words_export() -> u32 { mark_words() }
+
+@export("waymarks")
+fn waymarks_export(row: [f64], seconds: f64, path: u32, mut out: [f32]) -> u32 { waymarks(row, seconds, path, mut out) }
+
+@export("sample_air")
+fn sample_air_export(seed: u32, sky: u32, tick: u32, x: f64, y: f64, z: f64, mut out: [f64]) -> u32 { sample_air(seed, sky, tick, x, y, z, mut out) }

@@ -1,6 +1,7 @@
 namespace apogee
 
-pub copy struct Sweep {
+@derive(Copy, std.Json)
+pub struct Sweep {
     hit: bool,
     t: f64,
     point: Point,
@@ -10,7 +11,8 @@ pub copy struct Sweep {
     pieces: u64 = 0,
 }
 
-copy struct LineCursor {
+@derive(Copy)
+struct LineCursor {
     t: f64 = 2.0,
     step: f64 = 2.0,
 }
@@ -39,7 +41,7 @@ pub fn sweep_cached(a: Reach, mut cell: Cell, p: Point, q: Point) -> Sweep {
         hit: gap <= 0.0, t: if gap <= 0.0 { 0.0 } else { 1.0 },
         point: p, ground: prev, clearance: gap,
     }
-    let last = 0.0
+    let last: f64 = 0.0
     let y = p.y
     for _ in 0..(4 * CELLS + 4) {
         let t = east.t.min(south.t).min(diagonal.t).min(1.0)

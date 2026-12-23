@@ -37,13 +37,13 @@ test "an impossible assist preserves the original flight" {
 
 test "bad frame, no time and short buffers never write a partial plan" {
     let out = [73u8; 48]
-    let row = [0.0; 80]
-    assert guide_flight(row.view_of(), 1u32, mut out) == 0u32
+    let row = [0.0f64; 80]
+    assert guide_flight(row, 1u32, mut out) == 0u32
     assert flight(65535u32, 0u32, b"", mut row) == API_OK
-    assert guide_flight(row.view_of(), 0u32, mut out) == 0u32
-    assert guide_flight(row.view_of(), 1u32, mut out) == 0u32
+    assert guide_flight(row, 0u32, mut out) == 0u32
+    assert guide_flight(row, 1u32, mut out) == 0u32
     row[3] = row[58] - 1.0
-    assert guide_flight(row.view_of(), 1u32, mut out) == 0u32
+    assert guide_flight(row, 1u32, mut out) == 0u32
     assert out[0] == 73u8 && out[47] == 73u8
 }
 

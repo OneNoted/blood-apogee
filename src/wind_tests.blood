@@ -3,13 +3,13 @@ namespace apogee
 test "still air keeps the exact free-flight reference while wind changes the track" {
     let a = reach(27)
     let tape = controls("r160w260")?
-    let reference = follow(a, tape.view_of())
-    let calm = drift(a, STILL, tape.view_of())
+    let reference = follow(a, tape)
+    let calm = drift(a, STILL, tape)
     assert calm.position.x == reference.position.x && calm.position.y == reference.position.y
     assert calm.position.z == reference.position.z && calm.battery == reference.battery
-    let trade = drift(a, CROSSWIND, tape.view_of())
+    let trade = drift(a, CROSSWIND, tape)
     assert trade.position.x > calm.position.x + 15.0 && trade.state == FLYING
-    let replay = drift(a, CROSSWIND, tape.view_of())
+    let replay = drift(a, CROSSWIND, tape)
     assert replay.position.x == trade.position.x && replay.battery == trade.battery
 }
 
@@ -46,14 +46,14 @@ test "a half-second sample change is gradual over every profile" {
 
 test "hover drifts with the wind, holding the brake arrests the horizontal motion" {
     let a = reach(27)
-    let free = drift(a, CROSSWIND, controls("r130.250")?.view_of())
-    let held = drift(a, CROSSWIND, controls("r130s250")?.view_of())
+    let free = drift(a, CROSSWIND, controls("r130.250")?)
+    let held = drift(a, CROSSWIND, controls("r130s250")?)
     assert free.position.x - held.position.x > 25.0
     assert flat_speed(held) < 0.05 && held.state == FLYING
 }
 
 test "weather samples reject uncharted positions, underground readings and malformed arguments" {
-    let out = [89.0; 13]
+    let out = [89.0f64; 13]
     assert sample_air(27u32, 4u32, 0u32, 0.0, 150.0, 0.0, mut out) == BAD_RANGE
     assert sample_air(27u32, 3u32, 0u32, 0.0, 119.0, 1440.0, mut out) == BAD_RANGE
     assert sample_air(65536u32, 3u32, 0u32, 0.0, 150.0, 0.0, mut out) == BAD_RANGE
@@ -62,7 +62,7 @@ test "weather samples reject uncharted positions, underground readings and malfo
     assert out[0] == 89.0
     assert sample_air(27u32, 2u32, 18000u32, 0.0, 880.0, 0.0, mut out) == API_OK
     assert out[3] > 4.0 && out[4] >= 0.0 && out[4] < 360.0 && out[12] == 89.0
-    let short = [73.0; 11]
+    let short = [73.0f64; 11]
     assert sample_air(0u32, 2u32, 0u32, 0.0, 250.0, 0.0, mut short) == BAD_BUFFER
     assert short[4] == 73.0
 }

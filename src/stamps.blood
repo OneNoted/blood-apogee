@@ -1,6 +1,7 @@
 namespace apogee
 
-pub copy struct Trial {
+@derive(Copy)
+pub struct Trial {
     seed: u64,
     post: Post,
     book: StampBook,
@@ -50,11 +51,13 @@ pub fn badge_name(rank: u64) -> str {
     }
 }
 
+@derive(std.Json)
 struct StampEntry {
     ring: Ring,
     cut: Impression,
 }
 
+@derive(std.Json)
 struct StampReport {
     id: u64,
     seed: u64,

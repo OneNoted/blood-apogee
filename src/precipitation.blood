@@ -46,10 +46,8 @@ fn fleck(mut v: Batch, mut out: [f32], lens: Lens, p: Point, intensity: f64, gus
     facet(mut v, mut out, minus(head, side), plus(head, side), plus(head, along), rgb)
 }
 
-@export
 pub fn storm_words() -> u32 { (DROPS * 18).to_u32() }
 
-@export
 pub fn precipitation(row: [f64], view: [f32], seconds: f64, mut out: [f32]) -> u32 {
     if out.len() < storm_words().to_u64() || view.len() < 60 || !valid_frame(row) { return 0u32 }
     if !seconds.is_finite() || seconds.abs() > 10000000.0 { return 0u32 }

@@ -30,7 +30,7 @@ pub fn valid_frame(row: [f64]) -> bool {
     if row[16].abs() > PI || row[17].abs() > 2.0 || row[18].abs() > 1.6 || row[19].abs() > 1.6 { return false }
     if row[20] < 0.0 || row[20] > 30.0 || row[21] < 0.0 || row[21] > CAPACITY { return false }
     if row[22] < 0.0 || row[23] < 0.0 || row[24] < 0.0 { return false }
-    let prior = 0.0
+    let prior: f64 = 0.0
     for i in 0..stops {
         let k = 25 + i * 6
         if row[k] != job.route[i].to_f64() || !whole(row[k + 1], row[3].to_u64()) || row[k + 1] <= prior { return false }

@@ -2,10 +2,8 @@ namespace apogee
 
 const SOUND_WORDS: u64 = 26
 
-@export
 pub fn sound_words() -> u32 { SOUND_WORDS.to_u32() }
 
-@export
 pub fn sound_panel(row: [f64], data: [f64], since: u32, mask: u32, mut out: [f64]) -> u32 {
     if row.len() < FRAME_SIZE || data.len() < STAMP_SIZE || out.len() < SOUND_WORDS { return BAD_BUFFER }
     if !valid_stamps(row, data) { return BAD_FRAME }

@@ -6,7 +6,7 @@ pub fn braking_range(speed: f64) -> f64 {
 
 pub fn planned_charge(a: Reach, m: Post) -> f64 {
     let point = m.craft.position
-    let need = 10.0
+    let need: f64 = 10.0
     for i in m.delivered..m.job.count {
         let id = m.job.route[i]
         let q = a.pads[id]
@@ -89,7 +89,7 @@ pub fn direct(a: Reach, start: Post, legs: u64, mut tape: [u8]) -> Post {
     let m = start
     if m.result != ACTIVE { return m }
     let cell = Cell {}
-    let stop = (m.delivered + legs.min(m.job.count)).min(m.job.count)
+    let stop = std.num.min(m.delivered + std.num.min(legs, m.job.count), m.job.count)
     for i in m.delivered..stop {
         let path = route(a, m.craft.position, a.pads[m.job.route[i]], payload(m))
         let need = planned_charge(a, m)
@@ -106,7 +106,6 @@ pub fn direct(a: Reach, start: Post, legs: u64, mut tape: [u8]) -> Post {
     m
 }
 
-@export
 pub fn guide_flight(row: [f64], legs: u32, mut out: [u8]) -> u32 {
     if !valid_frame(row) || legs == 0u32 || legs > 5u32 { return 0u32 }
     let start = read_frame(row)
@@ -115,7 +114,7 @@ pub fn guide_flight(row: [f64], legs: u32, mut out: [u8]) -> u32 {
     let scratch = [0u8; 18000]
     let m = direct(a, start, legs.to_u64(), mut scratch)
     let n = m.elapsed - start.elapsed
-    let stop = (start.delivered + legs.to_u64()).min(start.job.count)
+    let stop = std.num.min(start.delivered + legs.to_u64(), start.job.count)
     if n > out.len() || !guided(m, stop) { return 0u32 }
     for i in 0..n { out[i] = scratch[i] }
     n.to_u32()

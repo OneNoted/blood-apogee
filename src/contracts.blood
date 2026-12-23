@@ -7,7 +7,8 @@ const WRECK: u64 = 2
 const LATE: u64 = 3
 const STRANDED: u64 = 4
 
-pub copy struct Manifest {
+@derive(Copy)
+pub struct Manifest {
     id: u64,
     sky: u64 = 0,
     count: u64,
@@ -20,13 +21,13 @@ pub copy struct Manifest {
 pub fn manifest(id: u64) -> Manifest {
     if id == 0 {
         return Manifest {
-            id: 0, count: 1, route: [1, 0, 0, 0, 0], load: [0.0; 5],
+            id: 0, count: 1, route: [1, 0, 0, 0, 0], load: [0.0f64; 5],
             limit: 70 * HZ, par: 32 * HZ,
         }
     }
     if id == 1 {
         return Manifest {
-            id: 1, count: 2, route: [1, 0, 0, 0, 0], load: [0.0; 5],
+            id: 1, count: 2, route: [1, 0, 0, 0, 0], load: [0.0f64; 5],
             limit: 115 * HZ, par: 68 * HZ,
         }
     }
@@ -62,7 +63,8 @@ pub fn manifest(id: u64) -> Manifest {
 
 pub fn charger(id: u64) -> bool { id == 0 || id == 2 || id == 5 }
 
-pub copy struct Receipt {
+@derive(Copy, std.Json)
+pub struct Receipt {
     pad: u64 = 6,
     elapsed: u64 = 0,
     offset: f64 = 0.0,
@@ -71,7 +73,8 @@ pub copy struct Receipt {
     quality: u64 = 0,
 }
 
-pub copy struct Post {
+@derive(Copy)
+pub struct Post {
     job: Manifest,
     craft: Craft,
     result: u64 = 0,

@@ -6,7 +6,7 @@ fn lodge(mut v: Batch, mut out: [f32], p: Point, size: f64, paint: u64) {
     let h = size * 0.49
     box(mut v, mut out, above(p, h * 0.5), xyz(2.0 * w, h, 2.0 * d), 0xD5A76B)
     box(mut v, mut out, above(p, h * 0.1), xyz(2.0 * w + 0.4, h * 0.2, 2.0 * d + 0.4), PETROL)
-    for side in [-1.0, 1.0] {
+    for side in [-1.0f64, 1.0] {
         let face = p.z + side * d
         let peak = xyz(p.x, p.y + h * 1.60, face)
         let a = xyz(p.x - w, p.y + h, face)
@@ -76,7 +76,7 @@ fn observatory(mut v: Batch, mut out: [f32], p: Point) {
 }
 
 fn gantry(mut v: Batch, mut out: [f32], p: Point) {
-    for side in [-1.0, 1.0] {
+    for side in [-1.0f64, 1.0] {
         let foot = plus(p, xyz(6.6 * side, 0.0, 0.0))
         let top = plus(p, xyz(2.5 * side, 34.0, 0.0))
         strut(mut v, mut out, foot, top, 1.1, SAFFRON)
@@ -103,8 +103,8 @@ fn gantry(mut v: Batch, mut out: [f32], p: Point) {
 fn chime(mut v: Batch, mut out: [f32], p: Point) {
     box(mut v, mut out, above(p, 11.0), xyz(14.0, 22.0, 14.0), PARCHMENT)
     box(mut v, mut out, above(p, 22.0), xyz(17.0, 2.0, 17.0), PETROL)
-    for x in [-6.0, 6.0] {
-        for z in [-6.0, 6.0] {
+    for x in [-6.0f64, 6.0] {
+        for z in [-6.0f64, 6.0] {
             box(mut v, mut out, plus(p, xyz(x, 30.0, z)), xyz(1.5, 16.0, 1.5), CORAL)
         }
     }

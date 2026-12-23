@@ -3,27 +3,27 @@ namespace apogee
 test "race panel includes the next target time, live splits and the final difference" {
     let tape = controls("r50w780s170f260")?
     let rival = controls("r75w780s170f320")?
-    let a = [0.0; 80]
-    let b = [0.0; 80]
-    let first = [0.0; 170]
-    let second = [0.0; 170]
-    let out = [123.0; 149]
+    let a = [0.0f64; 80]
+    let b = [0.0f64; 80]
+    let first = [0.0f64; 170]
+    let second = [0.0f64; 170]
+    let out = [123.0f64; 149]
     assert race_words() == 148u32
     assert trial_flight(27u32, 0u32, b"", mut a, mut first) == API_OK
-    assert trial_flight(27u32, 0u32, rival.view_of(), mut b, mut second) == API_OK
-    assert race_card(a.view_of(), first.view_of(), b.view_of(), second.view_of(), mut out) == API_OK
+    assert trial_flight(27u32, 0u32, rival, mut b, mut second) == API_OK
+    assert race_card(a, first, b, second, mut out) == API_OK
     assert out[0] == 0.0 && out[1] == 0.0 && out[2] == 26080.0
     assert out[3] == 523.0 && out[4] == 300.0
     assert out[5] == 1.0 && out[6] == 1.0 && out[7] == 7817.0
     for i in 8..148 { assert out[i] == 0.0 }
     assert advance_trial(mut a, mut first, tape[0..600]) == API_OK
-    assert race_card(a.view_of(), first.view_of(), b.view_of(), second.view_of(), mut out) == API_OK
+    assert race_card(a, first, b, second, mut out) == API_OK
     assert out[0] == 0.0 && out[1] == 2.0 && out[6] == 3.0 && out[7] == 3073.0
     assert out[8] == 1.0 && out[9] == 1.0 && out[10] == 7317.0 && out[11] == 7817.0
     assert out[12] == -500.0 && out[13] == -500.0 && out[14] == -25.0
     assert out[19] == -500.0 && out[20] == 0.0 && out[21] == -50.0
     assert advance_trial(mut a, mut first, tape[600..tape.len()]) == API_OK
-    assert race_card(a.view_of(), first.view_of(), b.view_of(), second.view_of(), mut out) == API_OK
+    assert race_card(a, first, b, second, mut out) == API_OK
     assert out[0] == 1.0 && out[1] == 4.0 && out[5] == 0.0 && out[6] == 0.0 && out[7] == 0.0
     assert out[33] == -1440.0 && out[34] == -940.0 && out[35] == -75.0
     assert out[148] == 123.0
@@ -31,21 +31,21 @@ test "race panel includes the next target time, live splits and the final differ
 
 test "partial rivals and mismatched or damaged race data cannot replace a valid comparison" {
     let tape = controls("r50w780s170f260")?
-    let a = [0.0; 80]
-    let b = [0.0; 80]
-    let first = [0.0; 170]
-    let second = [0.0; 170]
-    let out = [123.0; 148]
-    let short = [123.0; 147]
+    let a = [0.0f64; 80]
+    let b = [0.0f64; 80]
+    let first = [0.0f64; 170]
+    let second = [0.0f64; 170]
+    let out = [123.0f64; 148]
+    let short = [123.0f64; 147]
     assert trial_flight(27u32, 0u32, b"", mut a, mut first) == API_OK
     assert trial_flight(27u32, 0u32, tape[0..100], mut b, mut second) == API_OK
-    assert race_card(a.view_of(), first.view_of(), b.view_of(), second.view_of(), mut out) == BAD_FRAME
-    assert trial_flight(0u32, 0u32, tape.view_of(), mut b, mut second) == API_OK
-    assert race_card(a.view_of(), first.view_of(), b.view_of(), second.view_of(), mut out) == BAD_FRAME
-    assert trial_flight(27u32, 0u32, tape.view_of(), mut b, mut second) == API_OK
-    assert race_card(a.view_of(), first.view_of(), b.view_of(), second.view_of(), mut short) == BAD_BUFFER
-    assert race_card(a.view_of(), first[0..169], b.view_of(), second.view_of(), mut out) == BAD_BUFFER
+    assert race_card(a, first, b, second, mut out) == BAD_FRAME
+    assert trial_flight(0u32, 0u32, tape, mut b, mut second) == API_OK
+    assert race_card(a, first, b, second, mut out) == BAD_FRAME
+    assert trial_flight(27u32, 0u32, tape, mut b, mut second) == API_OK
+    assert race_card(a, first, b, second, mut short) == BAD_BUFFER
+    assert race_card(a, first[0..169], b, second, mut out) == BAD_BUFFER
     second[26] = 0.0
-    assert race_card(a.view_of(), first.view_of(), b.view_of(), second.view_of(), mut out) == BAD_FRAME
+    assert race_card(a, first, b, second, mut out) == BAD_FRAME
     assert out[0] == 123.0 && out[147] == 123.0 && short[0] == 123.0
 }

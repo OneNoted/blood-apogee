@@ -45,7 +45,7 @@ fn landscape_cell(mut v: Batch, mut out: [f32], n: u64, x: f64, z: f64,
 }
 
 fn basin(mut v: Batch, mut out: [f32], a: Reach) {
-    let north = [0.0; 121]
+    let north = [0.0f64; 121]
     for i in 0..(CELLS + 1) { north[i] = node(a, i, 0) }
     for j in 0..CELLS {
         let west = node(a, 0, j + 1)
@@ -61,10 +61,8 @@ fn basin(mut v: Batch, mut out: [f32], a: Reach) {
     }
 }
 
-@export
 pub fn landscape_words() -> u32 { 1120000u32 }
 
-@export
 pub fn landscape(seed: u32, mut out: [f32]) -> u32 {
     if seed > 65535u32 || out.len() < landscape_words().to_u64() { return 0u32 }
     let batch = Batch {}

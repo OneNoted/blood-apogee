@@ -35,7 +35,7 @@ fn logbook(a: Reach, id: u64, tape: [u8]) -> Logbook {
 
 fn pilot(a: Reach, id: u64, script: str) -> Logbook fails { Invalid } {
     let tape = controls(script)?
-    logbook(a, id, tape.view_of())
+    logbook(a, id, tape)
 }
 
 fn revise(mut b: Logbook, line: str) fails { Invalid } {
@@ -80,7 +80,7 @@ fn load_flight(bytes: [u8]) -> Logbook fails { Invalid } {
 
 fn save(b: Logbook, path: str) needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
     let bytes = [0u8; 54012]
-    let n = pack_flight(b.a.seed, b.post.job.id, b.tape.view_of(), mut bytes)
+    let n = pack_flight(b.a.seed, b.post.job.id, b.tape, mut bytes)
     if n == 0 { fail Invalid { why: "cannot save this tape" } }
     write_new(path, bytes[0..n])?
 }
@@ -99,5 +99,5 @@ fn open_flight(path: str) -> Logbook needs { std.sys.Fs } fails { Invalid, std.s
         fail Invalid { why: "expected a regular Apogee flight file" }
     }
     let bytes = std.sys.Fs.read(path)?
-    load_flight(bytes.view_of())?
+    load_flight(bytes)?
 }

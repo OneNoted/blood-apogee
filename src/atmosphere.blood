@@ -12,7 +12,6 @@ fn vane(a: Reach, m: Post, id: u64, mut out: [f64]) {
     out[k + 3] = if wind.speed > 0.0 { wind.flow.z / wind.speed } else { 0.0 }
 }
 
-@export
 pub fn atmosphere(row: [f64], mut out: [f64]) -> u32 {
     if out.len() < 40 { return BAD_BUFFER }
     if !valid_frame(row) { return BAD_FRAME }
@@ -20,7 +19,7 @@ pub fn atmosphere(row: [f64], mut out: [f64]) -> u32 {
     let m = read_frame(row)
     let p = m.craft.position
     let wind = wind_at(a, m.job.sky, m.elapsed, p)
-    let upper = wind_profile(a.seed, m.job.sky, m.elapsed, above(p, 48.0.min(ROOF - p.y)), wind.floor)
+    let upper = wind_profile(a.seed, m.job.sky, m.elapsed, above(p, (ROOF - p.y).min(48.0)), wind.floor)
     write_wind(wind, mut out)
     let id = destination(m)
     let q = if id < PAD_COUNT { a.pads[id] } else { p }

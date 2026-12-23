@@ -75,10 +75,8 @@ fn seal_flash(mut v: Batch, mut out: [f32], g: Ring, points: f64, seconds: f64) 
     }
 }
 
-@export
 pub fn ring_words() -> u32 { 12288u32 }
 
-@export
 pub fn ring_mesh(row: [f64], data: [f64], mut out: [f32]) -> u32 {
     if out.len() < ring_words().to_u64() || !valid_stamps(row, data) || row[4] != 0.0 { return 0u32 }
     let v = Batch {}

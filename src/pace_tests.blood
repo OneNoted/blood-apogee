@@ -2,7 +2,7 @@ namespace apogee
 
 fn training_trial(id: u64, script: str) -> Trial fails { Invalid } {
     let tape = controls(script)?
-    run_trial(reach(27), id, tape.view_of())
+    run_trial(reach(27), id, tape)
 }
 
 test "the quicker ferry clocks a faster finish while giving up 75 stamp points" {

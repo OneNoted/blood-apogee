@@ -1,5 +1,6 @@
 namespace apogee
 
+@derive(std.Json)
 struct RaceReport {
     seed: u64,
     job: u64,
@@ -64,16 +65,16 @@ fn race_input(a: Reach, id: u64, source: str) -> Trial needs { std.sys.Fs } fail
         if b.a.seed != a.seed || b.post.job.id != id {
             fail Invalid { why: "that flight belongs to chart ${b.a.seed}, job ${b.post.job.id}" }
         }
-        return run_trial(a, id, b.tape.view_of())
+        return run_trial(a, id, b.tape)
     }
     if source == "director" {
         let b = pilot(a, id, "")?
         let legs = b.post.job.count
         assist(mut b, legs)?
-        return run_trial(a, id, b.tape.view_of())
+        return run_trial(a, id, b.tape)
     }
     let keys = controls(source)?
-    run_trial(a, id, keys.view_of())
+    run_trial(a, id, keys)
 }
 
 fn race_command(a: Reach) -> str needs { std.sys.Env, std.sys.Fs } fails { Invalid, std.sys.IoError } {

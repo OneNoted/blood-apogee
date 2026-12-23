@@ -5,7 +5,6 @@ fn one_axis(held: u8, pair: u8) -> u8 {
     held & pair
 }
 
-@export
 pub fn hand_controls(buttons: u32) -> u32 {
     if buttons > 127u32 { return 0u32 }
     let raw = buttons.to_u8()
@@ -13,7 +12,8 @@ pub fn hand_controls(buttons: u32) -> u32 {
     (pitch | one_axis(raw, LEFT | RIGHT) | one_axis(raw, RISE | SINK)).to_u32()
 }
 
-pub copy struct Approach {
+@derive(Copy, std.Json)
+pub struct Approach {
     advice: u64,
     position: Point,
     brake: Point,
@@ -92,7 +92,6 @@ pub fn approach(a: Reach, m: Post, mask: u8) -> Approach {
     }
 }
 
-@export
 pub fn deck(row: [f64], mask: u32, mut out: [f64]) -> u32 {
     if out.len() < 24 { return BAD_BUFFER }
     if mask > 127u32 || !compatible(mask.to_u8()) { return BAD_RANGE }

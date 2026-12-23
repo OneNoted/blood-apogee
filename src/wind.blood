@@ -5,7 +5,8 @@ const CROSSWIND: u64 = 1
 const FLURRY: u64 = 2
 const SUNSET: u64 = 3
 
-pub copy struct Wind {
+@derive(Copy, std.Json)
+pub struct Wind {
     flow: Point = Point {},
     speed: f64 = 0.0,
     bearing: u64 = 0,
@@ -88,7 +89,6 @@ fn write_wind(wind: Wind, mut out: [f64]) {
     out[11] = wind.floor
 }
 
-@export
 pub fn sample_air(seed: u32, sky: u32, tick: u32, x: f64, y: f64, z: f64, mut out: [f64]) -> u32 {
     if out.len() < 12 { return BAD_BUFFER }
     if seed > 65535u32 || sky.to_u64() > SUNSET || tick.to_u64() > MAX_TICKS { return BAD_RANGE }

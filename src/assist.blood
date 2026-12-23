@@ -2,7 +2,7 @@ namespace apogee
 
 fn assist(mut b: Logbook, legs: u64) fails { Invalid } {
     let scratch = [0u8; 18000]
-    let stop = (b.post.delivered + legs).min(b.post.job.count)
+    let stop = std.num.min(b.post.delivered + legs, b.post.job.count)
     let end = direct(b.a, b.post, legs, mut scratch)
     if !guided(end, stop) {
         fail Invalid { why: "no safe assisted approach from this position: ${outcome(end)}, ${condition(end.craft)}" }
@@ -15,7 +15,7 @@ fn director_report(a: Reach, id: u64, mode: str) -> str fails { Invalid } {
     let b = pilot(a, id, "")?
     let legs = b.post.job.count
     assist(mut b, legs)?
-    if mode == "--tape" { return keystrokes(b.tape.view_of()) }
+    if mode == "--tape" { return keystrokes(b.tape) }
     if mode == "--json" { return post_json(a, b.post) }
     if mode != "" { fail Invalid { why: "expected director SEED JOB [--tape|--json]" } }
     debrief(a, b.post)

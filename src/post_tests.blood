@@ -2,7 +2,7 @@ namespace apogee
 
 fn play_mail(a: Reach, job: u64, script: str) -> Post fails { Invalid } {
     let tape = controls(script)?
-    run_post(a, job, tape.view_of())
+    run_post(a, job, tape)
 }
 
 test "the first flight delivers only when both skids have settled" {

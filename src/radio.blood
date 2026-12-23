@@ -62,12 +62,14 @@ pub fn radio_cue(m: Post, book: StampBook, since: u64) -> u64 {
     0
 }
 
+@derive(std.Json)
 struct RadioEvent {
     tick: u64,
     voice: u64,
     name: str,
 }
 
+@derive(std.Json)
 struct RadioLog {
     elapsed: u64,
     result: u64,

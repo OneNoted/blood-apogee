@@ -46,13 +46,13 @@ test "a stationary courier gets a takeoff or charge prompt and a loss cannot be 
 }
 
 test "numeric previews are pure and bad inputs leave the display untouched" {
-    let row = [0.0; 80]
-    let out = [90.0; 20]
-    assert flight(27u32, 0u32, controls("r50w780")?.view_of(), mut row) == API_OK
+    let row = [0.0f64; 80]
+    let out = [90.0f64; 20]
+    assert flight(27u32, 0u32, controls("r50w780")?, mut row) == API_OK
     let prior = row
-    assert forecast(row.view_of(), 3u32, mut out) == BAD_RANGE && out[0] == 90.0
-    assert forecast(row.view_of(), 256u32, mut out) == BAD_RANGE && out[1] == 90.0
-    assert forecast(row.view_of(), 1u32, mut out) == API_OK
+    assert forecast(row, 3u32, mut out) == BAD_RANGE && out[0] == 90.0
+    assert forecast(row, 256u32, mut out) == BAD_RANGE && out[1] == 90.0
+    assert forecast(row, 1u32, mut out) == API_OK
     assert out[0] == SLOW_DOWN.to_f64() && out[1] == 150.0 && out[15] < 5.0
     for i in 0..80 { assert prior[i] == row[i] }
 }

@@ -12,14 +12,38 @@ fn describe_path(path: Corridor) -> str {
     line
 }
 
+@derive(std.Json)
+struct CorridorCard {
+    origin: Point
+    goal: Point
+    length: f64
+    width: f64
+    dx: f64
+    dz: f64
+    steps: u64
+    stride: f64
+    climb: f64
+    descent: f64
+    peak: f64
+    floor: Vec<f64>
+    level: Vec<f64>
+}
+
+fn corridor_card(p: Corridor) -> CorridorCard {
+    CorridorCard {
+        origin: p.origin, goal: p.goal, length: p.length, width: p.width, dx: p.dx, dz: p.dz,
+        steps: p.steps, stride: p.stride, climb: p.climb, descent: p.descent, peak: p.peak,
+        floor: [x for x in p.floor], level: [x for x in p.level],
+    }
+}
+
 fn route_report(a: Reach, from: u64, to: u64, mode: str) -> str fails { Invalid } {
     let path = route(a, a.pads[from], a.pads[to], 0.0)
-    if mode == "--json" { return std.json.encode(path) }
+    if mode == "--json" { return std.json.encode(corridor_card(path)) }
     if mode != "" { fail Invalid { why: "expected route SEED FROM TO [--json]" } }
     "${station(from)} to ${station(to)}\n${describe_path(path)}"
 }
 
-@export
 pub fn flight_path(row: [f64], dest: u32, mut out: [f64]) -> u32 {
     if out.len() < 270 { return BAD_BUFFER }
     if dest.to_u64() >= PAD_COUNT { return BAD_RANGE }

@@ -47,8 +47,8 @@ test "a pine is a bounded local object with a buried trunk" {
     let p = xyz(0.0, 100.0, 0.0)
     evergreen(mut v, mut out, p, 18.0, 37)
     assert v.used > 120 && v.used <= 432
-    let low = 500.0
-    let high = 0.0
+    let low: f64 = 500.0
+    let high: f64 = 0.0
     for i in 0..(v.used / 6) {
         let y = out[i * 6 + 1].to_f64()
         low = low.min(y)

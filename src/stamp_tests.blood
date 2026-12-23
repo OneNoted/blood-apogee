@@ -63,13 +63,13 @@ test "a centred ferry earns gold while the original quicker crossing keeps its s
     let centred = controls("r75w780s170f320")?
     let fast = controls("r50w780s170f260")?
     let high = controls("r140w780s170f470")?
-    let win = run_trial(a, 0, centred.view_of())
+    let win = run_trial(a, 0, centred)
     assert win.post.result == COMPLETE && post_score(win.post) == 523
     assert win.book.hits == 3 && win.book.points >= 294 && badge(win) == 3
-    let quick = run_trial(a, 0, fast.view_of())
+    let quick = run_trial(a, 0, fast)
     assert quick.post.result == COMPLETE && post_score(quick.post) == 526
     assert quick.book.points < win.book.points && quick.book.hits == 3
-    let missed = run_trial(a, 0, high.view_of())
+    let missed = run_trial(a, 0, high)
     assert missed.post.result == COMPLETE && missed.book.hits == 0 && badge(missed) == 0
     let partial = run_trial(a, 0, centred[0..680])
     assert partial.book.hits == 2 && badge(partial) == 0
@@ -79,10 +79,10 @@ test "a centred ferry earns gold while the original quicker crossing keeps its s
 test "turnarounds start a fresh leg and six stamps survive a replay" {
     let a = reach(27)
     let tape = controls("r50w780s170f260rd50d51s40w780s170f260")?
-    let trip = run_trial(a, 1, tape.view_of())
+    let trip = run_trial(a, 1, tape)
     assert post_score(trip.post) == 891 && trip.book.next == 6
     assert trip.book.cuts[2].tick < trip.post.log[0].elapsed.to_f64()
     assert trip.book.cuts[3].tick > trip.post.log[0].elapsed.to_f64()
-    let again = run_trial(a, 1, tape.view_of())
+    let again = run_trial(a, 1, tape)
     assert again.book.points == trip.book.points && again.book.cuts[5].side == trip.book.cuts[5].side
 }

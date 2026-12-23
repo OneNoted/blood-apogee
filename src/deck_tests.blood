@@ -62,18 +62,18 @@ test "a sharp turn, a plunge, a spent battery and a late stop inhibit clearance"
 }
 
 test "deck rows are bounded and non-mutating" {
-    let row = [0.0; 80]
-    let out = [89.0; 25]
-    assert deck(row.view_of(), 1u32, mut out) == BAD_FRAME
+    let row = [0.0f64; 80]
+    let out = [89.0f64; 25]
+    assert deck(row, 1u32, mut out) == BAD_FRAME
     assert flight(27u32, 0u32, b"", mut row) == API_OK
     let before = row
-    assert deck(row.view_of(), 12u32, mut out) == BAD_RANGE && out[0] == 89.0
-    assert deck(row.view_of(), 0u32, mut out) == API_OK
+    assert deck(row, 12u32, mut out) == BAD_RANGE && out[0] == 89.0
+    assert deck(row, 0u32, mut out) == API_OK
     assert out[0] == LAUNCH.to_f64() && out[24] == 89.0
     assert out[14] > 0.0 && out[14] < 100.0
     for i in 0..80 { assert row[i] == before[i] }
-    let short = [73.0; 23]
-    assert deck(row.view_of(), 0u32, mut short) == BAD_BUFFER && short[3] == 73.0
+    let short = [73.0f64; 23]
+    assert deck(row, 0u32, mut short) == BAD_BUFFER && short[3] == 73.0
 }
 
 test "station cards and job cards describe the same routes as the flight model" {

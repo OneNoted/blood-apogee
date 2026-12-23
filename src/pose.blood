@@ -1,6 +1,7 @@
 namespace apogee
 
-pub copy struct Pose {
+@derive(Copy)
+pub struct Pose {
     origin: Point,
     side: Point,
     top: Point,

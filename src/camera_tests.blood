@@ -32,7 +32,7 @@ test "eastward flight points the nose east and drops the right wing in a right b
 test "the chase camera frames the skids below centre and leaves the next pad visible" {
     let a = reach(27)
     let c = at_pad(a, 0)
-    for aspect in [0.48, 1.0, 1.777, 2.2] {
+    for aspect in [0.48f64, 1.0, 1.777, 2.2] {
         let view = camera(a, c, CHASE, aspect, 0.0, 0.0, 1.0)
         let craft = project(view, above(c.position, 1.8))
         let island = project(view, a.pads[1])
@@ -45,7 +45,7 @@ test "the chase camera frames the skids below centre and leaves the next pad vis
 
 test "the north-up chart fits every pad in portrait and landscape" {
     let a = reach(772)
-    for aspect in [0.4, 1.7] {
+    for aspect in [0.4f64, 1.7] {
         let view = camera(a, at_pad(a, 3), OVERHEAD, aspect, 0.0, 0.0, 1.0)
         for i in 0..PAD_COUNT {
             let at = project(view, a.pads[i])
@@ -78,14 +78,14 @@ test "the cockpit looks forward, points behind the camera have negative depth" {
 }
 
 test "the renderer gets column-major transforms and safe lens bounds" {
-    let frame = [0.0; 80]
+    let frame = [0.0f64; 80]
     let out = [51.0f32; 60]
     assert flight(27u32, 0u32, b"", mut frame) == API_OK
-    assert camera_rig(frame.view_of(), 7u32, 1.6, 0.0, 0.0, 1.0, mut out) == BAD_RANGE
-    assert camera_rig(frame.view_of(), 1u32, 0.0, 0.0, 0.0, 1.0, mut out) == BAD_RANGE
-    assert camera_rig(frame.view_of(), 1u32, 1.6, std.f64.NAN, 0.0, 1.0, mut out) == BAD_RANGE
+    assert camera_rig(frame, 7u32, 1.6, 0.0, 0.0, 1.0, mut out) == BAD_RANGE
+    assert camera_rig(frame, 1u32, 0.0, 0.0, 0.0, 1.0, mut out) == BAD_RANGE
+    assert camera_rig(frame, 1u32, 1.6, std.f64.NAN, 0.0, 1.0, mut out) == BAD_RANGE
     assert out[0] == 51.0f32 && out[59] == 51.0f32
-    assert camera_rig(frame.view_of(), 0u32, 1.6, 0.0, 0.0, 1.0, mut out) == API_OK
+    assert camera_rig(frame, 0u32, 1.6, 0.0, 0.0, 1.0, mut out) == API_OK
     assert out[28] == 0.0f32 && out[29] == 120.0f32 && out[30] == 1440.0f32 && out[31] == 1.0f32
     assert out[39] == 0.5f32 && out[41] > 900.0f32
 }

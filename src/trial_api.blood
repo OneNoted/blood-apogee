@@ -1,9 +1,7 @@
 namespace apogee
 
-@export
 pub fn stamp_words() -> u32 { STAMP_SIZE.to_u32() }
 
-@export
 pub fn trial_flight(seed: u32, job: u32, tape: [u8], mut row: [f64], mut data: [f64]) -> u32 {
     if seed > 65535u32 || job.to_u64() >= JOB_COUNT { return BAD_RANGE }
     if row.len() < FRAME_SIZE || data.len() < STAMP_SIZE { return BAD_BUFFER }
@@ -16,7 +14,6 @@ pub fn trial_flight(seed: u32, job: u32, tape: [u8], mut row: [f64], mut data: [
     API_OK
 }
 
-@export
 pub fn advance_trial(mut row: [f64], mut data: [f64], tape: [u8]) -> u32 {
     if row.len() < FRAME_SIZE || data.len() < STAMP_SIZE { return BAD_BUFFER }
     if !valid_stamps(row, data) { return BAD_FRAME }

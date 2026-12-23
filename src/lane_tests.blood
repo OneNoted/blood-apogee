@@ -8,10 +8,10 @@ test "route hints leave the middle open, each ring visible and the final approac
         let out = [0.0f32; 14000]
         lane(mut v, mut out, path, path.origin)
         assert v.used > 0 && v.used % 144 == 0
-        let min_side = 0.0
-        let max_side = 0.0
+        let min_side: f64 = 0.0
+        let max_side: f64 = 0.0
         for i in 0..(v.used / 6) {
-            let p = read_vector(out.view_of(), i * 6)
+            let p = read_vector(out, i * 6)
             let d = minus(p, path.origin)
             let s = d.x * path.dx + d.z * path.dz
             let lateral = d.z * path.dx - d.x * path.dz
@@ -45,13 +45,13 @@ test "nearby guides taper and fall behind the pilot instead of filling the winds
 }
 
 test "the final descent still has a pad beacon when both lanes and rings are behind" {
-    let row = [0.0; 80]
+    let row = [0.0f64; 80]
     let a = [0.0f32; 14000]
     let b = [0.0f32; 14000]
     let tape = controls("r75w780s170")?
-    assert flight(27u32, 0u32, tape.view_of(), mut row) == API_OK
-    let plain = waymarks(row.view_of(), 3.0, 0u32, mut a)
-    let guided = waymarks(row.view_of(), 3.0, 1u32, mut b)
+    assert flight(27u32, 0u32, tape, mut row) == API_OK
+    let plain = waymarks(row, 3.0, 0u32, mut a)
+    let guided = waymarks(row, 3.0, 1u32, mut b)
     assert guided == plain && plain > 0u32
     for i in 0..plain.to_u64() { assert a[i] == b[i] }
 }

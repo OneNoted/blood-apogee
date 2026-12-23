@@ -24,10 +24,8 @@ fn puff(mut v: Batch, mut out: [f32], p: Point, width: f64, height: f64, turn: f
     }
 }
 
-@export
 pub fn cloud_words() -> u32 { 85000u32 }
 
-@export
 pub fn clouds(seed: u32, mut out: [f32]) -> u32 {
     if seed > 65535u32 || out.len() < cloud_words().to_u64() { return 0u32 }
     let v = Batch { material: MIST }

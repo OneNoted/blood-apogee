@@ -26,7 +26,6 @@ pub fn flight_view(a: Reach, m: Post, mode: u64, aspect: f64, swing: f64,
     view
 }
 
-@export
 pub fn pilot_rig(row: [f64], mode: u32, aspect: f64, swing: f64, tilt: f64, zoom: f64,
                  inset: f64, mut out: [f32]) -> u32 {
     if !inset.is_finite() || inset < 0.0 || inset > 0.5 { return BAD_RANGE }

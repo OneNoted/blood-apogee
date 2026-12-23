@@ -6,7 +6,7 @@ fn tail_fin(mut v: Batch, mut out: [f32], side: f64) {
     let b = xyz(x, 2.10, 4.66)
     let c = xyz(x, 3.82, 4.94)
     let d = xyz(x, 3.82, 4.34)
-    for face in [-0.08, 0.08] {
+    for face in [-0.08f64, 0.08] {
         let offset = xyz(face, 0.0, 0.0)
         let p = plus(a, offset)
         let q = plus(b, offset)
@@ -51,10 +51,8 @@ fn fittings(mut v: Batch, mut out: [f32], light: bool) {
     v.material = ENAMEL
 }
 
-@export
 pub fn courier_words() -> u32 { 72000u32 }
 
-@export
 pub fn courier(row: [f64], time: f64, mut out: [f32]) -> u32 {
     if !valid_frame(row) || out.len() < courier_words().to_u64() || !time.is_finite() || time.abs() > 10000000.0 { return 0u32 }
     let m = read_frame(row)
@@ -62,7 +60,7 @@ pub fn courier(row: [f64], time: f64, mut out: [f32]) -> u32 {
     let rate = if m.craft.state == DOCKED { 4.0 } else { 21.0 }
     let angle = if running { time * rate } else { 0.0 }
     let v = Batch {}
-    for side in [-1.0, 1.0] {
+    for side in [-1.0f64, 1.0] {
         half_shell(mut v, mut out, side)
         postmark(mut v, mut out, side)
         landing_gear(mut v, mut out, side)

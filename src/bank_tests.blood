@@ -9,7 +9,7 @@ test "the bank renders from any sample with exactly the same phase and no new no
         assert n == 48000u32 || n == 18000u32 || n == 36000u32
         assert voice_pcm(id.to_u32(), 203u32, mut whole) == API_OK
         assert voice_pcm(id.to_u32(), 300u32, mut part) == API_OK
-        let peak = 0.0
+        let peak: f64 = 0.0
         for i in 0..75 {
             assert whole[i + 97] == part[i]
             peak = peak.max(part[i].to_f64().abs())
@@ -49,11 +49,11 @@ test "mono wave containers describe the full signed sixteen bit payload" {
     let header = [0u8; 44]
     wave_header(48000, mut header)
     assert header[0] == 'R' && header[8] == 'W' && header[36] == 'd'
-    assert pair(header.view_of(), 4) + pair(header.view_of(), 6) * 65536 == 96036
-    assert pair(header.view_of(), 20) == 1 && pair(header.view_of(), 22) == 1
-    assert pair(header.view_of(), 24) == 24000 && pair(header.view_of(), 28) == 48000
-    assert pair(header.view_of(), 32) == 2 && pair(header.view_of(), 34) == 16
-    assert pair(header.view_of(), 40) + pair(header.view_of(), 42) * 65536 == 96000
+    assert pair(header, 4) + pair(header, 6) * 65536 == 96036
+    assert pair(header, 20) == 1 && pair(header, 22) == 1
+    assert pair(header, 24) == 24000 && pair(header, 28) == 48000
+    assert pair(header, 32) == 2 && pair(header, 34) == 16
+    assert pair(header, 40) + pair(header, 42) * 65536 == 96000
     assert signed_sample(1.0) == 32767 && signed_sample(-1.0) == 32769
     assert signed_sample(0.0) == 0 && signed_sample(-1.0 / 32767.0) == 65535
 }

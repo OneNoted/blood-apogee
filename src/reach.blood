@@ -6,7 +6,8 @@ const EDGE: f64 = 2400.0
 const GRID: f64 = 40.0
 const CELLS: u64 = 120
 
-pub copy struct Reach {
+@derive(Copy)
+pub struct Reach {
     seed: u64,
     pads: [Point; 6],
 }
@@ -36,7 +37,7 @@ pub fn in_bounds(x: f64, z: f64) -> bool { x.abs() <= EDGE && z.abs() <= EDGE }
 
 pub fn closest_pad(a: Reach, x: f64, z: f64) -> u64 {
     let best = 0u64
-    let range = 1.0e12
+    let range: f64 = 1.0e12
     for i in 0..PAD_COUNT {
         let d = square(x - a.pads[i].x) + square(z - a.pads[i].z)
         if d < range { best = i; range = d }
