@@ -37,6 +37,7 @@ priv fn obey(mut cockpit: Cockpit, line: str) -> str needs { std.sys.Fs } fails 
         "weather" => return briefing_text(brief(cockpit.flight, number(rest, 0)?)?),
         "check" => return forecast_text(cockpit.flight, chord(rest)?)?,
         "save" => {
+            if rest.is_empty() { fail .Plain("give the flight log a file name") }
             write_new(rest, cockpit.recording().encode())?
             return "Saved $rest"
         },

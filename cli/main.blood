@@ -102,7 +102,8 @@ priv fn answer(command: Command) -> str needs { std.sys.Fs, std.sys.Stdio } fail
             let chart = Chart.survey(chart)
             let p = chart.pad(pad).raised(height.value)
             if p.y > CEILING { fail .Plain("that is above the ceiling of ${rounded(CEILING)} metres") }
-            let wind = chart.wind(sky, std.num.min(seconds, MAX_TICKS / HZ) * HZ, p)
+            if seconds > MAX_TICKS / HZ { fail .Plain("the forecast ends after ${MAX_TICKS / HZ} seconds") }
+            let wind = chart.wind(sky, seconds * HZ, p)
             if json { std.json.encode(wind) } else { wind_text(wind, sky, pad, seconds, height.value) }
         },
         .Mesh(chart) => wavefront(Chart.survey(chart)),

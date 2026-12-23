@@ -58,7 +58,8 @@ test "sliding, dropping, missing the circle and leaving the chart all end a flig
     let chart = Chart.survey(27)
     let quay = chart.pad(.SparQuay)
     let ends: Vec<(Vec3, Vec3, Loss)> = [
-        (quay.raised(0.02), vec3(27.0, -2.0, 0.0), .HardLanding), (quay.raised(0.02), vec3(0.0, -26.0, 0.0), .HardLanding),
+        (quay.raised(0.02), vec3(27.0, -2.0, 0.0), .HardLanding),
+        (quay.raised(0.02), vec3(0.0, -26.0, 0.0), .HardLanding),
         (quay.add(vec3(PAD_RADIUS + 0.5, 0.01, 0.0)), vec3(0.0, -1.0, 0.0), .Terrain),
         (vec3(0.0, LAKE + 0.01, 0.0), vec3(0.0, -1.0, 0.0), .Water),
         (vec3(EDGE - 0.1, 980.0, 0.0), vec3(40.0, 0.0, -12.0), .OffChart),

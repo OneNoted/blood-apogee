@@ -55,7 +55,8 @@ test "a centred ferry earns gold and the quicker one silver" {
     let quick = flown(27, .FirstFerry, FERRY)?
     assert quick.stamps.points() == 225 && quick.stamps.hits() == 3 && quick.stamps.badge(quick.ending) == .Silver
     let missed = flown(27, .FirstFerry, "r140w780s170f470")?
-    assert missed.ending == .Some(.Delivered) && missed.stamps.hits() == 0 && missed.stamps.badge(missed.ending) == .Unranked
+    assert missed.ending == .Some(.Delivered) && missed.stamps.hits() == 0
+    assert missed.stamps.badge(missed.ending) == .Unranked
     let bronze = flown(27, .FirstFerry, "r35w780s170f320")?
     assert bronze.stamps.badge(bronze.ending) == .Bronze
     let partial = flown(27, .FirstFerry, "r75w605")?

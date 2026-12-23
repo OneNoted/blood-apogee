@@ -13,7 +13,8 @@ priv fn sealed(move data: Vec<u8>) -> Vec<u8> {
 test "a log keeps chart, job and every tick, one run per chord" {
     let log = recorded(27, .FirstFerry, "r20r30w780s170f232")?
     let data = log.encode()
-    assert data.len() == HEADER + 4 * RUN && data.view_of()[..8] == b"APG1\x1b\x00\x00\x00" && Recording.decode(data)? == log
+    assert data.len() == HEADER + 4 * RUN && data.view_of()[..8] == b"APG1\x1b\x00\x00\x00"
+    assert Recording.decode(data)? == log
     let empty = recorded(65535, .BellCircuit, "")?
     assert empty.encode().len() == HEADER && Recording.decode(empty.encode())? == empty
 }
@@ -28,7 +29,12 @@ test "a changed byte, a cut file and a wrong structure are refused" {
     assert (try Recording.decode(data.view_of()[..17])) is .Err(.Damaged)
     assert (try Recording.decode(b"RIFF")) is .Err(.NotALog) && (try Recording.decode([])) is .Err(.NotALog)
     let changes: Vec<(u64, u8, LogError)> = [
-        (6, 7, .Damaged), (7, 1, .Damaged), (9, 200, .TooLong), (12, 48, .BadControls), (13, 0, .Damaged), (15, 1, .Damaged),
+        (6, 7, .Damaged),
+        (7, 1, .Damaged),
+        (9, 200, .TooLong),
+        (12, 48, .BadControls),
+        (13, 0, .Damaged),
+        (15, 1, .Damaged),
     ]
     for (at, value, error) in changes {
         let copy = data.clone()

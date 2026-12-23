@@ -22,7 +22,8 @@ test "flights print a debrief, a table or JSON" {
         assert output(["stamps", "first-ferry", "r75w780s170f320"])?.contains("3/3 collected   300 points   Gold")
         assert output(["stamps", "first-ferry"])?.contains("Ring 1   East 0   North -1200   Elevation 154 m   Radius 22 m")
         let csv = output(["fly", "r2.3", "--csv"])?.lines()
-        assert csv.len() == 7 && csv[0].starts_with("tick,keys,status,x,y,z") && csv[2].starts_with("1,r,flying,0.0,120.0005")
+        assert csv.len() == 7 && csv[0].starts_with("tick,keys,status,x,y,z")
+        assert csv[2].starts_with("1,r,flying,0.0,120.0005")
         assert output(["fly", "r130.250", "--sky", "crosswind"])?.starts_with("Crosswind\nAirborne")
     }
 }
@@ -41,14 +42,16 @@ test "races, calls and forecasts read as text" {
 
 test "charts can be drawn, measured and exported" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
-        assert output(["map"])?.lines().len() == 33 && output(["jobs"])?.contains("6  Last light    last-light    267 s limit")
+        assert output(["map"])?.lines().len() == 33
+        assert output(["jobs"])?.contains("6  Last light    last-light    267 s limit")
         assert output(["pads", "--json"])?.contains("{\"pad\":\"LarkIsland\",\"position\":{\"x\":0.0,\"y\":120.0,\"z\":480.0}")
         assert output(["profile", "3", "4"])?.contains("1375 m on bearing 82 degrees\nHighest sample 433 m")
         assert output(["clearance", "ash-crane", "old-chime", "5"])?.contains("Add 6 m to clear the crossing.")
         assert output(["route", "rookstead", "old-chime"])?.contains("margin 42 m")
         assert output(["wind", "squall", "old-chime", "120", "90"])?.contains("+120 s   90 m over field")
         let mesh = output(["mesh"])?
-        assert mesh.contains("\ng lake\nv -2400 24 -2400\n") && mesh.contains("f 14642 14644 14645\nf 14642 14645 14643\n")
+        assert mesh.contains("\ng lake\nv -2400 24 -2400\n")
+        assert mesh.contains("f 14642 14644 14645\nf 14642 14645 14643\n")
     }
 }
 
@@ -70,12 +73,17 @@ test "a flight log is written once, read back and flown on" {
 test "mistakes on the command line are explained" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         let mistakes: Vec<(Vec<str>, str)> = [
-            (["post", "first-ferry", "r5 q2"], "2 error: invalid value 'r5 q2' for '<SCRIPT>': unknown or conflicting control at character 4"),
-            (["post", "ninth", "r5"], "2 error: invalid value 'ninth'"), (["map", "--chart", "70000"], "2 error: invalid value '70000'"),
-            (["route", "1", "1"], "1 error: choose two different pads"), (["wind", "squall", "4", "9", "1099"], "1 error: that is above"),
-            (["clearance", "0", "1", "-5"], "2 error: "), (["briefing", "0", "--delay", "70"], "1 error: departure would miss"),
-            (["race", "0", FERRY, "r50"], "1 error: the rival did not deliver everything"), (["frob"], "2 error: "),
+            (["fly", "r5 q2"], "2 error: invalid value 'r5 q2' for '<SCRIPT>': unknown or conflicting control at character 4"),
+            (["post", "ninth", "r5"], "2 error: invalid value 'ninth'"),
+            (["map", "--chart", "70000"], "2 error: invalid value '70000'"),
+            (["route", "1", "1"], "1 error: choose two different pads"),
+            (["wind", "squall", "4", "9", "1099"], "1 error: that is above the ceiling"),
+            (["wind", "squall", "4", "361", "9"], "1 error: the forecast ends after 360 seconds"),
+            (["clearance", "0", "1", "-5"], "2 error: "),
+            (["briefing", "0", "--delay", "70"], "1 error: departure would miss the deadline"),
+            (["race", "0", FERRY, "r50"], "1 error: the rival did not deliver everything"),
             (["forecast", "0", ".3500", "w"], "1 error: this flight has ended"),
+            (["frob"], "2 error: "),
         ]
         for (args, message) in mistakes { assert output(args)?.starts_with(message) }
     }
@@ -83,14 +91,20 @@ test "mistakes on the command line are explained" {
 
 test "the prompt flies, rewinds, saves and survives nonsense" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
-        std.sys.Stdio.Capture.feed_text("r50\nw780\ncheck s\nzz9\nundo\nw780s170f260\nsave ferry.apg\nback 1\nretry\nauto\ntape\nquit\n")
+        std.sys.Stdio.Capture.feed_text(
+            "r50\nw780\ncheck s\nzz9\nsave\nundo\nw780s170f260\nsave ferry.apg\nback 1\nretry\nauto\ntape\nquit\n",
+        )
         let session = output(["cockpit"])?
         assert session.contains("Refused: unknown or conflicting control at character 1")
-        assert session.contains("Score 526 points") && session.contains("Saved ferry.apg") && session.contains("Score 523 points")
-        assert session.ends_with("flight> Cockpit closed.\n") && Recording.decode(std.sys.Fs.read("ferry.apg")?)?.tape.len() == 1232
+        assert session.contains("Refused: give the flight log a file name")
+        assert session.contains("Score 526 points") && session.contains("Saved ferry.apg")
+        assert session.contains("Score 523 points")
+        assert session.ends_with("flight> Cockpit closed.\n")
+        assert Recording.decode(std.sys.Fs.read("ferry.apg")?)?.tape.len() == 1232
         std.sys.Stdio.Capture.feed_text("back 5000\nweather\nroute\nstamps\n")
         let resumed = output(["resume", "ferry.apg"])?
-        assert resumed.contains("Refused: this flight is only 1232 ticks long") && resumed.contains("Refused: all deliveries complete")
+        assert resumed.contains("Refused: this flight is only 1232 ticks long")
+        assert resumed.contains("Refused: all deliveries complete")
         assert resumed.contains("3/3 collected") && resumed.ends_with("Cockpit closed.\n")
     }
 }
