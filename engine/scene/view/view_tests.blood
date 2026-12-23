@@ -31,7 +31,7 @@ test "the map shows every pad with north on top" {
     let chart = flight.terrain.chart
     for aspect in [0.4f64, 1.7] {
         let lens = flight.camera(Look { view: .Map, aspect })
-        for pad in PADS {
+        for pad in every<Pad>() {
             let mark = lens.project(chart.pad(pad))
             assert mark.x > 0.0 && mark.x < 1.0 && mark.y > 0.0 && mark.y < 1.0 && mark.z > 0.0
         }

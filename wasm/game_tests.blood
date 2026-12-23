@@ -33,7 +33,7 @@ test "every model builds whole triangles and reuses one buffer" {
     game.take_off(27, .LastLight)
     game.fly(Controls { lift: .Rise }, 140)
     let _ = game.look(Look { aspect: 1.6 }, 2.8)
-    for model in MODELS {
+    for model in every<Model>() {
         let count = game.build(model, 2.8)
         assert count % 3 == 0 && (count > 0) == (model != .Ghost)
     }
@@ -41,7 +41,7 @@ test "every model builds whole triangles and reuses one buffer" {
 
 test "the rig names every part once and fills it" {
     let game = Game.new()
-    for view in VIEWS {
+    for view in every<View>() {
         let rig = game.look(Look { view, aspect: 1.6 }, 9.0)
         let end: u64 = 0
         for part in rig.parts {

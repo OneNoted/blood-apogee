@@ -6,7 +6,13 @@ priv const VERSION: str = "0.7.0"
 @cli.Command(
     name: "apogee",
     about: "Fly a mail courier through seeded mountains, from a script or at a prompt",
-    after_help: "A SCRIPT is a run of keys and ticks, 50 ticks to the second: r50w780 rises for one second and then flies\nahead for 15.6. The keys are w thrust, s brake or charge, x reverse, a and d turn, r rise, f sink and . hands\noff. Hold several at once with wr30.\n\nTry: apogee post first-ferry r50w780s170f260",
+    after_help: """
+        A SCRIPT is a run of keys and ticks, 50 ticks to the second: r50w780 rises for one second and then
+        flies ahead for 15.6. The keys are w thrust, s brake or charge, x reverse, a and d turn, r rise,
+        f sink and . hands off. Hold several at once with wr30.
+
+        Try: apogee post first-ferry r50w780s170f260
+        """,
 )
 priv enum Command {
     @cli.Command(help: "Fly at a prompt, with the clock stopped between two chords")
@@ -16,12 +22,7 @@ priv enum Command {
         @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
     }
     @cli.Command(help: "Fly a job from a script and print the debrief")
-    Post {
-        @cli.Command(positional: true, help: "The job to fly") job: Job
-        @cli.Command(positional: true, help: "Keys and ticks") script: Script
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
-        @cli.Command(help: "Print the flight as JSON") json: bool
-    }
+    Post { args: FlightArgs }
     @cli.Command(help: "Let the director fly a whole job")
     Director {
         @cli.Command(positional: true, help: "The job to fly") job: Job
@@ -38,12 +39,7 @@ priv enum Command {
         @cli.Command(help: "Print every tick as CSV") csv: bool
     }
     @cli.Command(help: "Score the sky stamps of a flight, or list the rings with an empty script")
-    Stamps {
-        @cli.Command(positional: true, help: "The job to fly") job: Job
-        @cli.Command(positional: true, default: "", help: "Keys and ticks") script: Script
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
-        @cli.Command(help: "Print rings and passes as JSON") json: bool
-    }
+    Stamps { args: FlightArgs }
     @cli.Command(help: "Compare two flights split by split: scripts, @FILE.apg or director")
     Race {
         @cli.Command(positional: true, help: "The job both flew") job: Job
@@ -53,28 +49,11 @@ priv enum Command {
         @cli.Command(help: "Print the splits as JSON") json: bool
     }
     @cli.Command(help: "List the radio calls of a flight")
-    Radio {
-        @cli.Command(positional: true, help: "The job to fly") job: Job
-        @cli.Command(positional: true, help: "Keys and ticks") script: Script
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
-        @cli.Command(help: "Print the calls and the final sound mix as JSON") json: bool
-    }
+    Radio { args: FlightArgs }
     @cli.Command(help: "Hold a chord for three seconds, or brake, and see where it ends")
-    Forecast {
-        @cli.Command(positional: true, help: "The job to fly") job: Job
-        @cli.Command(positional: true, help: "Keys and ticks so far") script: Script
-        @cli.Command(positional: true, help: "Keys to hold, such as w or sf") chord: Chord
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
-        @cli.Command(help: "Print both projections as JSON") json: bool
-    }
+    Forecast { args: HoldArgs }
     @cli.Command(help: "Read the landing display after a script")
-    Approach {
-        @cli.Command(positional: true, help: "The job to fly") job: Job
-        @cli.Command(positional: true, help: "Keys and ticks so far") script: Script
-        @cli.Command(positional: true, help: "Keys to hold, such as w or sf") chord: Chord
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
-        @cli.Command(help: "Print the display as JSON") json: bool
-    }
+    Approach { args: HoldArgs }
     @cli.Command(help: "Read the wind along the next leg")
     Briefing {
         @cli.Command(positional: true, help: "The job to fly") job: Job
@@ -152,3 +131,24 @@ priv enum Command {
         @cli.Command(positional: true, help: "The new file") file: str
     }
 }
+
+@derive(cli.Command)
+struct FlightArgs {
+    @cli.Command(positional: true, help: "The job to fly") job: Job
+    @cli.Command(positional: true, default: "", help: "Keys and ticks") script: Script
+    @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+    @cli.Command(help: "Print JSON") json: bool
+}
+
+@derive(cli.Command)
+struct HoldArgs {
+    @cli.Command(positional: true, help: "The job to fly") job: Job
+    @cli.Command(positional: true, help: "Keys and ticks so far") script: Script
+    @cli.Command(positional: true, help: "Keys to hold, such as w or sf") chord: Chord
+    @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+    @cli.Command(help: "Print JSON") json: bool
+}
+
+fn FlightArgs.flight(args: FlightArgs) -> Flight { Flight.replay(args.chart, args.job, args.script.tape) }
+
+fn HoldArgs.flight(args: HoldArgs) -> Flight { Flight.replay(args.chart, args.job, args.script.tape) }

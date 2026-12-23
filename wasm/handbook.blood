@@ -20,20 +20,8 @@ priv struct JobCard {
 }
 
 @derive(std.Json)
-priv struct LossCard {
-    id: Loss
-    name: str
-}
-
-@derive(std.Json)
-priv struct AdviceCard {
-    id: Advice
-    call: str
-}
-
-@derive(std.Json)
-priv struct EndingCard {
-    id: Ending
+priv struct Label<T> {
+    id: T
     name: str
 }
 
@@ -41,9 +29,9 @@ priv struct EndingCard {
 pub struct Handbook {
     jobs: Vec<JobCard>
     fields: Vec<FieldCard>
-    advice: Vec<AdviceCard>
-    endings: Vec<EndingCard>
-    losses: Vec<LossCard>
+    advice: Vec<Label<Advice>>
+    endings: Vec<Label<Ending>>
+    losses: Vec<Label<Loss>>
     badges: Vec<Badge>
     views: Vec<View>
     models: Vec<Model>
@@ -59,17 +47,20 @@ pub fn Handbook.new() -> Handbook {
     let game = Game.new()
     let rig = game.look(Look { aspect: 1.0 }, 0.0)
     Handbook {
-        jobs: [job_card(job) for job in JOBS],
+        jobs: [job_card(job) for job in every<Job>()],
         fields: [
-            FieldCard { id: pad, name: pad.name(), has_charger: pad.has_charger() } for pad in PADS
+            FieldCard { id: pad, name: pad.name(), has_charger: pad.has_charger() } for pad in every<Pad>()
         ],
-        advice: [AdviceCard { id: advice, call: advice.call() } for advice in ADVICE],
-        endings: [EndingCard { id: ending, name: ending.name() } for ending in ENDINGS],
-        losses: [LossCard { id: loss, name: loss.name() } for loss in LOSSES],
-        badges: [badge for badge in BADGES], views: [view for view in VIEWS], models: [model for model in MODELS],
-        materials: [material for material in MATERIALS], voices: [voice for voice in VOICES],
+        advice: labels(), endings: labels(), losses: labels(), badges: every(), views: every(), models: every(),
+        materials: every(), voices: every(),
         rig: std.mem.take(mut rig.parts), ticks_per_second: HZ, sample_rate: SAMPLE_RATE, max_file: MAX_FILE,
     }
+}
+
+priv fn labels<T: std.Name + std.BitFlags + std.arena.Ordinal + std.Copy>() -> Vec<Label<T>> {
+    let cards: Vec<Label<T>> = []
+    for id in move every<T>() { cards.push(Label { name: id.name(), id }) }
+    cards
 }
 
 priv fn job_card(job: Job) -> JobCard {

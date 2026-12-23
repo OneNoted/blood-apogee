@@ -49,6 +49,6 @@ test "random tapes survive a log" (seed: u64) {
         let controls = Controls.from_buttons(rng.below(128).to_u8())
         for _ in 0..1 + rng.below(80) { tape.push(controls) }
     }
-    let log = Recording { seed: rng.below(65536).to_u16(), job: JOBS[rng.below(7)], tape }
+    let log = Recording { seed: rng.below(65536).to_u16(), job: every<Job>()[rng.below(7)], tape }
     assert Recording.decode(log.encode())? == log && parse_script(write_script(log.tape))? == log.tape
 }

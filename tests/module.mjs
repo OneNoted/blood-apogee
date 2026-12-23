@@ -54,6 +54,7 @@ e.take_off(game, 27, 0)
 const before = report(game)
 for (const refused of [
     e.take_off(game, 65536, 0), e.take_off(game, 1, jobs.length), e.open_log(game, buffer, 9), e.challenge(game),
+    e.open_rival(game, buffer, 9), e.save_rival(game, buffer, size),
     e.look(game, 5, 1, 0, 0, 1, 0, 0, buffer, 64), e.look(game, 0, NaN, 0, 0, 1, 0, 0, buffer, 64),
     e.build(game, 99, 0), e.voice(20, buffer, 8), e.fly(12345n, 1, 0), e.report(0n, buffer, size),
 ]) assert.equal(refused, 0)

@@ -1,9 +1,7 @@
 namespace apogee
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Json)
 pub enum View { Chase, Nose, Orbit, Map, Flyby }
-
-pub const VIEWS: [View; 5] = [.Chase, .Nose, .Orbit, .Map, .Flyby]
 
 @derive(Copy)
 pub struct Look {

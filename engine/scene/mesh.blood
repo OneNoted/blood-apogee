@@ -1,11 +1,7 @@
 namespace apogee
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Json)
 pub enum Material { Ground, Water, Range, Enamel, Lamp, Glass, Cloud, Sock, Snow, Rain, Rim, Burst }
-
-pub const MATERIALS: [Material; 12] = [
-    .Ground, .Water, .Range, .Enamel, .Lamp, .Glass, .Cloud, .Sock, .Snow, .Rain, .Rim, .Burst,
-]
 
 @repr(C)
 @derive(Copy, Eq)

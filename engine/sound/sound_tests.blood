@@ -1,7 +1,7 @@
 namespace apogee
 
 test "loops join at their ends and calls begin and end in silence" {
-    for voice in VOICES {
+    for voice in every<Voice>() {
         let last = voice.samples() - 1
         if voice.is_loop() {
             assert voice.samples() == 48_000 && voice.sample(765) == voice.sample(48_765)
@@ -13,7 +13,7 @@ test "loops join at their ends and calls begin and end in silence" {
 }
 
 test "every voice is audible, clean and centred" {
-    for voice in VOICES {
+    for voice in every<Voice>() {
         let sum: f64 = 0.0
         let energy: f64 = 0.0
         let peak: f64 = 0.0

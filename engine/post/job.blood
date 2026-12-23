@@ -1,26 +1,15 @@
 namespace apogee
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json, cli.Value)
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json, cli.Value)
 pub enum Job {
-    @cli.Value(alias: "0")
-    FirstFerry
-    @cli.Value(alias: "1")
-    SignedAndSealed
-    @cli.Value(alias: "2")
-    WinterLens
-    @cli.Value(alias: "3")
-    BellCircuit
-    @cli.Value(alias: "4")
-    PaperKites
-    @cli.Value(alias: "5")
-    FrostLine
-    @cli.Value(alias: "6")
-    LastLight
+    @cli.Value(alias: "0") @std.Name(text: "First ferry") FirstFerry
+    @cli.Value(alias: "1") @std.Name(text: "Signed and sealed") SignedAndSealed
+    @cli.Value(alias: "2") @std.Name(text: "The winter lens") WinterLens
+    @cli.Value(alias: "3") @std.Name(text: "The bell circuit") BellCircuit
+    @cli.Value(alias: "4") @std.Name(text: "Paper kites") PaperKites
+    @cli.Value(alias: "5") @std.Name(text: "Frost line") FrostLine
+    @cli.Value(alias: "6") @std.Name(text: "Last light") LastLight
 }
-
-pub const JOBS: [Job; 7] = [
-    .FirstFerry, .SignedAndSealed, .WinterLens, .BellCircuit, .PaperKites, .FrostLine, .LastLight,
-]
 
 @derive(Copy, Eq, std.Json)
 pub struct Leg {
@@ -60,18 +49,6 @@ priv fn leg(to: Pad, load: f64) -> Leg { Leg { to, load } }
 
 priv fn terms(sky: Sky, limit: u64, par: u64, move legs: Vec<Leg>) -> Contract {
     Contract { sky, limit: limit * HZ, par: par * HZ, legs }
-}
-
-pub fn Job.name(job: Job) -> str {
-    match job {
-        .FirstFerry => "First ferry",
-        .SignedAndSealed => "Signed and sealed",
-        .WinterLens => "The winter lens",
-        .BellCircuit => "The bell circuit",
-        .PaperKites => "Paper kites",
-        .FrostLine => "Frost line",
-        .LastLight => "Last light",
-    }
 }
 
 pub fn Job.grade(job: Job) -> str {

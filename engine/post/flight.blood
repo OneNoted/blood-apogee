@@ -2,18 +2,12 @@ namespace apogee
 
 pub const CHARGE_RATE: f64 = 5.0
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json)
-pub enum Ending { Delivered, Wrecked, Late, Stranded }
-
-pub const ENDINGS: [Ending; 4] = [.Delivered, .Wrecked, .Late, .Stranded]
-
-pub fn Ending.name(ending: Ending) -> str {
-    match ending {
-        .Delivered => "Delivered",
-        .Wrecked => "Flight lost",
-        .Late => "Deadline missed",
-        .Stranded => "Stranded",
-    }
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json)
+pub enum Ending {
+    @std.Name(text: "Delivered") Delivered
+    @std.Name(text: "Flight lost") Wrecked
+    @std.Name(text: "Deadline missed") Late
+    @std.Name(text: "Stranded") Stranded
 }
 
 @derive(Copy, Eq, std.Json)

@@ -7,6 +7,13 @@ priv fn with_game(id: u64, f: (mut Game) -> u32) -> u32 {
     answer
 }
 
+priv fn order(id: u64, f: (mut Game) -> ()) -> u32 {
+    with_game(id) { mut game =>
+        f(mut game)
+        1
+    }
+}
+
 priv fn write_json<T: std.Json>(value: T, mut out: [u8]) -> u32 {
     let length: u64 = 0
     value.to_json(mut out, mut length)
@@ -28,53 +35,28 @@ pub fn handbook(mut out: [u8]) -> u32 { write_json(Handbook.new(), mut out) }
 pub fn report(id: u64, mut out: [u8]) -> u32 { with_game(id) { mut game => write_json(game.report(), mut out) } }
 
 @export("take_off")
-pub fn take_off(id: u64, chart: u32, job: u32) -> u32 {
-    if chart > 65535 || job.to_u64() >= JOBS.len() { return 0 }
-    with_game(id) { mut game =>
-        game.take_off(chart.to_u16(), JOBS[job])
-        1
-    }
+pub fn take_off(id: u64, chart: u32, job_number: u32) -> u32 {
+    let .Some(job) = numbered<Job>(job_number.to_u64()) else { return 0 }
+    if chart > 65535 { return 0 }
+    order(id) { mut game => game.take_off(chart.to_u16(), job) }
 }
 
 @export("restart")
-pub fn restart(id: u64) -> u32 {
-    with_game(id) { mut game =>
-        game.restart()
-        1
-    }
-}
+pub fn restart(id: u64) -> u32 { order(id) { mut game => game.restart() } }
 
 @export("fly")
 pub fn fly(id: u64, ticks: u32, buttons: u32) -> u32 {
-    with_game(id) { mut game =>
-        game.fly(Controls.from_buttons(buttons.to_u8()), ticks.to_u64())
-        1
-    }
+    order(id) { mut game => game.fly(Controls.from_buttons(buttons.to_u8()), ticks.to_u64()) }
 }
 
 @export("replay")
-pub fn replay(id: u64, ticks: u32) -> u32 {
-    with_game(id) { mut game =>
-        game.replay(ticks.to_u64())
-        1
-    }
-}
+pub fn replay(id: u64, ticks: u32) -> u32 { order(id) { mut game => game.replay(ticks.to_u64()) } }
 
 @export("seek")
-pub fn seek(id: u64, tick: u32) -> u32 {
-    with_game(id) { mut game =>
-        game.seek(tick.to_u64())
-        1
-    }
-}
+pub fn seek(id: u64, tick: u32) -> u32 { order(id) { mut game => game.seek(tick.to_u64()) } }
 
 @export("take_over")
-pub fn take_over(id: u64) -> u32 {
-    with_game(id) { mut game =>
-        game.cockpit.take_over()
-        1
-    }
-}
+pub fn take_over(id: u64) -> u32 { order(id) { mut game => game.cockpit.take_over() } }
 
 @export("guide")
 pub fn guide(id: u64, legs: u32) -> u32 { with_game(id) { mut game => yes(game.cockpit.guide(legs.to_u64())) } }
@@ -102,27 +84,30 @@ pub fn open_rival(id: u64, log: [u8]) -> u32 {
 @export("save_rival")
 pub fn save_rival(id: u64, mut out: [u8]) -> u32 {
     with_game(id) { mut game =>
-        if game.cockpit.rival_recording() is .Some(log) { std.slice.copy_bytes(mut out, log.encode()).to_u32() } else { 0 }
+        let .Some(log) = game.cockpit.rival_recording() else { return 0 }
+        std.slice.copy_bytes(mut out, log.encode()).to_u32()
     }
 }
 
 @export("look")
 pub fn look(
-    id: u64, view: u32, aspect: f64, yaw: f64, tilt: f64, zoom: f64, inset: f64, seconds: f64, mut out: [f32],
+    id: u64, view_number: u32, aspect: f64, yaw: f64, tilt: f64, zoom: f64, inset: f64, seconds: f64, mut out: [f32],
 ) -> u32 {
-    let is_valid = view.to_u64() < VIEWS.len() && aspect >= 0.2 && aspect <= 6.0 && zoom >= 0.5 && zoom <= 2.0
+    let .Some(view) = numbered<View>(view_number.to_u64()) else { return 0 }
+    let is_valid = aspect >= 0.2 && aspect <= 6.0 && zoom >= 0.5 && zoom <= 2.0
         && inset >= 0.0 && inset <= 0.5 && yaw.is_finite() && tilt.is_finite() && seconds.is_finite()
     if !is_valid { return 0 }
     with_game(id) { mut game =>
-        let rig = game.look(Look { view: VIEWS[view], aspect, yaw, tilt, zoom, inset }, seconds)
+        let rig = game.look(Look { view, aspect, yaw, tilt, zoom, inset }, seconds)
         std.slice.copy_from(mut out, rig.values).to_u32()
     }
 }
 
 @export("build")
-pub fn build(id: u64, model: u32, seconds: f64) -> u32 {
-    if model.to_u64() >= MODELS.len() || !seconds.is_finite() { return 0 }
-    with_game(id) { mut game => game.build(MODELS[model], seconds).to_u32() }
+pub fn build(id: u64, model_number: u32, seconds: f64) -> u32 {
+    let .Some(model) = numbered<Model>(model_number.to_u64()) else { return 0 }
+    if !seconds.is_finite() { return 0 }
+    with_game(id) { mut game => game.build(model, seconds).to_u32() }
 }
 
 @export("vertices")
@@ -131,12 +116,7 @@ pub fn vertices(id: u64, mut out: [Vertex]) -> u32 {
 }
 
 @export("tune")
-pub fn tune(id: u64) -> u32 {
-    with_game(id) { mut game =>
-        game.radio.tune(game.cockpit.flight, game.approach)
-        1
-    }
-}
+pub fn tune(id: u64) -> u32 { order(id) { mut game => game.radio.tune(game.cockpit.flight, game.approach) } }
 
 @export("listen")
 pub fn listen(id: u64, is_fast: u32, mut out: [f64]) -> u32 {
@@ -152,8 +132,7 @@ pub fn listen(id: u64, is_fast: u32, mut out: [f64]) -> u32 {
 
 @export("voice")
 pub fn voice(number: u32, mut out: [f32]) -> u32 {
-    if number.to_u64() >= VOICES.len() { return 0 }
-    let voice = VOICES[number]
+    let .Some(voice) = numbered<Voice>(number.to_u64()) else { return 0 }
     let count = voice.samples()
     for i in 0..std.num.min(out.len(), count) { out[i] = voice.sample(i).to_f32() }
     count.to_u32()

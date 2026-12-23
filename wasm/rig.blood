@@ -42,14 +42,17 @@ pub fn Game.look(mut game: Game, look: Look, seconds: f64) -> Rig {
     rig.part("weather", [wind.haze, wind.snow, wind.rain, wind.dusk])
     rig.part("socks", flight.windsocks())
     let pads: Vec<f64> = []
-    for pad in PADS {
+    for pad in every<Pad>() {
         let p = lens.project(flight.terrain.chart.pad(pad))
         pads.append_copy([p.x, p.y, p.z])
     }
     rig.part("pads", pads)
     rig.point("courier", lens.project(craft.position.raised(2.0)))
     rig.point("beacon", lens.project(flight.target().raised(54.0)))
-    if game.cockpit.rival is .Some(rival) { rig.ghost(flight, rival.ghost, lens) } else { rig.ghost(flight, flight, lens) }
+    match game.cockpit.rival {
+        .Some(rival) => rig.ghost(flight, rival.ghost, lens),
+        .None => rig.ghost(flight, flight, lens),
+    }
     rig
 }
 

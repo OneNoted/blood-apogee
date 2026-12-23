@@ -7,13 +7,14 @@ priv fn craft_text(chart: Chart, craft: Craft) -> str {
     let clearance = p.y - chart.ground(p.x, p.z).height()
     let out = "${status_text(craft)}   /   chart ${chart.seed}   /   tick ${craft.ticks} at $HZ Hz"
     out.push("\nEast ${rounded(p.x)} m   North ${rounded(-p.z)} m   Altitude ${rounded(p.y)} m   ")
-    out.push("Clearance ${rounded(clearance)} m\nHeading ${compass(craft.heading)}   Speed ${rounded(craft.speed())} m/s   ")
-    out.push("Climb ${rounded(craft.velocity.y)} m/s\nTrack ${rounded(craft.metres)} m   ")
-    out.push("Battery ${rounded(100.0 * craft.charge / FULL_CHARGE)}%")
+    out.push("Clearance ${rounded(clearance)} m\nHeading ${compass(craft.heading)}   ")
+    out.push("Speed ${rounded(craft.speed())} m/s   Climb ${rounded(craft.velocity.y)} m/s\n")
+    out.push("Track ${rounded(craft.metres)} m   Battery ${rounded(100.0 * craft.charge / FULL_CHARGE)}%")
     if craft.status == .Flying {
         let pad = chart.nearest_pad(p.x, p.z)
         let field = chart.pad(pad)
-        out.push("\nNearest ${pad.name()}   ${rounded(p.ground_distance(field))} m   Bearing ${compass(p.course_to(field))}")
+        out.push("\nNearest ${pad.name()}   ${rounded(p.ground_distance(field))} m   ")
+        out.push("Bearing ${compass(p.course_to(field))}")
     }
     out
 }
@@ -133,7 +134,7 @@ pub fn RadioLog.of(chart: u16, job: Job, tape: [Controls]) -> RadioLog {
         let since = flight.clock
         flight.tick(controls)
         if flight.radio_call(since) is .Some(voice) {
-            calls.push(RadioCall { tick: flight.clock, voice, caption: voice.caption() })
+            calls.push(RadioCall { tick: flight.clock, voice, caption: voice.name() })
         }
     }
     RadioLog { ending: flight.ending, calls, mix: [channel for channel in flight.sound(held)] }
@@ -151,7 +152,7 @@ priv fn forecast_text(flight: Flight, held: Controls) -> str fails { Refusal } {
     if !flight.is_active() { fail .Plain("this flight has ended") }
     let ahead = flight.look_ahead(held)
     let p = ahead.hold.position
-    let out = ahead.advice.call()
+    let out = ahead.advice.name()
     if flight.contract.sky != .Clear { out.push("\n${breeze_text(flight)}") }
     out.push("\nHolding ${held.keys()} for ${ahead.hold.ticks} ticks reaches east ${rounded(p.x)}, ")
     out.push("north ${rounded(-p.z)}, elevation ${rounded(p.y)} m.")
@@ -163,7 +164,7 @@ priv fn forecast_text(flight: Flight, held: Controls) -> str fails { Refusal } {
 priv fn approach_text(flight: Flight, approach: Approach) -> str {
     let .Some(leg) = flight.leg() else { return debrief(flight) }
     if !flight.is_active() { return debrief(flight) }
-    let out = if approach.has_no_power { "Power lost" } else { approach.advice.call() }
+    let out = if approach.has_no_power { "Power lost" } else { approach.advice.name() }
     out.push("\nFrom ${leg.to.name()}   right ${rounded(approach.craft.right * PAD_RADIUS)} m   ")
     out.push("forward ${rounded(-approach.craft.back * PAD_RADIUS)} m")
     let verdict = if approach.can_stop_inside { "inside circle" } else { "outside or unsafe" }

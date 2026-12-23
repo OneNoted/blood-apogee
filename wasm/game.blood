@@ -85,12 +85,8 @@ pub fn Game.restart(mut game: Game) {
     game.settle()
 }
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Json)
 pub enum Model { Landscape, Towns, Forest, Clouds, Courier, Ghost, Beacon, Chevrons, Rings, Weather }
-
-pub const MODELS: [Model; 10] = [
-    .Landscape, .Towns, .Forest, .Clouds, .Courier, .Ghost, .Beacon, .Chevrons, .Rings, .Weather,
-]
 
 pub fn Game.build(mut game: Game, model: Model, seconds: f64) -> u64 {
     let flight = game.cockpit.flight

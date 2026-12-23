@@ -1,24 +1,11 @@
 namespace apogee
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json, cli.Value)
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json, cli.Value)
 pub enum Sky {
-    @cli.Value(alias: "0")
-    Clear
-    @cli.Value(alias: "1")
-    Crosswind
-    @cli.Value(alias: "2")
-    Flurries
-    @cli.Value(alias: "3")
-    Squall
-}
-
-pub fn Sky.name(sky: Sky) -> str {
-    match sky {
-        .Clear => "Clear",
-        .Crosswind => "Crosswind",
-        .Flurries => "Snow flurries",
-        .Squall => "Evening squall",
-    }
+    @cli.Value(alias: "0") @std.Name(text: "Clear") Clear
+    @cli.Value(alias: "1") @std.Name(text: "Crosswind") Crosswind
+    @cli.Value(alias: "2") @std.Name(text: "Snow flurries") Flurries
+    @cli.Value(alias: "3") @std.Name(text: "Evening squall") Squall
 }
 
 @derive(std.Json)

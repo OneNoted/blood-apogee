@@ -2,17 +2,13 @@ namespace apogee
 
 pub const CHECKS_PER_LEG: u64 = RINGS_PER_LEG + 1
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json)
-pub enum Standing { Racing, Won, Lost, Tied, DidNotFinish }
-
-pub fn Standing.name(standing: Standing) -> str {
-    match standing {
-        .Racing => "In flight",
-        .Won => "Won",
-        .Lost => "Lost",
-        .Tied => "Tie",
-        .DidNotFinish => "Did not finish",
-    }
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json)
+pub enum Standing {
+    @std.Name(text: "In flight") Racing
+    @std.Name(text: "Won") Won
+    @std.Name(text: "Lost") Lost
+    @std.Name(text: "Tie") Tied
+    @std.Name(text: "Did not finish") DidNotFinish
 }
 
 @derive(Copy, Eq, std.Json)

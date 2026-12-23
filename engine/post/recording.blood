@@ -51,9 +51,7 @@ pub fn Recording.decode(data: [u8]) -> Recording fails { LogError } {
     if data.len() < HEADER || !data.starts_with(MAGIC) { fail .NotALog }
     if data.len() > MAX_FILE || (data.len() - HEADER) % RUN != 0 || data[7] != 0 { fail .Damaged }
     if std.bytes.load_u16_le(data, CHECKSUM_AT) != checksum(data) { fail .Damaged }
-    let index = data[6].to_u64()
-    if index >= JOBS.len() { fail .Damaged }
-    let job = JOBS[index]
+    let job = numbered<Job>(data[6].to_u64()) ?? fail .Damaged
     let ticks = std.bytes.load_u16_le(data, 8).to_u64()
     if ticks > job.contract().limit { fail .TooLong }
     let tape: Vec<Controls> = Vec.with_capacity(ticks)

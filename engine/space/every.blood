@@ -1,0 +1,9 @@
+namespace apogee
+
+pub fn every<T: std.BitFlags + std.arena.Ordinal>() -> Vec<T> {
+    [std.arena.Ordinal.of(i) for i in 0..std.Flags.all<T>().count()]
+}
+
+pub fn numbered<T: std.BitFlags + std.arena.Ordinal>(number: u64) -> Option<T> {
+    if number < std.Flags.all<T>().count() { .Some(std.arena.Ordinal.of(number)) } else { .None }
+}

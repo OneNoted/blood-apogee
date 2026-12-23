@@ -9,18 +9,12 @@ pub const MAX_SINK: f64 = 4.5
 pub const MAX_BANK: f64 = 0.42
 pub const MAX_SLIDE: f64 = 10.0
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json)
-pub enum Loss { Terrain, HardLanding, Water, OffChart }
-
-pub const LOSSES: [Loss; 4] = [.Terrain, .HardLanding, .Water, .OffChart]
-
-pub fn Loss.name(loss: Loss) -> str {
-    match loss {
-        .Terrain => "Terrain strike",
-        .HardLanding => "Hard landing",
-        .Water => "In the lake",
-        .OffChart => "Outside the chart",
-    }
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json)
+pub enum Loss {
+    @std.Name(text: "Terrain strike") Terrain
+    @std.Name(text: "Hard landing") HardLanding
+    @std.Name(text: "In the lake") Water
+    @std.Name(text: "Outside the chart") OffChart
 }
 
 @derive(Copy, Eq, std.Json)
@@ -35,6 +29,8 @@ pub struct Touchdown {
     pub speed: f64
     pub sink: f64
 }
+
+pub fn Touchdown.is_rough(landing: Touchdown) -> bool { landing.speed > MAX_SLIDE || landing.sink > MAX_SINK }
 
 @derive(std.Json)
 pub struct Craft {
@@ -114,7 +110,7 @@ priv fn Craft.touch_down(mut craft: Craft, chart: Chart, ground: Ground) {
     let pad = chart.nearest_pad(p.x, p.z)
     let loss: Option<Loss> = if ground.is_water() { .Some(.Water) }
         else if p.ground_distance(chart.pad(pad)) > PAD_RADIUS { .Some(.Terrain) }
-        else if landing.sink > MAX_SINK || landing.speed > MAX_SLIDE || craft.roll.abs() > MAX_BANK { .Some(.HardLanding) }
+        else if landing.is_rough() || craft.roll.abs() > MAX_BANK { .Some(.HardLanding) }
         else { .None }
     if loss is .Some(cause) {
         craft.status = .Lost(cause)

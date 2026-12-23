@@ -17,18 +17,12 @@ pub struct Pass {
     pub points: u64
 }
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json)
-pub enum Badge { Unranked, Bronze, Silver, Gold }
-
-pub const BADGES: [Badge; 4] = [.Unranked, .Bronze, .Silver, .Gold]
-
-pub fn Badge.name(badge: Badge) -> str {
-    match badge {
-        .Unranked => "Unranked",
-        .Bronze => "Bronze",
-        .Silver => "Silver",
-        .Gold => "Gold",
-    }
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json)
+pub enum Badge {
+    @std.Name(text: "Unranked") Unranked
+    @std.Name(text: "Bronze") Bronze
+    @std.Name(text: "Silver") Silver
+    @std.Name(text: "Gold") Gold
 }
 
 pub fn Ring.right(ring: Ring) -> Vec3 { vec3(-ring.ahead.z, 0.0, ring.ahead.x) }

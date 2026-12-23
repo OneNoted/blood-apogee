@@ -3,61 +3,31 @@ namespace apogee
 pub const SAMPLE_RATE: u64 = 24_000
 priv const LOOP: u64 = 2 * SAMPLE_RATE
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json, cli.Value)
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json, cli.Value)
 pub enum Voice {
-    Fan
-    Air
-    Wash
-    Shower
-    Charger
-    Airborne
-    Stamp
-    CentreStamp
-    MissedRing
-    HandedOver
-    Complete
-    GoldComplete
-    Crash
-    Splash
-    Abandoned
-    TenSeconds
-    Ready
-    BrakeNow
-    LinedUp
-    Danger
+    @std.Name(text: "Fan") Fan
+    @std.Name(text: "Airflow") Air
+    @std.Name(text: "Downwash") Wash
+    @std.Name(text: "Rain") Shower
+    @std.Name(text: "Charging hum") Charger
+    @std.Name(text: "Airborne") Airborne
+    @std.Name(text: "Ring stamped") Stamp
+    @std.Name(text: "Centre stamp") CentreStamp
+    @std.Name(text: "Ring missed") MissedRing
+    @std.Name(text: "Mail handed over") HandedOver
+    @std.Name(text: "Route complete") Complete
+    @std.Name(text: "Gold route") GoldComplete
+    @std.Name(text: "Forced landing") Crash
+    @std.Name(text: "Water strike") Splash
+    @std.Name(text: "Route abandoned") Abandoned
+    @std.Name(text: "Ten seconds left") TenSeconds
+    @std.Name(text: "Radio ready") Ready
+    @std.Name(text: "Brake for the pad") BrakeNow
+    @std.Name(text: "Lined up") LinedUp
+    @std.Name(text: "Check approach") Danger
 }
-
-pub const VOICES: [Voice; 20] = [
-    .Fan, .Air, .Wash, .Shower, .Charger, .Airborne, .Stamp, .CentreStamp, .MissedRing, .HandedOver,
-    .Complete, .GoldComplete, .Crash, .Splash, .Abandoned, .TenSeconds, .Ready, .BrakeNow, .LinedUp, .Danger,
-]
 
 pub fn Voice.is_loop(voice: Voice) -> bool { voice is .Fan | .Air | .Wash | .Shower | .Charger }
-
-pub fn Voice.caption(voice: Voice) -> str {
-    match voice {
-        .Fan => "Fan",
-        .Air => "Airflow",
-        .Wash => "Downwash",
-        .Shower => "Rain",
-        .Charger => "Charging hum",
-        .Airborne => "Airborne",
-        .Stamp => "Ring stamped",
-        .CentreStamp => "Centre stamp",
-        .MissedRing => "Ring missed",
-        .HandedOver => "Mail handed over",
-        .Complete => "Route complete",
-        .GoldComplete => "Gold route",
-        .Crash => "Forced landing",
-        .Splash => "Water strike",
-        .Abandoned => "Route abandoned",
-        .TenSeconds => "Ten seconds left",
-        .Ready => "Radio ready",
-        .BrakeNow => "Brake for the pad",
-        .LinedUp => "Lined up",
-        .Danger => "Check approach",
-    }
-}
 
 pub fn Voice.samples(voice: Voice) -> u64 {
     if voice.is_loop() { LOOP }

@@ -1,45 +1,21 @@
 namespace apogee
 
-@derive(Copy, Eq, std.arena.Ordinal, std.Json)
+@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json)
 pub enum Advice {
-    Cruise
-    Launch
-    Charge
-    TurnLeft
-    TurnRight
-    Brake
-    Descend
-    HardLanding
-    Terrain
-    Water
-    RangeLimit
-    LowCharge
-    Climb
-    Ended
-}
-
-pub const ADVICE: [Advice; 14] = [
-    .Cruise, .Launch, .Charge, .TurnLeft, .TurnRight, .Brake, .Descend,
-    .HardLanding, .Terrain, .Water, .RangeLimit, .LowCharge, .Climb, .Ended,
-]
-
-pub fn Advice.call(advice: Advice) -> str {
-    match advice {
-        .Cruise => "Fly toward the beacon",
-        .Launch => "Climb off the pad",
-        .Charge => "Hold the brake to charge",
-        .TurnLeft => "Turn left",
-        .TurnRight => "Turn right",
-        .Brake => "Brake for the pad",
-        .Descend => "Hold brake and descend",
-        .HardLanding => "Hard landing ahead",
-        .Terrain => "Pull up · terrain",
-        .Water => "Pull up · lake",
-        .RangeLimit => "Turn back · range limit",
-        .LowCharge => "Low charge",
-        .Climb => "Gain altitude",
-        .Ended => "Flight complete",
-    }
+    @std.Name(text: "Fly toward the beacon") Cruise
+    @std.Name(text: "Climb off the pad") Launch
+    @std.Name(text: "Hold the brake to charge") Charge
+    @std.Name(text: "Turn left") TurnLeft
+    @std.Name(text: "Turn right") TurnRight
+    @std.Name(text: "Brake for the pad") Brake
+    @std.Name(text: "Hold brake and descend") Descend
+    @std.Name(text: "Hard landing ahead") HardLanding
+    @std.Name(text: "Pull up · terrain") Terrain
+    @std.Name(text: "Pull up · lake") Water
+    @std.Name(text: "Turn back · range limit") RangeLimit
+    @std.Name(text: "Low charge") LowCharge
+    @std.Name(text: "Gain altitude") Climb
+    @std.Name(text: "Flight complete") Ended
 }
 
 pub fn Advice.is_urgent(advice: Advice) -> bool { advice is .HardLanding | .Terrain | .Water | .RangeLimit }
@@ -110,7 +86,12 @@ priv fn Flight.project(flight: Flight, controls: Controls, ticks: u64, until_sto
 priv fn Flight.advise(flight: Flight, ahead: Status, range: f64, braking: f64, miss: f64, closing: f64) -> Advice {
     if !flight.is_active() { return .Ended }
     if ahead is .Lost(loss) {
-        return match loss { .Water => .Water, .Terrain => .Terrain, .OffChart => .RangeLimit, .HardLanding => .HardLanding }
+        return match loss {
+            .Terrain => .Terrain,
+            .HardLanding => .HardLanding,
+            .Water => .Water,
+            .OffChart => .RangeLimit,
+        }
     }
     let craft = flight.craft
     if craft.status is .Docked(pad) {

@@ -16,7 +16,7 @@ run = ["mkdir -p build", "blood build -o build/apogee"]
 
 [tasks.wasm]
 description = "Build the WebAssembly module as build/apogee.wasm"
-run = ["mkdir -p build", "blood build apogee.wasm --target wasm32-unknown-unknown --emit cdylib -o build/apogee.wasm"]
+run = ["mkdir -p build", "blood build apogee.wasm --target wasm32-unknown-unknown --emit cdylib --opt s -o build/apogee.wasm"]
 
 [tasks.game]
 description = "Pack the whole game into build/apogee.html"

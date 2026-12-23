@@ -21,9 +21,9 @@ priv fn answer(command: Command) -> str needs { std.sys.Fs, std.sys.Stdio } fail
     match command {
         .Cockpit { job, script, chart } => fly_at_prompt(Cockpit.flown(chart, job, script.tape))?,
         .Resume(file) => fly_at_prompt(open_log(file)?)?,
-        .Post { job, script, chart, json } => {
-            let flight = Flight.replay(chart, job, script.tape)
-            if json { std.json.encode(flight.report()) } else { debrief(flight) }
+        .Post(args) => {
+            let flight = args.flight()
+            if args.json { std.json.encode(flight.report()) } else { debrief(flight) }
         },
         .Director { job, chart, json, script } => {
             let cockpit = directed(chart, job)?
@@ -37,9 +37,9 @@ priv fn answer(command: Command) -> str needs { std.sys.Fs, std.sys.Stdio } fail
             let craft = drift(mut terrain, sky, script.tape)
             if json { std.json.encode(craft) } else { flown_text(terrain.chart, sky, craft) }
         },
-        .Stamps { job, script, chart, json } => {
-            let flight = Flight.replay(chart, job, script.tape)
-            if json { std.json.encode(flight.stamps) } else { stamps_text(flight) }
+        .Stamps(args) => {
+            let flight = args.flight()
+            if args.json { std.json.encode(flight.stamps) } else { stamps_text(flight) }
         },
         .Race { job, pilot, rival, chart, json } => {
             let left = enter(pilot, chart, job)?
@@ -47,18 +47,19 @@ priv fn answer(command: Command) -> str needs { std.sys.Fs, std.sys.Stdio } fail
             let race = try { Race.compare(left, right)? } catch { error => fail .Rival(error) }
             if json { std.json.encode(race) } else { race_text(race, left, right) }
         },
-        .Radio { job, script, chart, json } => {
-            let log = RadioLog.of(chart, job, script.tape)
-            if json { std.json.encode(log) } else { radio_text(log, chart, job) }
+        .Radio(args) => {
+            let log = RadioLog.of(args.chart, args.job, args.script.tape)
+            if args.json { std.json.encode(log) } else { radio_text(log, args.chart, args.job) }
         },
-        .Forecast { job, script, chord, chart, json } => {
-            let flight = Flight.replay(chart, job, script.tape)
-            if json { std.json.encode(flight.look_ahead(chord.controls)) } else { forecast_text(flight, chord.controls)? }
+        .Forecast(args) => {
+            let flight = args.flight()
+            let held = args.chord.controls
+            if args.json { std.json.encode(flight.look_ahead(held)) } else { forecast_text(flight, held)? }
         },
-        .Approach { job, script, chord, chart, json } => {
-            let flight = Flight.replay(chart, job, script.tape)
-            let approach = flight.approach(chord.controls)
-            if json { std.json.encode(approach) } else { approach_text(flight, approach) }
+        .Approach(args) => {
+            let flight = args.flight()
+            let approach = flight.approach(args.chord.controls)
+            if args.json { std.json.encode(approach) } else { approach_text(flight, approach) }
         },
         .Briefing { job, script, delay, chart, json } => {
             let briefing = brief(Flight.replay(chart, job, script.tape), delay)?
@@ -107,7 +108,7 @@ priv fn answer(command: Command) -> str needs { std.sys.Fs, std.sys.Stdio } fail
         .Mesh(chart) => wavefront(Chart.survey(chart)),
         .Voice { voice, file } => {
             write_new(file, voice.wav())?
-            "Saved ${voice.caption()}, ${voice.samples()} samples at $SAMPLE_RATE Hz, to $file"
+            "Saved ${voice.name()}, ${voice.samples()} samples at $SAMPLE_RATE Hz, to $file"
         },
     }
 }

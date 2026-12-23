@@ -13,10 +13,10 @@ test "the first two pads share a level training valley" {
 test "every landing circle is dry, flat and far from the other pads" {
     for seed in SEEDS {
         let chart = Chart.survey(seed)
-        for pad in PADS {
+        for pad in every<Pad>() {
             let p = chart.pad(pad)
             assert on_chart(p.x, p.z) && p.y >= LAKE + 40.0 && chart.nearest_pad(p.x, p.z) == pad
-            for other in PADS { assert other == pad || p.ground_distance(chart.pad(other)) > 650.0 }
+            for other in every<Pad>() { assert other == pad || p.ground_distance(chart.pad(other)) > 650.0 }
             for side in 0..8 {
                 let (s, c) = (side.to_f64() * std.f64.PI / 4.0).sin_cos()
                 assert chart.ground(p.x + 68.0 * s, p.z + 68.0 * c) == Ground { bed: p.y }
