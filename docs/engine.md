@@ -6,17 +6,16 @@ Build a region with `reach(seed)` using an integer from 0 to 65535. The x axis p
 
 The pickup and delivery points are in `region.pads`. Each pad has a 46-metre landing radius. The sampled ground stays level across the full pad. On the way down, `surface` includes the lake. For an underwater survey read the underlying `bed` field.
 
-## Mesh and segment probes
+## Mesh and sweeps
 
 ```sh
-mise run run -- mesh 27 > kitefall.obj
-mise run run -- pads 27 --json
-mise run run -- probe 27 -820 360 -1320 585 430 -1560
+build/apogee mesh > kitefall.obj
+build/apogee pads --json
 ```
 
 The Wavefront file has a 121 × 121 grid of elevations, 28,800 terrain triangles and two lake triangles. The full water plane at 24 metres passes below the hills. Each `pad_N` group references one terrain vertex as a point. Normals point up. Grid cells split from northwest to southeast.
 
-The probe accepts two integer positions. Horizontal coordinates must fit inside the chart and y must lie between −10000 and 10000. It calls `sweep` and prints JSON. A hit includes tangency and initial overlap. The `point` field gives the moving point at first contact, or at the end if clear. `ground` describes the surface there. The lowest altitude above ground over the entire segment is `clearance`, which can be negative even though the path starts and ends in clear air. Both `t` and `nearest` measure fractions of the segment.
+`Terrain.sweep(from, to)` tests a straight path against ground and water. A `contact` holds the fraction of the path, the point and the ground at the first touch. A graze counts, and so does a path that starts in the ground. `clearance` is the lowest height above ground along the whole path, `nearest` the fraction where it occurs.
 
 The solver advances from one east, south or diagonal grid line to the next. Within each interval the distance above the triangle plane changes linearly. So does the distance above the lake. The earlier of the two zero crossings gives first contact. The lower of two linear functions takes its minimum at an interval endpoint. This also handles a shoreline inside a triangle.
 
