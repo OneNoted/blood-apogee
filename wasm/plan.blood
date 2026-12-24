@@ -1,0 +1,29 @@
+namespace apogee
+
+@derive(std.Json)
+priv struct Run {
+    keys: str
+    buttons: u8
+    ticks: u64
+}
+
+@derive(std.Json)
+pub struct ScriptPlan {
+    runs: Vec<Run>
+    problem: Option<str>
+}
+
+pub fn ScriptPlan.read(text: [u8]) -> ScriptPlan {
+    let script = std.text.from_utf8_lossy(text)
+    let tape = try { parse_script(script)? } catch {
+        error => return ScriptPlan { runs: [], problem: .Some(error.message()) },
+    }
+    let runs: Vec<Run> = []
+    let i: u64 = 0
+    while i < tape.len() {
+        let ticks = run_length(tape, i)
+        runs.push(Run { keys: tape[i].keys(), buttons: tape[i].to_byte(), ticks })
+        i += ticks
+    }
+    ScriptPlan { runs, problem: .None }
+}

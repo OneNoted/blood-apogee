@@ -217,7 +217,7 @@ function play(module, shaders) {
     function perform(tape) {
         seed = 27
         choose(0)
-        for (const { keys, ticks } of tape) engine.advance(ticks,keys,false)
+        for (const { buttons, ticks } of tape) engine.advance(ticks,buttons,false)
         logKind = 2
         ownsCheckpoint = false
         replay()

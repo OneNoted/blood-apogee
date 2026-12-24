@@ -16,6 +16,16 @@ test "a game flies, reports, seeks and flies on" {
     assert game.report().recorded == 0
 }
 
+test "a script becomes runs of buttons, or says what is wrong with it" {
+    let plan = ScriptPlan.read(b"r20r30 wd9")
+    assert plan.problem.is_none() && std.json.encode(plan.runs) ==
+        "[{\"keys\":\"r\",\"buttons\":16,\"ticks\":50},{\"keys\":\"wd\",\"buttons\":9,\"ticks\":9}]"
+    assert ScriptPlan.read([]).runs.is_empty() && ScriptPlan.read([]).problem.is_none()
+    let broken = ScriptPlan.read(b"r5 q2")
+    assert broken.runs.is_empty() && broken.problem == .Some("unknown or conflicting control at character 4")
+    assert ScriptPlan.read(b"r\xff5").problem.is_some()
+}
+
 test "a finished flight can be raced, a lost one cannot" {
     let game = Game.new()
     game.take_off(27, .FirstFerry)

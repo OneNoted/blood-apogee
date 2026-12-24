@@ -18,10 +18,14 @@ const server = createServer((request, response) => {
 await once(server, "listening")
 const url = `http://127.0.0.1:${server.address().port}/blood-apogee/`
 
-const tools = ({ evaluate }) => ({
+const tools = ({ evaluate, command }) => ({
     read: selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).innerText.trim()`),
     view: () => evaluate("document.body.dataset.view"),
-    write: line => evaluate(`el("script").value = ${JSON.stringify(line)}; el("script").dispatchEvent(new Event("input"))`.replaceAll("el(", "document.getElementById(")),
+    write: async line => {
+        await evaluate("document.getElementById('script').focus(); document.getElementById('script').select()")
+        if (!line) await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", windowsVirtualKeyCode: 8 })
+        for (const letter of line) await command("Input.insertText", { text: letter })
+    },
     settle: () => evaluate("new Promise(done => setTimeout(done, 300))"),
     wide: () => evaluate("document.documentElement.scrollWidth <= innerWidth"),
     box: selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON()`),
@@ -37,6 +41,9 @@ async function flies(page) {
         const [ticket, strip] = [await box(".ticket"), await box(".strip")]
         assert(ticket.bottom < strip.top && strip.bottom <= height + 1, `the first screen does not fit ${width} x ${height}`)
     }
+    await size(844, 390)
+    await settle()
+    assert((await box("#start")).bottom <= 390, "the start button is below the edge of a phone held sideways")
     await size(1280, 800)
     await key("Enter")
     assert.equal(await view(), "flight")
@@ -80,7 +87,8 @@ async function plans(page) {
     assert.equal(await read("#verdict"), "Delivered after 24.64 s, 2 m from the centre. 526 points and silver stamps.")
     for (const [line, verdict] of [
         ["r50 w780", /^After 16\.60 s you are 102 m from Lark Island at 68 m\/s/], ["r50w900s170f260", /^Terrain strike after/],
-        ["", /^Write a key/], ["rf20", /against each other/], ["r50q3", /“q3” does not start/], ["w99999", /six minutes/],
+        ["", /^Write a key/], ["rf20", /^Unknown or conflicting control at character 2\.$/], ["w99999", /^A flight has at most 18000 ticks/],
+        ["r50w", /^Expected a number of ticks after the controls at character 4/], ["R50 W780", /^After 16\.60 s/],
     ]) {
         await write(line)
         assert.match(await read("#verdict"), verdict)

@@ -1,26 +1,6 @@
-const BUTTONS = { w: 1, s: 2, a: 4, d: 8, r: 16, f: 32, x: 64 }
-const RIVALS = [/[wsx]/g, /[ad]/g, /[rf]/g]
-const LONGEST = 18000
 const FULL = 190
 
 let game, pilot
-
-function readScript(line) {
-    const tape = []
-    let rest = line.toLowerCase().replaceAll(/\s+/g, ""), ticks = 0
-    while (rest) {
-        const [chord, keys, count] = /^([wsadrfx]{1,3}|\.)([1-9]\d{0,4})/.exec(rest) ?? []
-        if (!chord) throw Error(`“${rest.slice(0, 8)}” does not start with a key and a number, like w780.`)
-        if (RIVALS.some(rivals => keys.match(rivals)?.length > 1)) throw Error(`The keys in “${keys}” work against each other.`)
-        const mask = [...keys].reduce((sum, key) => sum | (BUTTONS[key] ?? 0), 0)
-        ticks += Number(count)
-        tape.push({ keys: mask, ticks: Number(count), name: keys })
-        rest = rest.slice(chord.length)
-    }
-    if (!ticks) throw Error("Write a key and a number, like r50.")
-    if (ticks > LONGEST) throw Error("A flight lasts six minutes at most, 18000 ticks.")
-    return tape
-}
 
 function describe({ ending, clock, receipts, score, stamps, navigation, craft }, { losses }) {
     const seconds = (clock / 50).toFixed(2)
@@ -40,32 +20,32 @@ function trace(tape) {
         const { x, y, z } = pilot.now.flight.craft.position
         return `${(quay.z - z).toFixed(1)} ${(FULL - y).toFixed(1)}`
     }
-    return tape.map(({ keys, ticks, name }) => {
+    return tape.map(({ keys, buttons, ticks }) => {
         const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
         let line = `M${spot()}`
         for (let left = ticks; left > 0 && !pilot.now.flight.ending; left -= 10) {
-            pilot.advance(Math.min(10, left), keys, false)
+            pilot.advance(Math.min(10, left), buttons, false)
             line += `L${spot()}`
         }
         path.setAttribute("d", line)
-        path.setAttribute("class", name)
+        path.setAttribute("class", keys)
         return path
     })
 }
 
+function explain({ runs, problem }) {
+    if (problem) return `${problem[0].toUpperCase()}${problem.slice(1)}.`
+    if (!runs.length) return "Write a key and a number, like r50."
+}
+
 function rehearse() {
-    const input = el("script")
-    let tape
-    try {
-        tape = readScript(input.value)
-        el("flown").replaceChildren(...trace(tape))
-        text("verdict", describe(pilot.now.flight, pilot.book))
-    } catch (error) {
-        text("verdict", error.message)
-    }
-    input.setAttribute("aria-invalid", String(!tape))
-    el("watch").disabled = !tape || !game
-    return tape
+    const plan = pilot.script(el("script").value.toLowerCase())
+    const complaint = explain(plan)
+    if (!complaint) el("flown").replaceChildren(...trace(plan.runs))
+    text("verdict", complaint ?? describe(pilot.now.flight, pilot.book))
+    el("script").setAttribute("aria-invalid", String(!!complaint))
+    el("watch").disabled = !!complaint || !game
+    return complaint ? null : plan.runs
 }
 
 function followJob(index) {

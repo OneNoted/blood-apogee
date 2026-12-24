@@ -34,6 +34,9 @@ pub fn handbook(mut out: [u8]) -> u32 { write_json(Handbook.new(), mut out) }
 @export("report")
 pub fn report(id: u64, mut out: [u8]) -> u32 { with_game(id) { mut game => write_json(game.report(), mut out) } }
 
+@export("read_script")
+pub fn read_script(script: [u8], mut out: [u8]) -> u32 { write_json(ScriptPlan.read(script), mut out) }
+
 @export("take_off")
 pub fn take_off(id: u64, chart: u32, job_number: u32) -> u32 {
     let .Some(job) = Job.at(job_number.to_u64()) else { return 0 }

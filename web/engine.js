@@ -27,6 +27,15 @@ function flightEngine(module) {
         return [scratch, data.length]
     }
 
+    function script(line) {
+        const words = new TextEncoder().encode(line)
+        const at = e.blood_alloc(words.length + 1, 1) >>> 0
+        new Uint8Array(e.memory.buffer, at, words.length).set(words)
+        const plan = json((ptr, size) => e.read_script(at, words.length, ptr, size))
+        e.blood_free(at, words.length + 1)
+        return plan
+    }
+
     const book = json(e.handbook)
     const id = e.new_game()
     const last = book.rig.at(-1)
@@ -93,7 +102,7 @@ function flightEngine(module) {
         })
         return { call, channels }
     }
-    return { book, parts, start, open, challenge, seek, guide, release, advance, look, model, voice, listen,
+    return { book, parts, script, start, open, challenge, seek, guide, release, advance, look, model, voice, listen,
         tune: () => need(e.tune(id)),
         save: () => log((ptr, size) => e.save_log(id, ptr, size)),
         saveRival: () => log((ptr, size) => e.save_rival(id, ptr, size)),
