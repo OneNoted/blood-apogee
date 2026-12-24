@@ -12,20 +12,22 @@
     --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
     font: 16px/1.35 "Helvetica Neue", Helvetica, Arial, sans-serif;
     color: var(--ink);
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
 }
 * { box-sizing: border-box }
 body, h1, h2, h3, p, dl, dd { margin: 0 }
-body { background: var(--night); overflow: hidden }
+body { background: var(--night) }
+body[data-view=flight], body[data-view=map] { overflow: hidden }
 [hidden], .symbols { display: none !important }
-#sky, section { position: fixed; inset: 0; width: 100%; height: 100%; display: block }
-#sky { touch-action: none }
-section { pointer-events: none }
-svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; flex-shrink: 0 }
+.game { position: relative; height: 100svh; overflow: hidden; user-select: none; -webkit-tap-highlight-color: transparent }
+[data-view=flight] .game, [data-view=map] .game { position: fixed; inset: 0; height: auto; z-index: 3 }
+#sky, .game>section { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+[data-view=flight] #sky { touch-action: none }
+.game>section { pointer-events: none }
+:where(.game) svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; flex-shrink: 0 }
 .mirror { transform: scaleX(-1) }
-button, input, dialog { pointer-events: auto; font: inherit; color: inherit }
-button, input[type=number] {
+button, input, dialog { font: inherit; color: inherit }
+.game button, .game input, .game dialog { pointer-events: auto }
+:where(.game) button, :where(.game) input[type=number] {
     border: 0;
     border-radius: 6px;
     background: #e9dfc4;
@@ -34,7 +36,7 @@ button, input[type=number] {
     padding: 9px 16px;
     font-weight: 700;
 }
-button {
+:where(.game) button {
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -44,15 +46,15 @@ button {
     touch-action: manipulation;
     white-space: nowrap;
 }
-button:not(:disabled):hover { filter: brightness(1.13) }
-button:not(:disabled):active { transform: translateY(2px) }
-button:disabled { opacity: .46; cursor: default }
+:where(.game) button:not(:disabled):hover { filter: brightness(1.13) }
+:where(.game) button:not(:disabled):active { transform: translateY(2px) }
+:where(.game) button:disabled { opacity: .46; cursor: default }
 :focus-visible { outline: solid 3px #029bba; outline-offset: 3px }
-button svg, button span, button kbd { pointer-events: none }
+:where(.game) button :is(svg, span, kbd) { pointer-events: none }
 button.primary { color: #fff8e4; background: #cd3d19; box-shadow: inset 0 -3px #982616; padding: 12px 19px; font-size: 1.03rem }
 button.square { width: 42px; height: 42px; padding: 0; min-height: 0; flex-shrink: 0 }
-.kicker, label { font: bold .72rem/1.2 var(--mono); letter-spacing: .11em; text-transform: uppercase }
-h2 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); font-weight: 800; letter-spacing: -.055em; line-height: 1.06 }
+.kicker, :where(.game) label { font: bold .72rem/1.2 var(--mono); letter-spacing: .11em; text-transform: uppercase }
+:where(.game) h2 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); font-weight: 800; letter-spacing: -.055em; line-height: 1.06 }
 #home {
     background: linear-gradient(90deg, #072b37c9 0, #082f3847 34%, transparent 57%),
                 linear-gradient(0deg,#00283370,transparent 24%);
@@ -88,6 +90,17 @@ h1 span {
     white-space: nowrap;
 }
 h1 span::before, h1 span::after { content: ""; height: .35em; background: var(--gold); flex: 1; transform: skewX(-23deg) }
+.pitch {
+    position: absolute;
+    left: var(--gutter);
+    top: calc(clamp(89px, 19.3vh, 23vh) + min(41vw, 685px, 77vh) * .3);
+    width: min(38vw, 470px);
+    font-size: clamp(1rem, 1.35vw, 1.2rem);
+    line-height: 1.42;
+    font-weight: 500;
+    color: var(--paper);
+    text-shadow: 0 1px 3px #06303bcc;
+}
 .ticket {
     position: absolute;
     bottom: var(--bottom);
@@ -138,9 +151,9 @@ h1 span::before, h1 span::after { content: ""; height: .35em; background: var(--
 .sheet h2 { margin: 10px 0 12px; font-size: 2rem }
 .sheet p { margin: 8px 0 15px; line-height: 1.5 }
 #instructions { max-width: min(560px, calc(100vw - 28px)) }
-dl { display: grid; grid-template-columns: 78px 1fr; gap: 10px 8px; margin: 20px 0 }
-dd { font-size: .92rem }
-kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889; box-shadow: 0 2px #8887; border-radius: 4px }
+:where(.game) dl { display: grid; grid-template-columns: 78px 1fr; gap: 10px 8px; margin: 20px 0 }
+:where(.game) dd { font-size: .92rem }
+:where(.game) kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889; box-shadow: 0 2px #8887; border-radius: 4px }
 .pair { gap: 10px; margin: 8px 0 18px }
 #seed { width: 100%; background: #fff9eb; border: 1px solid #96896f; font: 1.1rem var(--mono) }
 #chart-form .primary, #instructions .primary { width: 100% }
@@ -181,7 +194,7 @@ kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889;
     #log-buttons button { padding: 6px 5px; font-size: .85rem; min-height: 37px }
     #log-buttons .primary, #log-buttons button:last-child { grid-column: span 1 }
 }
-#toast, #failure, noscript {
+#toast, #failure, .game>noscript {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
@@ -198,10 +211,11 @@ kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889;
     pointer-events: none;
     z-index: 4;
 }
-#failure, noscript { top: 42%; max-width: min(90vw, 440px); background: #971e0b; pointer-events: all }
+#failure, .game>noscript { top: 42%; max-width: min(90vw, 440px); background: #971e0b; pointer-events: all }
 @media (max-aspect-ratio: 11/10) {
     #home { background: linear-gradient(#08303bc4, #08293d80 18%, transparent 32%, transparent 62%, #06253385) }
-    h1 { width: min(73vw, 54vh); left: 50%; transform: translateX(-50%); top: 13vh }
+    h1 { width: min(73vw, 54vh); left: 50%; transform: translateX(-50%); top: 10.5vh }
+    .pitch { left: 50%; transform: translateX(-50%); text-align: center; width: min(88vw, 440px); top: calc(10.5vh + min(73vw, 54vh) * .32) }
     h1 span { font-size: min(1.5vh, 2.6vw) }
     .ticket { width: min(92vw, 455px); min-width: 0; left: 50%; transform: translateX(-50%); bottom: max(22px, env(safe-area-inset-bottom), 3vh) }
     .caption { display: none }
@@ -264,7 +278,7 @@ kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889;
     .stub .kicker { font-size: .62rem }
     .mast nav button { min-height: 35px }
 }
-@media (prefers-reduced-motion: reduce) { button { transition: none } }
+@media (prefers-reduced-motion: reduce) { :where(.game) button { transition: none } }
 
 @media (max-height: 655px) and (max-aspect-ratio: 11/10) {
     #continue { top: auto; right: var(--gutter); bottom: 45%; font-size: .7rem; min-height: 32px; padding: 5px 9px; transform: none }
@@ -335,3 +349,4 @@ kbd { font: bold .8rem/1 var(--mono); padding: 4px 7px; border: 1px solid #8889;
 @media (max-height: 555px), (max-width: 410px) {
     #log-sound { top: 12px; right: 13px; width: 35px; height: 35px }
 }
+@media (min-aspect-ratio: 5/8) and (max-aspect-ratio: 11/10), (max-aspect-ratio: 11/10) and (max-height: 735px), (min-aspect-ratio: 11/10) and (max-height: 770px) { .pitch { display: none } }

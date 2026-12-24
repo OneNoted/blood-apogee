@@ -1,6 +1,6 @@
-function play(wasm, shaders) {
+function play(module, shaders) {
     const canvas = el("sky")
-    const engine = flightEngine(wasm)
+    const engine = flightEngine(module)
     const { book } = engine
     const hz = book.ticks_per_second
     const paint = renderer(canvas, engine, shaders)
@@ -13,7 +13,7 @@ function play(wasm, shaders) {
     let view = "home", beforeMap = "home", seed = 27, job = 0
     let preview = 60, rate = 1, fraction = 0, last = 0, animation = 0
     let dirty = true, stored = 0, logKind = 0, ownsCheckpoint = false
-    let drag, notice
+    let drag, notice, shownShare = 1
     const on = (id, fn) => el(id).addEventListener("click", fn)
     const modal = () => document.querySelector("dialog[open]")
     const bestKey = () => `apogee.best.${seed}.${job}`
@@ -56,6 +56,7 @@ function play(wasm, shaders) {
         const pane = next === "home" ? "home" : next === "map" ? "atlas" : "instruments"
         show(pane)
         document.body.dataset.view = next
+        resize()
         visible("replay",state.replay)
         visible("buttons",!state.replay)
         visible("pause",!state.replay)
@@ -83,10 +84,12 @@ function play(wasm, shaders) {
         job = (index + book.jobs.length) % book.jobs.length
         engine.start(seed, job)
         offer(book, seed, job, Number(recall(bestKey())), carry, recall(stampKey()))
+        document.dispatchEvent(new CustomEvent("job", { detail: job }))
         dirty = true
     }
     function home() {
         if (view === "flight") checkpoint()
+        if (view !== "home") scrollTo(0, 0)
         el("log").close()
         state.replay = false
         state.running = false
@@ -211,6 +214,14 @@ function play(wasm, shaders) {
         viewFrom("Chase")
         switchView("flight")
     }
+    function perform(tape) {
+        seed = 27
+        choose(0)
+        for (const { keys, ticks } of tape) engine.advance(ticks,keys,false)
+        logKind = 2
+        ownsCheckpoint = false
+        replay()
+    }
     function stopReplay() {
         engine.seek(engine.now.recorded)
         begin()
@@ -308,6 +319,7 @@ function play(wasm, shaders) {
     addEventListener("keyup", event => up(event.key.toLowerCase()))
     addEventListener("keydown", event => {
         if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+        if (view === "home" && !modal() && (shownShare < .5 || event.target.closest("main"))) return
         const key = event.key.toLowerCase()
         if (modal()) {
             if (modal() === el("log") && key === "v" && !event.repeat) radio.toggle()
@@ -451,9 +463,11 @@ function play(wasm, shaders) {
         dirty = true
     }
     function resize() {
-        const scale = Math.min(devicePixelRatio,1.8,Math.sqrt(2350000/(innerWidth*innerHeight)))
-        canvas.width = Math.max(1,Math.round(innerWidth*scale))
-        canvas.height = Math.max(1,Math.round(innerHeight*scale))
+        const { clientWidth, clientHeight } = canvas
+        const scale = Math.min(devicePixelRatio,1.8,Math.sqrt(2350000/(clientWidth*clientHeight)))
+        const width = Math.max(1,Math.round(clientWidth*scale)), height = Math.max(1,Math.round(clientHeight*scale))
+        if (width !== canvas.width) canvas.width = width
+        if (height !== canvas.height) canvas.height = height
         dirty = true
     }
     function draw() {
@@ -471,7 +485,7 @@ function play(wasm, shaders) {
         last = now
         if (!document.hidden && !modal()) {
             if (view === "flight") step(seconds)
-            if (view === "home" && !reduced.matches && now-animation > 1000/30) {
+            if (view === "home" && shownShare && !reduced.matches && now-animation > 1000/30) {
                 preview += Math.min(.25,(now-animation)/1000)
                 animation = now
                 dirty = true
@@ -483,9 +497,14 @@ function play(wasm, shaders) {
         requestAnimationFrame(loop)
     }
     window.addEventListener("resize",resize)
-    resize()
+    new IntersectionObserver(([stage]) => { shownShare = stage.intersectionRatio },{threshold:[0,.5]}).observe(canvas)
     home()
     draw()
     requestAnimationFrame(loop)
     document.body.dataset.ready = "1"
+    return {
+        perform,
+        choose(index) { seed = 27; choose(index) },
+        start(index) { seed = 27; choose(index); start(false) },
+    }
 }

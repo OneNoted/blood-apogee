@@ -1,14 +1,3 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:">
-<title>Apogee · Kitefall Mountain Post</title>
-<link rel="icon" href="data:,">
-<style>@@CSS@@</style>
-</head>
-<body data-view="home">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="wing" viewBox="0 0 64 40">
     <path d="M1 7h22l-5 7H7zm9 10h7l-4 5zm53-10H41l5 7h11zm-9 10h-7l4 5zM10 34 32 1l22 33H41l-9-14-9 14z" fill="currentColor" stroke="none"/>
@@ -35,7 +24,7 @@
   <header class="mast">
     <div class="brand"><svg><use href="#wing"/></svg><strong>Kitefall<span>Mountain Post</span></strong></div>
     <nav>
-      <button id="chart" title="Choose chart"><svg><use href="#pin"/></svg><span>Chart </span><b id="chart-number"></b> <span aria-hidden="true">▾</span></button>
+      <button id="chart" title="Choose chart"><svg><use href="#pin"/></svg><span>Chart </span><b id="chart-number">0027</b> <span aria-hidden="true">▾</span></button>
       <button id="board-map" aria-label="Route map" title="Route map (M)"><svg><use href="#map-icon"/></svg><span>Route map</span></button>
       <button id="sound" aria-label="Sound" aria-pressed="false" title="Turn sound on (V)"><svg><use href="#muted"/></svg><span id="sound-label">Sound off</span></button>
       <button id="guide-book" aria-label="How to fly" title="How to fly (?)"><svg><use href="#book"/></svg><span>How to fly</span></button>
@@ -53,17 +42,18 @@
         <use href="#letter-e" x="63"/>
       </g>
     </svg>
-    <span>Alpine air courier</span>
+    <span>Mountain flight game</span>
   </h1>
+  <p class="pitch">Carry the mail through wind, snow and squalls. Seven jobs, 65,536 mountain ranges.</p>
   <article class="ticket">
     <div class="stub">
-      <span class="kicker" id="rank"></span>
+      <span class="kicker" id="rank">Job 01 / 07 · Training</span>
       <div class="pairs"><button id="previous" class="square" title="Previous contract" aria-label="Previous contract"><svg class="mirror"><use href="#chevron"/></svg></button><button id="next" class="square" title="Next contract" aria-label="Next contract"><svg><use href="#chevron"/></svg></button></div>
     </div>
     <div class="bill" aria-live="polite">
-      <h2 id="job-name"></h2>
-      <p id="notice"></p>
-      <div class="spec"><span><svg><use href="#route"/></svg><b id="stops"></b></span><span><svg><use href="#time"/></svg><b id="deadline"></b></span><span id="best"></span></div>
+      <h2 id="job-name">First ferry</h2>
+      <p id="notice">Get the first post to Lark Island before the ferry casts off.</p>
+      <div class="spec"><span><svg><use href="#route"/></svg><b id="stops">1 stop</b></span><span><svg><use href="#time"/></svg><b id="deadline">1:10</b></span><span id="best">Par 0:32</span></div>
     </div>
     <div class="actions">
       <button id="start" class="primary">Start flight <svg><use href="#arrow"/></svg></button>
@@ -216,7 +206,3 @@
 <input id="file" type="file" accept=".apg,application/octet-stream" hidden>
 <div id="toast" hidden role="status"></div>
 <div id="failure" hidden role="alert"></div>
-<noscript>Enable JavaScript and WebGL 2 to fly.</noscript>
-<script>@@GAME@@</script>
-</body>
-</html>

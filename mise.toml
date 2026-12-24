@@ -21,7 +21,12 @@ run = ["mkdir -p build", "blood build apogee.wasm --target wasm32-unknown-unknow
 [tasks.game]
 description = "Pack the whole game into build/apogee.html"
 depends = ["wasm"]
-run = "blood run apogee.web.main"
+run = "blood run apogee.web.main -- game"
+
+[tasks.site]
+description = "Build the page for GitHub Pages into build/site"
+depends = ["wasm"]
+run = ["rm -rf build/site", "blood run apogee.web.main -- site"]
 
 [tasks.test-module]
 description = "Compare the WebAssembly module with the program, bit by bit (needs Node)"
@@ -29,6 +34,6 @@ depends = ["build", "wasm"]
 run = "node tests/module.mjs"
 
 [tasks.test-game]
-description = "Play the game in headless Chromium (needs Node, and CHROMIUM if it is not called chromium)"
-depends = ["build", "game"]
-run = "node tests/page/game.mjs"
+description = "Play the game and use its page in headless Chromium (needs Node, and CHROMIUM if it is not called chromium)"
+depends = ["build", "game", "site"]
+run = ["node tests/page/game.mjs", "node tests/page/landing.mjs"]

@@ -6,7 +6,9 @@ import { pathToFileURL } from "node:url"
 import { once } from "node:events"
 import { strict as assert } from "node:assert"
 
-export async function inGame(check, { manualClock = false } = {}) {
+const OFFLINE = pathToFileURL(resolve("build/apogee.html")).href
+
+export async function inGame(check, { manualClock = false, url = OFFLINE, flags = [] } = {}) {
     const folder = mkdtempSync(join(process.env.RUNNER_TEMP ?? join(homedir(), ".cache"), "apogee-"))
     const chrome = spawn(process.env.CHROMIUM || "chromium", [
         "--headless=new", "--no-first-run", "--no-default-browser-check",
@@ -15,7 +17,7 @@ export async function inGame(check, { manualClock = false } = {}) {
         "--disable-background-networking", "--disable-component-update",
         "--disable-domain-reliability", "--disable-client-side-phishing-detection",
         "--disable-features=OptimizationHints,MediaRouter,OptimizationGuideModelDownloading",
-        "--host-resolver-rules=MAP * ~NOTFOUND", "--mute-audio", "--disable-default-apps",
+        "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--mute-audio", "--disable-default-apps", ...flags,
         "--user-data-dir=" + join(folder, "profile"), "--remote-debugging-pipe", "about:blank",
     ], {
         stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
@@ -32,9 +34,9 @@ export async function inGame(check, { manualClock = false } = {}) {
         for (const text of batch) {
             const event = JSON.parse(text)
             if (event.method === "Runtime.exceptionThrown") failures.push(event.params.exceptionDetails)
-            if (event.method === "Network.requestWillBeSent" && /^https?:/.test(event.params.request.url)) {
-                failures.push("External request attempted")
-            }
+            const asked = event.method === "Network.requestWillBeSent" && event.params.request.url
+            if (/^https?:/.test(asked) && !asked.startsWith(url)) failures.push("Asked another host for " + asked)
+            if (event.method === "Log.entryAdded" && event.params.entry.level === "error") failures.push(event.params.entry.text)
             const promise = waiting.get(event.id)
             if (!promise) continue
             waiting.delete(event.id)
@@ -73,7 +75,7 @@ export async function inGame(check, { manualClock = false } = {}) {
         ` })
         await command("Runtime.enable")
         await command("Network.enable")
-        await command("Network.setBlockedURLs", { urls: ["http://*", "https://*"] })
+        await command("Log.enable")
         await command("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] })
         const size = (width, height) => command("Emulation.setDeviceMetricsOverride", {
             width, height, mobile: false, deviceScaleFactor: 1,
@@ -85,9 +87,9 @@ export async function inGame(check, { manualClock = false } = {}) {
             return item.result.value
         }
         const navigate = async () => {
-            await command("Page.navigate", { url: pathToFileURL(resolve("build/apogee.html")).href })
+            await command("Page.navigate", { url })
             for (let i = 0; i < 80; i++) {
-                if (await evaluate("!!document.body?.dataset.ready")) return
+                if (await evaluate("!!document.body?.dataset.ready || document.body?.dataset.view === 'still'")) return
                 await new Promise(resolve => setTimeout(resolve, 25))
             }
             throw Error("Game never appeared: " + JSON.stringify(failures))

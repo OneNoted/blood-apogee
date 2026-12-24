@@ -6,7 +6,7 @@ const text = (id, value) => {
 const pad = (n, width = 2) => String(n).padStart(width,"0")
 const clock = seconds => `${Math.floor(seconds / 60)}:${pad(Math.floor(seconds % 60))}`
 const visible = (id, yes) => { el(id).hidden = !yes }
-const show = id => document.querySelectorAll("body>section").forEach(s => { s.hidden = s.id !== id })
+const show = id => document.querySelectorAll(".game>section").forEach(s => { s.hidden = s.id !== id })
 
 function offer(book, seed, job, best, carry, record) {
     const card = book.jobs[job]

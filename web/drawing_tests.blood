@@ -1,0 +1,31 @@
+namespace apogee.web
+
+test "every contour closes on itself in steps no longer than two tiles" {
+    let relief = Relief.survey(apogee.Chart.survey(27))
+    for (level, _) in LAYERS {
+        let rings = relief.rings(level)
+        assert !rings.is_empty()
+        for ring in rings {
+            let (x, y) = ring[ring.len() - 1]
+            for (next_x, next_y) in ring {
+                assert (next_x - x).abs() <= 40.0 && (next_y - y).abs() <= 40.0
+                x = next_x
+                y = next_y
+            }
+        }
+    }
+}
+
+test "the side view lifts off at Spar Quay and lands two metres before the middle of Lark Island" {
+    let drawing = Section.first_ferry(apogee.Chart.survey(27)).svg()
+    assert drawing.contains("<path class=\"r\" d=\"M0.0 70.0L")
+    assert drawing.contains("L957.7 70.0\"/></g></svg>")
+    assert drawing.split("<ellipse").len() == 4 && drawing.split("<path class=").len() == 7
+}
+
+test "the job list offers all seven jobs and starts with the first" {
+    let list = job_list()
+    assert list.split("<li>").len() == 8 && list.split(" checked>").len() == 2
+    assert list.contains("<strong>First ferry</strong>") && list.contains("<small>1 stop, 1:10, clear</small>")
+    assert routes(apogee.Chart.survey(27)).starts_with("<path id=\"route-0\" d=\"M1200 1920L1200 1440\"/>")
+}

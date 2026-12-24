@@ -1,6 +1,5 @@
-function flightEngine(wasm) {
-    const source = Uint8Array.from(atob(wasm), c => c.charCodeAt(0))
-    const e = new WebAssembly.Instance(new WebAssembly.Module(source)).exports
+function flightEngine(module) {
+    const e = new WebAssembly.Instance(module).exports
     const text = new TextDecoder()
     let scratch = 0, capacity = 0
     function room(size) {

@@ -1,0 +1,55 @@
+namespace apogee.web
+
+priv const SCRIPT: str = "r50w780s170f260"
+priv const SOUTH_END: f64 = -140.0
+priv const NORTH_END: f64 = 1140.0
+priv const TOP: f64 = 210.0
+
+pub struct Section {
+    chart: apogee.Chart
+    tape: Vec<apogee.Controls>
+}
+
+pub fn Section.first_ferry(chart: apogee.Chart) -> Section {
+    Section { chart: chart.clone(), tape: apogee.parse_script(SCRIPT) ?? [] }
+}
+
+pub fn Section.svg(section: Section) -> str {
+    let width = NORTH_END - SOUTH_END
+    let quay = section.chart.pad(.SparQuay)
+    let ground = "M$SOUTH_END $TOP"
+    let steps = (width / 10.0).to_u64()
+    for i in 0..=steps {
+        let north = SOUTH_END + 10.0 * i.to_f64()
+        let bed = section.chart.ground(quay.x, quay.z - north).bed
+        ground.push("L${north.to_i64()} ${height(bed)}")
+    }
+    ground.push("V${TOP}z")
+    let svg = "<svg id=\"side\" viewBox=\"$SOUTH_END 0 $width $TOP\" preserveAspectRatio=\"none\" aria-hidden=\"true\">"
+    svg.push("<path class=\"lake\" d=\"M$SOUTH_END ${height(apogee.LAKE)}H${NORTH_END}V${TOP}H${SOUTH_END}z\"/>")
+    svg.push("<path class=\"ground\" d=\"$ground\"/><g id=\"hoops\">")
+    let flight = apogee.Flight.new(section.chart.seed, .FirstFerry)
+    for ring in flight.stamps.rings {
+        svg.push("<ellipse cx=\"${quay.z - ring.centre.z}\" cy=\"${height(ring.centre.y)}\" rx=\"4\" ry=\"${ring.radius}\"/>")
+    }
+    svg.push("</g><g id=\"flown\">")
+    let start: u64 = 0
+    while start < section.tape.len() {
+        let count = apogee.run_length(section.tape, start)
+        svg.push("<path class=\"${section.tape[start].keys()}\" d=\"M${spot(quay, flight.craft.position)}")
+        for i in 1..=count {
+            flight.tick(section.tape[start + i - 1])
+            if i % 10 == 0 || i == count { svg.push("L${spot(quay, flight.craft.position)}") }
+        }
+        svg.push("\"/>")
+        start += count
+    }
+    svg.push("</g></svg>")
+    svg
+}
+
+priv fn spot(quay: apogee.Vec3, at: apogee.Vec3) -> str { "${tenths(quay.z - at.z)} ${height(at.y)}" }
+
+priv fn height(metres: f64) -> f64 { tenths(TOP - 20.0 - metres) }
+
+priv fn tenths(value: f64) -> f64 { (value * 10.0).round() / 10.0 }

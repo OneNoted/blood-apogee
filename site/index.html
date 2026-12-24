@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'">
+<title>Apogee: 3D mountain flight game in your browser</title>
+<meta name="description" content="Fly mail through low-poly mountains in a twin-fan aircraft. Seven jobs, wind, snow and ghost races. Free, plays at once, and works offline.">
+<link rel="canonical" href="https://onenoted.github.io/blood-apogee/">
+<meta name="theme-color" content="#092a34">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Apogee">
+<meta property="og:title" content="Apogee: 3D mountain flight game in your browser">
+<meta property="og:description" content="Fly mail through low-poly mountains in a twin-fan aircraft. Seven jobs, wind, snow and ghost races, free in the browser.">
+<meta property="og:url" content="https://onenoted.github.io/blood-apogee/">
+<meta property="og:image" content="https://onenoted.github.io/blood-apogee/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="An orange aircraft with two ducted fans over a lake shore, with snowy low-poly mountains behind it">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="touch.png">
+<link rel="preload" as="fetch" type="application/wasm" href="apogee.wasm" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="saira.woff2" crossorigin>
+<link rel="stylesheet" href="page.css">
+<noscript><style>.ticket, .caption, .mast nav, #watch, #fly, #script-line { display: none !important }</style></noscript>
+<script type="module" src="page.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["VideoGame","SoftwareApplication"],"@id":"https://onenoted.github.io/blood-apogee/#game","name":"Apogee","description":"A 3D flight game: deliver mail between six landing grounds in generated mountains, through wind, snow and squalls.","url":"https://onenoted.github.io/blood-apogee/","image":"https://onenoted.github.io/blood-apogee/card.jpg","applicationCategory":"GameApplication","operatingSystem":"Any with a web browser, Linux, macOS","gamePlatform":["Web browser","Linux","macOS"],"genre":"Flight simulation","playMode":"https://schema.org/SinglePlayer","numberOfPlayers":1,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://github.com/OneNoted/blood-apogee/releases/latest"},{"@type":"SoftwareSourceCode","name":"blood-apogee","description":"Source code of the Apogee flight engine, browser game and terminal program","codeRepository":"https://github.com/OneNoted/blood-apogee","programmingLanguage":"Blood","targetProduct":{"@id":"https://onenoted.github.io/blood-apogee/#game"}}]}</script>
+</head>
+<body data-view="home">
+<div class="game">
+<picture class="poster">
+  <source media="(max-aspect-ratio: 3/4)" srcset="lake-tall.avif" type="image/avif">
+  <img src="lake.avif" width="1600" height="1000" alt="An orange aircraft with two ducted fans flies along a lake shore. Behind it are pine forests and snowy mountains." fetchpriority="high">
+</picture>
+@@COCKPIT@@
+<p id="still" hidden></p>
+<noscript>The game needs JavaScript and WebGL 2. The picture shows it, and the rest of this page works without them.</noscript>
+</div>
+<main>
+<nav class="strip" aria-label="On this page">
+  <a href="#first-flight">First flight</a>
+  <a href="#jobs">Jobs<span> and map</span></a>
+  <a href="#terminal">Terminal</a>
+  <a class="how" href="#engine">How it works</a>
+  <a class="source" href="https://github.com/OneNoted/blood-apogee">Source<span> on GitHub</span></a>
+</nav>
+
+<section id="first-flight">
+  <div class="words">
+    <h2>Four keys to Lark Island</h2>
+    <p>The first job is 960 metres due north across a valley. This is the whole flight seen from the side, to scale, with the three rings that earn extra points.</p>
+  </div>
+  <div class="slice">
+    @@SECTION@@
+    <span class="quay">Spar Quay</span>
+    <span class="island">Lark Island</span>
+  </div>
+  <ol class="steps">
+    <li class="r"><kbd>R</kbd><h3>Rise for one second</h3><p>Let go and the aircraft levels off by itself, about 20 metres above the pad.</p></li>
+    <li class="w"><kbd>W</kbd><h3>Fly north for fifteen</h3><p>You reach 68 m/s. Follow the green marks and the orange beacon.</p></li>
+    <li class="s"><kbd>S</kbd><h3>Brake 100 metres out</h3><p>A dial shows where you would stop. Brake when its dot is inside the circle.</p></li>
+    <li class="f"><kbd>F</kbd><h3>Lower onto the pad</h3><p>The circle is 92 metres wide. Touch down slower than 4.5 m/s.</p></li>
+  </ol>
+  <form id="script-line">
+    <label for="script">The same flight as text</label>
+    <div class="entry"><input id="script" value="r50w780s170f260" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="script-help"><button id="watch" type="submit">Watch it in 3D</button></div>
+    <output id="verdict" for="script">Delivered after 24.64 s, 2 m from the centre. 526 points and silver stamps.</output>
+    <p id="script-help">A key, then how long to hold it, in fiftieths of a second. Change a number and the drawing follows. Try <button type="button" data-script="r75w780s170f320">climbing higher</button>, which hits every ring, or <button type="button" data-script="r50w900s170f260">braking too late</button>.</p>
+  </form>
+</section>
+
+<section id="jobs">
+  <div class="words">
+    <h2>Seven jobs around one lake</h2>
+    <p>This is chart 27 as a paper relief, drawn from the same terrain that you fly over. Every chart number from 0 to 65,535 makes a different range.</p>
+    <ul class="list">
+@@JOBS@@</ul>
+    <button id="fly" type="button">Fly First ferry</button>
+  </div>
+  <figure class="relief">
+    <img src="chart.svg" width="2400" height="2400" loading="lazy" alt="Relief map of chart 27: a lake with a round island in the middle, green slopes around it and white peaks along the edges.">
+    <svg viewBox="0 0 2400 2400" aria-hidden="true">@@ROUTES@@</svg>
+    <ul>
+@@PADS@@</ul>
+  </figure>
+</section>
+
+<section id="weather">
+  <picture>
+    <source media="(max-width: 700px)" srcset="squall-tall.avif" type="image/avif">
+    <img src="squall.avif" width="1600" height="686" loading="lazy" alt="The aircraft climbs towards a striped ring through rain, under a red and violet evening sky.">
+  </picture>
+  <div class="words">
+    <h2>Snow, squalls and ghosts</h2>
+    <dl>
+      <div><dt>Wind that moves</dt><dd>Paper kites has a crosswind, Frost line brings snow and Last light a squall at dusk. Wind changes with height, place and time. Near the ground a pad shelters you.</dd></div>
+      <div><dt>Rings to hit</dt><dd>Every leg has three. The centre is worth 100 points, the rim 20. Bronze, silver or gold goes on the job’s ticket.</dd></div>
+      <div><dt>Ghosts to beat</dt><dd>Race a recording of yourself, a friend or the autopilot. A blue aircraft repeats its keys, and each ring tells you who is ahead.</dd></div>
+      <div><dt>Help on one key</dt><dd>Press E and the autopilot flies the next leg with the same keys that you have. Touch any control to take over.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="terminal">
+  <div class="words">
+    <h2>Flights in a terminal</h2>
+    <p>A second program scores, races and replays flights without drawing them. It shares the engine with the game: in the tests, 21 whole flights end with the same bits in both. It reads the flight files that the game saves, too.</p>
+    <h3>Get it</h3>
+    <ul class="ways">
+      <li><a href="apogee.html" download>Save the game as one file</a>, 520 KB. Open it in a browser, also without a connection.</li>
+      <li><a href="https://github.com/OneNoted/blood-apogee/releases/latest">Download the terminal program</a> for Linux on x86-64 and ARM, or macOS on Apple silicon.</li>
+      <li>Or build both. You need Clang and <a href="https://blood-lang.org">Blood</a>.</li>
+    </ul>
+    <pre tabindex="0" aria-label="Commands to build Apogee"><code>git clone https://github.com/OneNoted/blood-apogee
+cd blood-apogee
+mkdir -p build
+blood build -o build/apogee
+build/apogee cockpit</code></pre>
+  </div>
+  <div class="console">
+    <pre tabindex="0" aria-label="Scoring a flight"><code><b>$ apogee post first-ferry r50w780s170f260</b>
+First ferry    /    Delivered    /    1 of 1 stops
+Docked at Lark Island   /   chart 27   /   tick 1232 at 50 Hz
+East 0 m   North -482 m   Altitude 120 m   Clearance 0 m
+Heading 0   Speed 0 m/s   Climb 0 m/s
+Track 958 m   Battery 84%
+Elapsed 24640 ms    Limit 70 s    Recharged 0 units
+  Lark Island   frame 1232   2 m from centre   86/100
+Score 526 points</code></pre>
+    <pre tabindex="0" aria-label="Racing the autopilot"><code><b>$ apogee race first-ferry r50w780s170f260 director</b>
+First ferry   Chart 27   Lost
+Pilot 24640 ms   Rival 22880 ms
+Delivery 526/523   Stamps 225/264
+To Lark Island
+  Ring 1   7317 ms   200 ms ahead   Sector -200 ms   Stamp margin -13
+  Ring 2   11026 ms   200 ms ahead   Sector 0 ms   Stamp margin -26
+  Ring 3   14573 ms   200 ms ahead   Sector 0 ms   Stamp margin -39
+  Landed   24640 ms   1760 ms behind   Sector 1960 ms   Stamp margin -39</code></pre>
+  </div>
+</section>
+
+<section id="engine">
+  <h2>How it works</h2>
+  <div class="columns">
+    <p>Time moves in steps of 20 milliseconds, whatever your frame rate is. The mountains, the wind and the snow follow from the chart number and the clock. So a flight is nothing but its keys, and a saved First ferry is a file of 24 bytes.</p>
+    <p>The engine is written in <a href="https://blood-lang.org">Blood</a>, a young compiled language. In Blood a function that touches files, the clock or the network has to say so, and the compiler checks it. No function of the engine does, so a replay depends on its keys and on nothing else.</p>
+    <p>In the browser the engine runs as a WebAssembly module of 304 KB that imports nothing. For every frame it moves the aircraft and builds the rings, the fans and the snow as triangles. That takes about 0.05 milliseconds in clear air and 0.17 in snow on a desktop PC. WebGL 2 draws the rest.</p>
+    <p>The autopilot plans like a careful pilot: it surveys a strip of ground 50 metres wide, keeps 42 metres above its highest point and starts to climb early enough. Tests let it fly every job on 48 charts.</p>
+  </div>
+  <div class="limits">
+    <h3>What it does not do</h3>
+    <ul>
+      <li>It is a game and not a trainer. Thrust, drag and battery are simplified, and only the ground and the lake can stop you. Trees and buildings are scenery.</li>
+      <li>It wants WebGL 2 and a keyboard, mouse or touch screen. There is no gamepad support.</li>
+      <li>Races are against recordings. Nobody else is online.</li>
+      <li>Records and the last flight stay in this browser. Save a log to keep a flight.</li>
+      <li>Blood is pre-alpha, and so is Apogee.</li>
+    </ul>
+  </div>
+</section>
+</main>
+<footer>
+  <p><a href="https://github.com/OneNoted/blood-apogee">Source code</a> <a href="https://github.com/OneNoted/blood-apogee/blob/main/docs/flying.md">Pilot’s guide</a> <a href="https://github.com/OneNoted/blood-apogee/blob/main/docs/wasm.md">Embed the engine</a> <a href="https://github.com/OneNoted/blood-apogee/blob/main/CHANGELOG.md">Changes</a></p>
+  <p>More to play with, also in Blood: <a href="https://onenoted.github.io/blood-cartograph/">Cartograph</a>, a trading game on seven islands, and <a href="https://onenoted.github.io/blood-fulcrum/">Fulcrum</a>, where you build machines and run them. <a href="https://github.com/OneNoted/blood-transfusions-boogaloo">See the whole collection</a>.</p>
+</footer>
+</body>
+</html>

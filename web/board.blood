@@ -1,0 +1,42 @@
+namespace apogee.web
+
+pub fn job_list() -> str {
+    let list = ""
+    for job in move apogee.every<apogee.Job>() {
+        let contract = job.contract()
+        let stops = contract.legs.len()
+        let seconds = contract.limit / apogee.HZ
+        let clock = "${seconds / 60}:${seconds % 60 / 10}${seconds % 10}"
+        let checked = if job == .FirstFerry { " checked" } else { "" }
+        list.push("<li><input type=\"radio\" name=\"job\" id=\"job-${job.index()}\" value=\"${job.index()}\"$checked>")
+        list.push("<label for=\"job-${job.index()}\"><strong>${job.name()}</strong> <span>${job.notice()}</span> ")
+        list.push("<small>$stops ${if stops == 1 { "stop" } else { "stops" }}, $clock, ${std.text.ascii_lower_str(contract.sky.name())}</small></label></li>\n")
+    }
+    list
+}
+
+pub fn routes(chart: apogee.Chart) -> str {
+    let drawn = ""
+    for job in move apogee.every<apogee.Job>() {
+        drawn.push("<path id=\"route-${job.index()}\" d=\"M${on_map(chart.pad(.SparQuay), " ")}")
+        for leg in job.contract().legs { drawn.push("L${on_map(chart.pad(leg.to), " ")}") }
+        drawn.push("\"/>")
+    }
+    drawn
+}
+
+pub fn pad_labels(chart: apogee.Chart) -> str {
+    let labels = ""
+    for pad in move apogee.every<apogee.Pad>() {
+        let at = chart.pad(pad)
+        let (left, top) = (percent(at.x), percent(at.z))
+        labels.push("<li style=\"left:$left%;top:$top%\"><b>${pad.name()}</b> ${at.y.to_u64()} m</li>\n")
+    }
+    labels
+}
+
+priv fn on_map(at: apogee.Vec3, gap: str) -> str { "${metres_in(at.x) / 2}$gap${metres_in(at.z) / 2}" }
+
+priv fn percent(metres: f64) -> f64 { (metres_in(metres).to_f64() / 4.8).round() / 10.0 }
+
+priv fn metres_in(metres: f64) -> u64 { (metres + apogee.EDGE).to_u64() }

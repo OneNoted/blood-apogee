@@ -1,0 +1,123 @@
+namespace apogee.web
+
+priv const SIDE: u64 = apogee.TILES + 3
+priv const OUTSIDE: f64 = -1_000_000.0
+priv const NOWHERE: u64 = std.u64.MAX
+priv const DIAGONAL: u64 = 2
+
+priv const LAKE_BED: str = "#1d7d9b"
+priv const LAYERS: [(f64, str); 18] = [
+    (8.0, "#2f97b1"), (24.0, "#f1dca4"), (44.0, "#b7cf7d"), (90.0, "#a2c270"), (135.0, "#8eb566"),
+    (180.0, "#7da763"), (225.0, "#719b66"), (270.0, "#6e936c"), (315.0, "#7d9a7b"), (360.0, "#8fa48d"),
+    (405.0, "#a0ae9f"), (450.0, "#afbab0"), (500.0, "#bec7c0"), (550.0, "#ccd4cf"), (600.0, "#dae1dd"),
+    (660.0, "#e6ecea"), (720.0, "#f1f6f4"), (790.0, "#ffffff"),
+]
+
+pub struct Relief {
+    heights: Vec<f64>
+}
+
+pub fn Relief.survey(chart: apogee.Chart) -> Relief {
+    let heights: Vec<f64> = Vec.with_capacity(SIDE * SIDE)
+    for j in 0..SIDE {
+        for i in 0..SIDE {
+            let is_inside = i > 0 && j > 0 && i < SIDE - 1 && j < SIDE - 1
+            heights.push(if is_inside { chart.height(i - 1, j - 1) } else { OUTSIDE })
+        }
+    }
+    Relief { heights }
+}
+
+pub fn Relief.svg(relief: Relief) -> str {
+    let size = 20 * apogee.TILES
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$size\" height=\"$size\" viewBox=\"0 0 $size $size\">"
+    svg.push("<path fill=\"$LAKE_BED\" d=\"M0 0h${size}v${size}H0z\"/>")
+    for i in 0..LAYERS.len() {
+        let (level, tint) = LAYERS[i]
+        svg.push("<defs><path id=\"l$i\" d=\"")
+        for ring in relief.rings(level) { svg.push(curve(ring)) }
+        svg.push("\"/></defs><use href=\"#l$i\" x=\"4\" y=\"9\" fill=\"#0a2c33\" opacity=\".2\"/>")
+        svg.push("<use href=\"#l$i\" fill=\"$tint\" stroke=\"#fff\" stroke-width=\"1.5\" stroke-opacity=\".5\"/>")
+    }
+    svg.push("</svg>")
+    svg
+}
+
+pub fn Relief.rings(relief: Relief, level: f64) -> Vec<Vec<(f64, f64)>> {
+    let next = Vec.filled(3 * SIDE * SIDE, NOWHERE)
+    for j in 0..SIDE - 1 {
+        for i in 0..SIDE - 1 {
+            let nw = j * SIDE + i
+            let se = nw + SIDE + 1
+            relief.cut(mut next, level, [nw, nw + 1, se])
+            relief.cut(mut next, level, [nw, se, nw + SIDE])
+        }
+    }
+    let rings: Vec<Vec<(f64, f64)>> = []
+    for start in 0..next.len() {
+        let ring: Vec<(f64, f64)> = []
+        let edge = start
+        while next[edge] != NOWHERE {
+            if edge % 3 != DIAGONAL { ring.push(relief.crossing(edge, level)) }
+            let after = next[edge]
+            next[edge] = NOWHERE
+            edge = after
+        }
+        if !ring.is_empty() { rings.push(ring) }
+    }
+    rings
+}
+
+priv fn Relief.cut(relief: Relief, mut next: Vec<u64>, level: f64, corners: [u64; 3]) {
+    let entry = NOWHERE
+    let exit = NOWHERE
+    for k in 0..3 {
+        let from = corners[k]
+        let to = corners[(k + 1) % 3]
+        let was_above = relief.heights[from] >= level
+        let is_above = relief.heights[to] >= level
+        if is_above && !was_above { entry = edge_between(from, to) }
+        if was_above && !is_above { exit = edge_between(from, to) }
+    }
+    if entry != NOWHERE { next[entry] = exit }
+}
+
+priv fn edge_between(a: u64, b: u64) -> u64 {
+    let first = std.num.min(a, b)
+    let step = std.num.max(a, b) - first
+    3 * first + if step == 1 { 0 } else if step == SIDE { 1 } else { DIAGONAL }
+}
+
+priv fn Relief.crossing(relief: Relief, edge: u64, level: f64) -> (f64, f64) {
+    let from = edge / 3
+    let (east, south): (u64, u64) = match edge % 3 { 0 => (1, 0), 1 => (0, 1), _ => (1, 1) }
+    let low = relief.heights[from]
+    let t = (level - low) / (relief.heights[from + east + SIDE * south] - low)
+    let x = (from % SIDE).to_f64() - 1.0 + t * east.to_f64()
+    let y = (from / SIDE).to_f64() - 1.0 + t * south.to_f64()
+    (20.0 * x, 20.0 * y)
+}
+
+priv fn curve(ring: [(f64, f64)]) -> str {
+    let last = ring[ring.len() - 1]
+    let first = ring[0]
+    let x = ((last.0 + first.0) / 2.0).round().to_i64()
+    let y = ((last.1 + first.1) / 2.0).round().to_i64()
+    let path = "M$x ${y}q"
+    for i in 0..ring.len() {
+        let (px, py) = ring[i]
+        let (qx, qy) = ring[(i + 1) % ring.len()]
+        let bend_x = px.round().to_i64()
+        let bend_y = py.round().to_i64()
+        let end_x = ((px + qx) / 2.0).round().to_i64()
+        let end_y = ((py + qy) / 2.0).round().to_i64()
+        for step in [bend_x - x, bend_y - y, end_x - x, end_y - y] {
+            if step >= 0 { path.push(" ") }
+            path.push("$step")
+        }
+        x = end_x
+        y = end_y
+    }
+    path.push("z")
+    path
+}
