@@ -14,7 +14,7 @@ Hold R to rise, W to fly, S to brake and F to land. It works with a mouse and on
 - **Race a recording** of yourself, a friend or the autopilot. A blue aircraft repeats its keys, and every ring shows who is ahead.
 - **Hand over the controls.** Press E and the autopilot flies the next leg with the keys that you have. Any key takes over again.
 - **Write a flight as text.** `apogee post first-ferry r50w780s170f260` flies it, scores it and gives the same result as the game. See [Apogee in a terminal](docs/terminal.md).
-- **Put the engine in your own page.** It is a WebAssembly module of 304 KB without imports. See the [embedding guide](docs/wasm.md).
+- **Put the engine in your own page.** It is a WebAssembly module of less than 300 KB without imports. See the [embedding guide](docs/wasm.md).
 
 ## Install
 
@@ -75,7 +75,7 @@ You were faster in the air and lost on the way down. `apogee cockpit` is a promp
 
 Everything but the page around the canvas is written in [Blood](https://blood-lang.org): terrain, flight, wind, autopilot, cameras, models and sound. The engine moves in ticks of 20 milliseconds, and a function that reads files, a clock or the network would have to say so with `needs`. None of them does. So a flight is only its chart, its job and its keys, and a saved first ferry has 24 bytes.
 
-The types keep a flight honest: an aircraft is `Docked` on a pad, `Flying` or `Lost` with a cause, and nothing else can be written down. A tick allocates no memory, which a `@budget` in a test checks. One frame for the browser, with all its triangles, takes the engine about 0.06 ms, or 0.2 ms in snow. JavaScript passes them to WebGL 2.
+The types keep a flight honest: an aircraft is `Docked` on a pad, `Flying` or `Lost` with a cause, and nothing else can be written down. A tick allocates no memory, which a `@budget` in a test checks. One frame for the browser, with all its triangles, takes the engine less than 0.1 ms, or about 0.2 ms in snow. JavaScript passes them to WebGL 2.
 
 | Folder | Contents |
 | --- | --- |

@@ -16,7 +16,7 @@ Changed
 - `brief` is `briefing` with `--delay`, `practice` is `fly --sky`, and `director --tape` is `director --script`.
 - The CSV of `fly` has words for keys and status, and always includes the wind.
 - The WebAssembly module keeps whole games behind handles and answers in JSON. Its 22 calls replace the 46 of 0.7.0. See the [embedding guide](docs/wasm.md).
-- A frame costs the engine a quarter of the time that it took in 0.7.0.
+- A frame costs the engine less than a third of the time that it took in 0.7.0.
 
 Gone
 

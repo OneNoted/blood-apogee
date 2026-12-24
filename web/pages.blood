@@ -16,16 +16,21 @@ pub fn write_game() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Mal
 pub fn write_site() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     std.sys.Fs.make_dir_all(SITE)?
     let chart = apogee.Chart.survey(27)
-    put("index.html", landing_page(chart)?)?
+    let module = std.sys.Fs.read(MODULE)?
+    let offline = offline_page()?
+    let page = landing_page(chart)?.replace("@@MODULE_SIZE@@", kilobytes(module)).replace("@@FILE_SIZE@@", kilobytes(offline))
+    put("index.html", page)?
     put("page.css", join(STYLES)?.concat(read("site/page.css")?))?
     put("page.js", "${join(SCRIPTS)?}const SHADERS = ${shaders()?}\n${read("site/page.js")?}")?
     put("chart.svg", Relief.survey(chart).svg())?
     put("sitemap.xml", read("site/sitemap.xml")?)?
-    put("apogee.html", offline_page()?)?
-    put("apogee.wasm", std.sys.Fs.read(MODULE)?)?
+    put("apogee.html", offline)?
+    put("apogee.wasm", module)?
     for picture in std.sys.Fs.list(ART)? { put(picture.name, std.sys.Fs.read("$ART/${picture.name}")?)? }
     SITE
 }
+
+priv fn kilobytes(content: [u8]) -> str { "${(content.len() + 500) / 1000} KB" }
 
 priv fn put(name: str, content: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.write_atomic("$SITE/$name", content)?
