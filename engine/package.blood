@@ -1,5 +1,6 @@
 Package {
     name: "apogee"
+    version: "0.8.0"
     src: "."
     caps: []
 }

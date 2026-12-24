@@ -1,6 +1,6 @@
 namespace apogee
 
-priv const VERSION: str = "apogee 0.7.0"
+priv const VERSION: str = "apogee 0.8.0"
 
 @derive(cli.Command)
 @cli.Command(
