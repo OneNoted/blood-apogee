@@ -148,8 +148,8 @@ priv fn radio_text(log: RadioLog, chart: u16, job: Job) -> str {
 }
 
 priv fn forecast_text(flight: Flight, held: Controls) -> str fails { Refusal } {
-    let .Some(leg) = flight.leg() else { fail .Plain("this flight has ended") }
-    if !flight.is_active() { fail .Plain("this flight has ended") }
+    let leg = flight.leg() ?? fail .Ended
+    if !flight.is_active() { fail .Ended }
     let ahead = flight.look_ahead(held)
     let p = ahead.hold.position
     let out = ahead.advice.name()
@@ -178,9 +178,9 @@ priv fn approach_text(flight: Flight, approach: Approach) -> str {
     out
 }
 
-priv fn briefing_text(briefing: Briefing) -> str {
+priv fn briefing_text(briefing: Briefing, delay: u64) -> str {
     let out = "${briefing.sky.name()} to ${briefing.destination.name()}   Bearing ${briefing.bearing}   "
-    out.push("Departure after ${briefing.departure / HZ} s")
+    out.push("Delay $delay s")
     out.push("\nPositive tail pushes ahead. Positive cross pushes right. All speeds in m/s.")
     for i in 0..briefing.marks.len() {
         let mark = briefing.marks[i]

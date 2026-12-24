@@ -151,8 +151,8 @@ priv fn corridor_text(path: Corridor) -> str {
     out
 }
 
-priv fn wind_text(wind: Wind, sky: Sky, pad: Pad, seconds: u64, height: f64) -> str {
-    let out = "${sky.name()} at ${pad.name()}   +$seconds s   ${rounded(height)} m over field"
+priv fn wind_text(wind: Wind, sky: Sky, pad: Pad, seconds: u64, height: Height) -> str {
+    let out = "${sky.name()} at ${pad.name()}   +$seconds s   ${height.metres} m over field"
     out.push("\nSpeed ${rounded(wind.speed)} m/s toward ${wind.heading} degrees   Vertical ${rounded(wind.flow.y)} m/s")
     out
 }

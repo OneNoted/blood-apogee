@@ -47,17 +47,17 @@ priv fn refuse(text: str, error: ScriptError) -> cli.ValueError {
 }
 
 @derive(Copy)
-priv struct Metres { pub value: f64 }
+priv struct Height { pub metres: u64 }
 
-impl cli.Value for Metres {
+impl cli.Value for Height {
     fn kind() -> cli.Kind { .One }
     fn choices() -> Vec<str> { [] }
     fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
         let text = last_text(texts)
-        let value = std.num.parse_f64(text) ?? std.f64.NAN
-        if !(value >= 0.0 && value <= CEILING) {
-            fail cli.ValueError { text, expected: "a height from 0 to ${CEILING.to_u64()} metres" }
+        let metres = std.num.parse_u64(text) ?? std.u64.MAX
+        if metres > CEILING.to_u64() {
+            fail cli.ValueError { text, expected: "whole metres from 0 to ${CEILING.to_u64()}" }
         }
-        Metres { value }
+        Height { metres }
     }
 }

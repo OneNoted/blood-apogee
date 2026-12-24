@@ -19,14 +19,14 @@ priv enum Command {
     Cockpit {
         @cli.Command(positional: true, default: "first-ferry", help: "The job to fly") job: Job
         @cli.Command(positional: true, default: "", help: "What to fly before the prompt") script: Script
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
     }
     @cli.Command(help: "Fly a job from a script and print the debrief")
     Post { args: FlightArgs }
     @cli.Command(help: "Let the director fly a whole job")
     Director {
         @cli.Command(positional: true, help: "The job to fly") job: Job
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
         @cli.Command(help: "Print the flight as JSON", conflicts: "script") json: bool
         @cli.Command(help: "Print the script that it flew") script: bool
     }
@@ -34,7 +34,7 @@ priv enum Command {
     Fly {
         @cli.Command(positional: true, help: "Keys and ticks") script: Script
         @cli.Command(default: "clear", help: "The weather") sky: Sky
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
         @cli.Command(help: "Print the aircraft as JSON", conflicts: "csv") json: bool
         @cli.Command(help: "Print every tick as CSV") csv: bool
     }
@@ -45,7 +45,7 @@ priv enum Command {
         @cli.Command(positional: true, help: "The job both flew") job: Job
         @cli.Command(positional: true, help: "Script, @FILE.apg or director") pilot: Entry
         @cli.Command(positional: true, help: "Script, @FILE.apg or director that delivered everything") rival: Entry
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
         @cli.Command(help: "Print the splits as JSON") json: bool
     }
     @cli.Command(help: "List the radio calls of a flight")
@@ -59,7 +59,7 @@ priv enum Command {
         @cli.Command(positional: true, help: "The job to fly") job: Job
         @cli.Command(positional: true, default: "", help: "Keys and ticks so far") script: Script
         @cli.Command(default: "0", help: "Seconds to wait on the pad") delay: u64
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
         @cli.Command(help: "Print the marks as JSON") json: bool
     }
     @cli.Command(help: "Fly a script and write it to a new .apg flight log")
@@ -67,7 +67,7 @@ priv enum Command {
         @cli.Command(positional: true, help: "The new file") file: str
         @cli.Command(positional: true, help: "The job to fly") job: Job
         @cli.Command(positional: true, help: "Keys and ticks") script: Script
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
     }
     @cli.Command(help: "Read a flight log and fly on from its end")
     Load {
@@ -84,32 +84,32 @@ priv enum Command {
     Jobs
     @cli.Command(help: "Draw a chart")
     Map {
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
     }
     @cli.Command(help: "List the six landing grounds of a chart")
     Pads {
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
         @cli.Command(help: "Print the positions as JSON") json: bool
     }
     @cli.Command(help: "Measure the ground between two pads")
     Profile {
         @cli.Command(positional: true, help: "Where to start") from: Pad
         @cli.Command(positional: true, help: "Where to go") to: Pad
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
         @cli.Command(help: "Print a sample every 20 metres or less as CSV") csv: bool
     }
     @cli.Command(help: "Sweep a straight line between two pads for terrain")
     Clearance {
         @cli.Command(positional: true, help: "Where to start") from: Pad
         @cli.Command(positional: true, help: "Where to go") to: Pad
-        @cli.Command(positional: true, help: "Metres above both pads") height: Metres
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        @cli.Command(positional: true, help: "Metres above both pads") height: Height
+        on: OnChart
     }
     @cli.Command(help: "Plan altitudes that clear the mountains between two pads")
     Route {
         @cli.Command(positional: true, help: "Where to start") from: Pad
         @cli.Command(positional: true, help: "Where to go") to: Pad
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
         @cli.Command(help: "Print the corridor as JSON") json: bool
     }
     @cli.Command(help: "Read the wind above a pad")
@@ -117,13 +117,13 @@ priv enum Command {
         @cli.Command(positional: true, help: "The weather") sky: Sky
         @cli.Command(positional: true, help: "The pad") pad: Pad
         @cli.Command(positional: true, help: "Seconds after the start, up to 360") seconds: u64
-        @cli.Command(positional: true, help: "Metres above the pad") height: Metres
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        @cli.Command(positional: true, help: "Metres above the pad") height: Height
+        on: OnChart
         @cli.Command(help: "Print the reading as JSON") json: bool
     }
     @cli.Command(help: "Print the terrain as a Wavefront OBJ mesh")
     Mesh {
-        @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+        on: OnChart
     }
     @cli.Command(help: "Write one sound as a WAV file")
     Voice {
@@ -132,11 +132,16 @@ priv enum Command {
     }
 }
 
+@derive(Copy, cli.Command)
+struct OnChart { @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16 }
+
+fn OnChart.survey(on: OnChart) -> Chart { Chart.survey(on.chart) }
+
 @derive(cli.Command)
 struct FlightArgs {
     @cli.Command(positional: true, help: "The job to fly") job: Job
     @cli.Command(positional: true, default: "", help: "Keys and ticks") script: Script
-    @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+    on: OnChart
     @cli.Command(help: "Print JSON") json: bool
 }
 
@@ -145,10 +150,10 @@ struct HoldArgs {
     @cli.Command(positional: true, help: "The job to fly") job: Job
     @cli.Command(positional: true, help: "Keys and ticks so far") script: Script
     @cli.Command(positional: true, help: "Keys to hold, such as w or sf") chord: Chord
-    @cli.Command(default: "27", help: "Number of the chart, 0 to 65535") chart: u16
+    on: OnChart
     @cli.Command(help: "Print JSON") json: bool
 }
 
-fn FlightArgs.flight(args: FlightArgs) -> Flight { Flight.replay(args.chart, args.job, args.script.tape) }
+fn FlightArgs.flight(args: FlightArgs) -> Flight { Flight.replay(args.on.chart, args.job, args.script.tape) }
 
-fn HoldArgs.flight(args: HoldArgs) -> Flight { Flight.replay(args.chart, args.job, args.script.tape) }
+fn HoldArgs.flight(args: HoldArgs) -> Flight { Flight.replay(args.on.chart, args.job, args.script.tape) }

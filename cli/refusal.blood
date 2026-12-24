@@ -1,0 +1,45 @@
+namespace apogee
+
+pub enum Refusal {
+    File { path: str, kind: std.sys.IoKind }
+    Log { path: str, error: LogError }
+    OtherFlight { path: str, job: Job, chart: u16 }
+    Rival { error: RaceError }
+    Weather { error: BriefingError }
+    Script { error: ScriptError }
+    SamePad
+    AboveCeiling
+    BeyondForecast
+    NoSafeLine
+    Ended
+    AllDelivered
+    NothingToUndo
+    TooFarBack { ticks: u64 }
+    NoFileName
+    NotANumber { text: str }
+    TakesNothing { word: str }
+    LineTooLong
+}
+
+pub fn Refusal.message(refusal: Refusal) -> str {
+    match refusal {
+        .File { path, kind } => "$path: $kind",
+        .Log { path, error } => "$path: ${error.message()}",
+        .OtherFlight { path, job, chart } => "$path: this log is from ${job.name()} on chart $chart",
+        .Rival(error) => error.message(),
+        .Weather(error) => error.message(),
+        .Script(error) => error.message(),
+        .SamePad => "choose two different pads",
+        .AboveCeiling => "that is above the ceiling of ${rounded(CEILING)} metres",
+        .BeyondForecast => "the forecast ends after ${MAX_TICKS / HZ} seconds",
+        .NoSafeLine => "the director finds no safe line from here",
+        .Ended => "this flight has ended",
+        .AllDelivered => "all deliveries complete",
+        .NothingToUndo => "there is nothing to undo",
+        .TooFarBack(ticks) => "this flight is only $ticks ticks long",
+        .NoFileName => "give the flight log a file name",
+        .NotANumber(text) => "expected a whole number, got '$text'",
+        .TakesNothing(word) => "$word takes nothing after it",
+        .LineTooLong => "this line is too long",
+    }
+}

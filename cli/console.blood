@@ -8,14 +8,22 @@ priv const HELP: str = "Enter controls with ticks at 50 Hz. Try r50 to rise, the
   auto to fly the next leg    demo to finish the contract    route for the remaining climb
   status    pads    map    jobs    tape    back N    undo    retry    save FILE    quit"
 
+@derive(Copy, std.FromName)
+priv enum Verb { Help, Status, Pads, Map, Jobs, Tape, Stamps, Route, Weather, Check, Save, Back, Undo, Retry, Auto, Demo }
+
+priv fn Verb.takes_more(verb: Verb) -> bool { verb is .Weather | .Check | .Save | .Back }
+
 priv fn fly_at_prompt(move cockpit: Cockpit) -> str needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
     print("${debrief(cockpit.flight)}\n$HELP\nflight> ")?
     let lines = std.io.StdinLineReader.new(std.io.Options.default())
     loop {
         let line = try { lines.next_line()? } catch {
             std.sys.IoError { path, kind } => fail .File { path, kind },
-            std.Malformed { .. } => .Some("?"),
-            std.io.TooLong { .. } => fail .Plain("this line is too long"),
+            std.Malformed { .. } => {
+                print("Refused: this line is not UTF-8 text\nflight> ")?
+                continue
+            },
+            std.io.TooLong { .. } => fail .LineTooLong,
         }
         let .Some(command) = line else { return "\nCockpit closed." }
         if command.trim() == "quit" { return "Cockpit closed." }
@@ -25,29 +33,40 @@ priv fn fly_at_prompt(move cockpit: Cockpit) -> str needs { std.sys.Fs, std.sys.
 }
 
 priv fn obey(mut cockpit: Cockpit, line: str) -> str needs { std.sys.Fs } fails { Refusal } {
-    let (verb, rest) = split_command(line)
+    let (word, rest) = split_command(line)
+    if word.is_empty() { return debrief(cockpit.flight) }
+    let .Some(verb) = Verb.from_name(word) else {
+        fly_line(mut cockpit, line)?
+        return debrief(cockpit.flight)
+    }
+    if !rest.is_empty() && !verb.takes_more() { fail .TakesNothing(word) }
     match verb {
-        "help" => return HELP,
-        "map" => return map_text(cockpit.flight.terrain.chart),
-        "pads" => return pads_text(cockpit.flight.terrain.chart),
-        "jobs" => return jobs_text(),
-        "tape" => return write_script(cockpit.tape),
-        "stamps" => return stamps_text(cockpit.flight),
-        "route" => return remaining_route(cockpit.flight)?,
-        "weather" => return briefing_text(brief(cockpit.flight, number(rest, 0)?)?),
-        "check" => return forecast_text(cockpit.flight, chord(rest)?)?,
-        "save" => {
-            if rest.is_empty() { fail .Plain("give the flight log a file name") }
+        .Help => return HELP,
+        .Map => return map_text(cockpit.flight.terrain.chart),
+        .Pads => return pads_text(cockpit.flight.terrain.chart),
+        .Jobs => return jobs_text(),
+        .Tape => return write_script(cockpit.tape),
+        .Stamps => return stamps_text(cockpit.flight),
+        .Route => return remaining_route(cockpit.flight)?,
+        .Weather => {
+            let delay = if rest.is_empty() { 0 } else { number(rest)? }
+            return briefing_text(brief(cockpit.flight, delay)?, delay)
+        },
+        .Check => return forecast_text(cockpit.flight, chord(rest)?)?,
+        .Save => {
+            if rest.is_empty() { fail .NoFileName }
             write_new(rest, cockpit.recording().encode())?
             return "Saved $rest"
         },
-        "status" | "" => {},
-        "retry" => cockpit.rewind(0),
-        "undo" => cockpit.rewind(cockpit.last_change()),
-        "back" => cockpit.rewind(back_to(cockpit, number(rest, 0)?)?),
-        "auto" => guide(mut cockpit, 1)?,
-        "demo" => guide(mut cockpit, cockpit.flight.contract.legs.len())?,
-        _ => fly_line(mut cockpit, line)?,
+        .Status => {},
+        .Retry => cockpit.rewind(0),
+        .Undo => {
+            if cockpit.tape.is_empty() { fail .NothingToUndo }
+            cockpit.rewind(cockpit.last_change())
+        },
+        .Back => cockpit.rewind(back_to(cockpit, number(rest)?)?),
+        .Auto => guide(mut cockpit, 1)?,
+        .Demo => guide(mut cockpit, cockpit.flight.contract.legs.len())?,
     }
     debrief(cockpit.flight)
 }
@@ -59,18 +78,17 @@ priv fn split_command(line: str) -> (str, str) {
 
 priv fn fly_line(mut cockpit: Cockpit, line: str) fails { Refusal } {
     let tape = try { parse_script(line)? } catch { error => fail .Script(error) }
-    if !cockpit.flight.is_active() { fail .Plain("use undo or retry after a finished flight") }
-    cockpit.follow(tape)
+    fly_on(mut cockpit, tape)?
 }
 
 priv fn back_to(cockpit: Cockpit, ticks: u64) -> u64 fails { Refusal } {
     let clock = cockpit.flight.clock
-    if ticks > clock { fail .Plain("this flight is only $clock ticks long") }
+    if ticks > clock { fail .TooFarBack(clock) }
     clock - ticks
 }
 
 priv fn remaining_route(flight: Flight) -> str fails { Refusal } {
-    let .Some(leg) = flight.leg() else { fail .Plain("all deliveries complete") }
+    let leg = flight.leg() ?? fail .AllDelivered
     corridor_text(Corridor.plan(flight.terrain.chart, flight.craft.position, flight.target(), leg.load))
 }
 
@@ -78,7 +96,6 @@ priv fn chord(keys: str) -> Controls fails { Refusal } {
     try { parse_chord(keys)? } catch { error => fail .Script(error) }
 }
 
-priv fn number(text: str, missing: u64) -> u64 fails { Refusal } {
-    if text.is_empty() { return missing }
-    std.num.parse_u64(text) ?? fail .Plain("expected a whole number, got '$text'")
+priv fn number(text: str) -> u64 fails { Refusal } {
+    std.num.parse_u64(text) ?? fail .NotANumber(text.clone())
 }

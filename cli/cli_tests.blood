@@ -5,7 +5,8 @@ priv fn output(
 ) -> str needs { std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl } fails { std.Malformed } {
     std.sys.Stdio.Capture.clear_stdout()
     std.sys.Stdio.Capture.clear_stderr()
-    let status = run(args)
+    let words: Vec<std.bytes.Bytes> = [std.bytes.Bytes.from_vec(std.bytes.of_str(arg)) for arg in args]
+    let status = run(words)
     let text = std.sys.Stdio.Capture.stdout_text()?
     if status == 0 { text } else { "$status $text${std.sys.Stdio.Capture.stderr_text()?}" }
 }
@@ -36,7 +37,7 @@ test "races, calls and forecasts read as text" {
         assert output(["radio", "first-ferry", ""])?.ends_with("  No calls\n")
         assert output(["forecast", "first-ferry", "r50w780", "w"])?.contains("Stop after 100 m, 2 m from Lark Island.")
         assert output(["approach", "first-ferry", "r50w780s170", "sf"])?.contains("Within touchdown limits")
-        assert output(["briefing", "paper-kites", "--delay", "15"])?.contains("Departure after 15 s")
+        assert output(["briefing", "paper-kites", "--delay", "15"])?.contains("to Lark Island   Bearing 0   Delay 15 s")
     }
 }
 
@@ -62,6 +63,11 @@ test "a flight log is written once, read back and flown on" {
         assert output(["load", "a.apg", "--script"])? == "r50w780\n"
         assert output(["load", "a.apg", "s170f260"])?.ends_with("Score 526 points\n")
         assert output(["race", "0", "@a.apg", "director"])?.contains("In flight")
+        assert output(["save", "done.apg", "first-ferry", FERRY])? == "Saved 1232 ticks to done.apg\n"
+        assert output(["load", "done.apg", "r9"])? == "1 error: this flight has ended\n"
+        let other = "1 error: done.apg: this log is from First ferry on chart 27\n"
+        assert output(["race", "1", "@done.apg", "@done.apg"])? == other
+        assert output(["race", "0", "@done.apg", "director", "--chart", "26"])? == other
         std.sys.write_text("b.apg", "APG1 and then nothing")?
         assert output(["load", "b.apg"])? == "1 error: b.apg: this flight log is damaged\n"
         assert output(["load", "none.apg"])?.starts_with("1 error: none.apg: ")
@@ -79,6 +85,8 @@ test "mistakes on the command line are explained" {
             (["route", "1", "1"], "1 error: choose two different pads"),
             (["wind", "squall", "4", "9", "1099"], "1 error: that is above the ceiling"),
             (["wind", "squall", "4", "361", "9"], "1 error: the forecast ends after 360 seconds"),
+            (["wind", "squall", "4", "9", "7.5"], "2 error: invalid value '7.5' for '<HEIGHT>': expected whole metres"),
+            (["clearance", "0", "1", "1101"], "2 error: invalid value '1101'"),
             (["clearance", "0", "1", "-5"], "2 error: "),
             (["briefing", "0", "--delay", "70"], "1 error: departure would miss the deadline"),
             (["race", "0", FERRY, "r50"], "1 error: the rival did not deliver everything"),
@@ -101,10 +109,38 @@ test "the prompt flies, rewinds, saves and survives nonsense" {
         assert session.contains("Score 523 points")
         assert session.ends_with("flight> Cockpit closed.\n")
         assert Recording.decode(std.sys.Fs.read("ferry.apg")?)?.tape.len() == 1232
-        std.sys.Stdio.Capture.feed_text("back 5000\nweather\nroute\nstamps\n")
+        std.sys.Stdio.Capture.feed_text("back 5000\nweather\nroute\nauto\nstamps\n")
         let resumed = output(["resume", "ferry.apg"])?
         assert resumed.contains("Refused: this flight is only 1232 ticks long")
         assert resumed.contains("Refused: all deliveries complete")
+        assert resumed.split("Refused: this flight has ended").len() == 3
         assert resumed.contains("3/3 collected") && resumed.ends_with("Cockpit closed.\n")
+    }
+}
+
+test "a misread order at the prompt never costs the flight" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("undo\nr60\nretry now\nundo 5\nback\nback 61\nr5w\nauto 2\ntape\n")
+        let session = output(["cockpit"])?
+        for refusal in [
+            "there is nothing to undo", "retry takes nothing after it", "undo takes nothing after it",
+            "expected a whole number, got ''", "this flight is only 60 ticks long",
+            "expected a number of ticks after the controls at character 3", "auto takes nothing after it",
+        ] { assert session.contains("flight> Refused: $refusal\n") }
+        assert session.ends_with("flight> r60\nflight> \nCockpit closed.\n")
+    }
+}
+
+priv layer FullDisk: std.sys.Fs needs { std.sys.Fs } {
+    fn write_all(_fd: std.os.Fd, _bytes: [u8]) fails { std.sys.IoError } {
+        fail std.sys.IoError { path: "", kind: .Other(std.os.ENOSPC) }
+    }
+    ..
+}
+
+test "a full disk leaves no half a log behind" {
+    provide { std.sys.MemFs, FullDisk, std.sys.Stdio.Capture } {
+        assert output(["save", "a.apg", "first-ferry", "r50"])?.starts_with("1 error: a.apg: ")
+        assert !std.sys.Fs.exists("a.apg")?
     }
 }
