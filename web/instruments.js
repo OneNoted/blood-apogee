@@ -172,7 +172,7 @@ function windGauge({ now }, windy) {
 function coach({ book, now }, state) {
     const { approach, flight } = now
     const keys = buttons.filter(key => now.suggested & +key.dataset.key).map(key => key.querySelector("kbd").textContent)
-    let message = book.advice.find(({ id }) => id === approach.advice).call
+    let message = named(book.advice, approach.advice)
     let suggestion = keys.join(" + ")
     if (approach.advice === "Charge") message = `Charge ${Math.ceil(approach.charge_seconds)} s`
     if (approach.has_no_power) { message = "Power lost"; suggestion = "" }
