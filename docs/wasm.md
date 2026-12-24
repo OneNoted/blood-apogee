@@ -29,6 +29,7 @@ This prints `1232 Delivered 526`. A handle is a BigInt. Calls answer 0 when they
 
 | Call | What it does |
 | --- | --- |
+| `read_script(text, length, buffer, size)` | Turn a [script](terminal.md#scripts) in UTF-8 into JSON: `runs` with `keys`, `buttons` and `ticks` for `fly`, or a `problem` in words |
 | `new_game()`, `end_game(game)` | Open and close a game |
 | `take_off(game, chart, job)` | Start a job on a chart from 0 to 65535 |
 | `fly(game, ticks, buttons)` | Hold [keys](engine.md#flight-logs), as the sum of their numbers, for some ticks. Opposite buttons cancel and the brake wins |

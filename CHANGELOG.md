@@ -14,8 +14,13 @@ Changed
 
 - Commands have names for jobs, pads and weather, options and `--help`: `apogee post first-ferry r50w780s170f260`. The chart is `--chart`, 27 by default. The old numbers of jobs, pads and weather still work.
 - `brief` is `briefing` with `--delay`, `practice` is `fly --sky`, and `director --tape` is `director --script`.
-- The CSV of `fly` has words for keys and status, and always includes the wind.
-- The WebAssembly module keeps whole games behind handles and answers in JSON. Its 22 calls replace the 46 of 0.7.0. See the [embedding guide](docs/wasm.md).
+- The CSV of `fly` has words for keys and status, and always includes the wind. JSON has names for jobs, pads and endings.
+- `voice` takes the name of a sound instead of a number.
+- `clearance` goes up to 1,100 metres, the ceiling, instead of 1,500.
+- A mistake in the arguments still ends with status 2. A flight or file that is refused ends with status 1.
+- A log or sound that does not fit on the disk leaves no broken file behind.
+- In the game, the call to brake is silent once you hover over the pad.
+- The WebAssembly module keeps whole games behind handles and answers in JSON. Its 23 calls replace the 46 of 0.7.0. See the [embedding guide](docs/wasm.md).
 - A frame costs the engine less than a third of the time that it took in 0.7.0.
 
 Gone
