@@ -56,6 +56,15 @@ test "charts can be drawn, measured and exported" {
     }
 }
 
+test "a leg measures the same in both directions" {
+    let chart = Chart.survey(77)
+    let there = Profile.sample(chart, .Blueglass, .OldChime)
+    let back = Profile.sample(chart, .OldChime, .Blueglass)
+    assert there.length == back.length && there.highest() == back.highest()
+    assert (there.bearing + 180) % 360 == back.bearing && there.samples.len() == back.samples.len()
+    assert there.highest().to_f64() >= chart.pad(.OldChime).y && there.samples.len() > 50
+}
+
 test "a flight log is written once, read back and flown on" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         assert output(["save", "a.apg", "first-ferry", "r50w780"])? == "Saved 830 ticks to a.apg\n"

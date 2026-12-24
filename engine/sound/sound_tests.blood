@@ -128,6 +128,7 @@ test "an approach is called in order: rings, brake, lined up, delivered" {
     let heard = listen_along("r50w780s170f232", 7)?
     let opening: Vec<Voice> = [.Airborne, .Stamp, .Stamp, .Stamp, .BrakeNow, .LinedUp]
     assert heard.slice(0, 6) == opening && heard[heard.len() - 1] == .Complete
+    assert heard.filter({ voice => voice == .BrakeNow }).len() == 1
 }
 
 test "a warning keeps quiet for two seconds, and fast replays only call landings" {

@@ -73,6 +73,6 @@ pub fn Flight.alert(flight: Flight, approach: Approach) -> Option<Alert> {
     if !flight.is_active() || flight.craft.status != .Flying { .None }
     else if approach.is_urgent() { .Some(.Danger) }
     else if approach.is_aligned { .Some(.LinedUp) }
-    else if approach.can_stop_inside { .Some(.BrakeNow) }
+    else if approach.can_stop_inside && approach.speed > 1.0 { .Some(.BrakeNow) }
     else { .None }
 }

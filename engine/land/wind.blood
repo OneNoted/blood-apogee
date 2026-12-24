@@ -8,21 +8,17 @@ pub enum Sky {
     @cli.Value(alias: "3") @std.Name(text: "Evening squall") Squall
 }
 
-@derive(Copy, std.Json)
+@derive(std.Json)
 pub struct Wind {
-    pub flow: Vec3
-    pub speed: f64
-    pub heading: u64
-    pub strength: f64
-    pub exposure: f64
-    pub haze: f64
-    pub snow: f64
-    pub rain: f64
-    pub dusk: f64
-}
-
-pub const CALM: Wind = Wind {
-    flow: ZERO, speed: 0.0, heading: 0, strength: 0.0, exposure: 0.0, haze: 0.0, snow: 0.0, rain: 0.0, dusk: 0.0,
+    pub flow: Vec3 = ZERO
+    pub speed: f64 = 0.0
+    pub heading: u64 = 0
+    pub strength: f64 = 0.0
+    pub exposure: f64 = 0.0
+    pub haze: f64 = 0.0
+    pub snow: f64 = 0.0
+    pub rain: f64 = 0.0
+    pub dusk: f64 = 0.0
 }
 
 pub fn Chart.wind(chart: Chart, sky: Sky, tick: u64, p: Vec3) -> Wind {
@@ -31,7 +27,7 @@ pub fn Chart.wind(chart: Chart, sky: Sky, tick: u64, p: Vec3) -> Wind {
 
 pub fn Chart.wind_over(chart: Chart, sky: Sky, tick: u64, p: Vec3, floor: f64) -> Wind {
     let (intensity, heading): (f64, f64) = match sky {
-        .Clear => return CALM,
+        .Clear => return Wind {},
         .Crosswind => (0.42, std.f64.PI * 0.5),
         .Flurries => (0.72, std.f64.PI * 1.26),
         .Squall => (1.0, std.f64.PI * 0.73),
@@ -52,7 +48,6 @@ pub fn Chart.wind_over(chart: Chart, sky: Sky, tick: u64, p: Vec3, floor: f64) -
     let flow = vec3(speed * angle.sin(), vertical, -speed * angle.cos())
     let wind = Wind {
         flow, speed, heading: if speed > 0.0 { compass(ZERO.course_to(flow)) } else { 0 }, strength, exposure,
-        ..CALM
     }
     match sky {
         .Clear | .Crosswind => {},

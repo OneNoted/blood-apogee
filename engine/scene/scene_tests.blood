@@ -87,6 +87,20 @@ test "landmarks stand on level ground outside the circle" {
     }
 }
 
+test "every pad has a windsock in its own wind" {
+    let flight = flown(27, .PaperKites, "r170w80")?
+    let chart = flight.terrain.chart
+    let socks = flight.windsocks()
+    assert socks.len() == 4 * Pad.count() && socks[2] != socks[6]
+    for pad in Pad.values() {
+        let at = 4 * pad.index()
+        let p = chart.windsock(pad)
+        let wind = chart.wind(.Crosswind, flight.clock, p.raised(16.4))
+        assert socks[at] == p.x && socks[at + 1] == p.z
+        assert close(socks[at + 2] * wind.speed, wind.flow.x) && close(socks[at + 3] * wind.speed, wind.flow.z)
+    }
+}
+
 test "trees avoid water, pads, cliffs and snow" {
     let chart = Chart.survey(27)
     assert !chart.can_grow(0.0, 0.0, chart.ground(0.0, 0.0)) && !chart.can_grow(0.0, 1440.0, chart.ground(0.0, 1440.0))
@@ -168,5 +182,6 @@ test "snow stays near the lens, falls and comes back the same" {
         let p = particles[73].at(is_rain, 2.0, eye)
         let q = particles[73].at(is_rain, 2.02, eye)
         assert p.y > q.y && p.y - q.y < 1.0 && p.ground_distance(q) < 1.0
+        assert particles[73].at(is_rain, 2.0, eye.raised(0.05)).sub(p).length() < 0.0001
     }
 }

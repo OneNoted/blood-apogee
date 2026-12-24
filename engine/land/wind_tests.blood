@@ -27,6 +27,12 @@ test "the ground shelters a parked courier, and a front varies in time and heigh
     }
 }
 
+test "a squall gets darker while it lasts" {
+    let chart = Chart.survey(2)
+    let p = chart.pad(.SparQuay)
+    assert chart.wind(.Squall, 5000, p).dusk > chart.wind(.Squall, 0, p).dusk + 0.2
+}
+
 test "half a second changes the wind only a little" {
     let chart = Chart.survey(65535)
     let p = vec3(115.0, 900.0, 216.0)

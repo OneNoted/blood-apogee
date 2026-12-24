@@ -87,6 +87,15 @@ test "a tape flies the same however it is cut" {
     assert std.json.encode(cut.report()) == std.json.encode(whole.report())
 }
 
+test "the wind gauge reads the air around the courier, and the air aloft for a parked one" {
+    let flight = flown(27, .PaperKites, "r170w80")?
+    let breeze = flight.breeze()
+    assert breeze.speed == flight.wind().speed && breeze.speed > 0.0
+    assert breeze.aim > 315 && breeze.aim < 360 && breeze.aloft_heading < 180
+    let parked = Flight.new(2, .LastLight).breeze()
+    assert parked.speed == 0.0 && parked.aloft_speed > 5.0
+}
+
 @budget(max_heap_allocs: 0)
 priv fn fly_without_allocating(mut flight: Flight, controls: Controls, ticks: u64) {
     for _ in 0..ticks { flight.tick(controls) }
