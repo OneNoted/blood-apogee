@@ -1,219 +1,99 @@
 # Apogee
 
-Fly a twin-rotor courier for the mountain post in the Kitefall Range. A sheltered lake lies between the mail sheds at Spar Quay and the weather bell at Old Chime. Six landing grounds serve the basin. Apogee is a three-dimensional flight engine and pilot’s atlas written in Blood.
+A 3D mountain flight game for the browser: fly a small twin-fan aircraft through generated mountains and deliver the mail, in wind, snow and squalls. A terminal program flies, scores and races the same flights as text.
 
-## Play offline
+**[Play it in the browser](https://onenoted.github.io/blood-apogee/)** | [Guides](#guides) | [Releases](https://github.com/OneNoted/blood-apogee/releases/latest) | [![CI](https://github.com/OneNoted/blood-apogee/actions/workflows/ci.yml/badge.svg)](https://github.com/OneNoted/blood-apogee/actions/workflows/ci.yml)
 
-Open **apogee.html** in a browser with WebGL 2. To make the file yourself, install Blood and mise as below, run `mise run game`, then open `build/apogee.html`. The whole game travels with that file. No web server or installation on the playing machine is necessary.
+[![The orange aircraft from behind, about to pass a striped ring in front of the landing pad and lighthouse of Lark Island, with speed, height and keys along the lower edge](docs/pictures/flight.webp)](https://onenoted.github.io/blood-apogee/)
 
-Pick **First ferry** and press **Start flight**. Hold R to rise 30 metres, then W to accelerate north. At around 110 metres from Lark Island the brake forecast should be inside the circle. Hold S until nearly stationary, then keep it down and add F to lower. For a demonstration, choose **Fly along** from the job board. Take over with any flight control.
+Hold R to rise, W to fly, S to brake and F to land. It works with a mouse and on a touch screen, too.
 
-| Input | Action |
+## What you can do
+
+- **Fly seven jobs**, from a hop across the lake to a delivery in a squall at dusk. Every chart number from 0 to 65535 makes another mountain range. See the [pilot’s guide](docs/flying.md).
+- **Race a recording** of yourself, a friend or the autopilot. A blue aircraft repeats its keys, and every ring shows who is ahead.
+- **Hand over the controls.** Press E and the autopilot flies the next leg with the keys that you have. Any key takes over again.
+- **Write a flight as text.** `apogee post first-ferry r50w780s170f260` flies it, scores it and gives the same result as the game. See [Apogee in a terminal](docs/terminal.md).
+- **Put the engine in your own page.** It is a WebAssembly module of 304 KB without imports. See the [embedding guide](docs/wasm.md).
+
+## Install
+
+The [browser version](https://onenoted.github.io/blood-apogee/) needs nothing but WebGL 2. For a computer without a connection, save the game as [one file](https://onenoted.github.io/blood-apogee/apogee.html).
+
+For the terminal, take a program from the [latest release](https://github.com/OneNoted/blood-apogee/releases/latest): `apogee-linux-x86_64.tar.gz`, `apogee-linux-arm64.tar.gz` or `apogee-macos-arm64.tar.gz`.
+
+Or build it. You need Clang and [Blood](https://blood-lang.org):
+
+```sh
+curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh
+export PATH="$HOME/.blood/bin:$PATH"
+git clone https://github.com/OneNoted/blood-apogee
+cd blood-apogee
+mkdir -p build && blood build -o build/apogee
+export PATH="$PWD/build:$PATH"
+```
+
+With [mise](https://mise.jdx.dev), `mise trust` and then `mise run game` packs the browser game into `build/apogee.html`.
+
+## A first session
+
+A script is a run of keys and how long to hold them, 50 ticks to the second. This one rises for a second, flies north for 15.6, brakes and lowers:
+
+```console
+$ apogee post first-ferry r50w780s170f260
+First ferry    /    Delivered    /    1 of 1 stops
+Docked at Lark Island   /   chart 27   /   tick 1232 at 50 Hz
+East 0 m   North -482 m   Altitude 120 m   Clearance 0 m
+Heading 0   Speed 0 m/s   Climb 0 m/s
+Track 958 m   Battery 84%
+Elapsed 24640 ms    Limit 70 s    Recharged 0 units
+  Lark Island   frame 1232   2 m from centre   86/100
+Score 526 points
+```
+
+Is the autopilot better?
+
+```console
+$ apogee race first-ferry r50w780s170f260 director
+First ferry   Chart 27   Lost
+Pilot 24640 ms   Rival 22880 ms
+Delivery 526/523   Stamps 225/264
+To Lark Island
+  Ring 1   7317 ms   200 ms ahead   Sector -200 ms   Stamp margin -13
+  Ring 2   11026 ms   200 ms ahead   Sector 0 ms   Stamp margin -26
+  Ring 3   14573 ms   200 ms ahead   Sector 0 ms   Stamp margin -39
+  Landed   24640 ms   1760 ms behind   Sector 1960 ms   Stamp margin -39
+```
+
+You were faster in the air and lost on the way down. `apogee cockpit` is a prompt to try again: time stands still until you enter keys, and `undo` takes them back.
+
+## Guides
+
+[Pilot’s guide](docs/flying.md), [Apogee in a terminal](docs/terminal.md), [the engine](docs/engine.md), [embedding it](docs/wasm.md), [changes](CHANGELOG.md)
+
+## How it works
+
+Everything but the page around the canvas is written in [Blood](https://blood-lang.org): terrain, flight, wind, autopilot, cameras, models and sound. The engine moves in ticks of 20 milliseconds, and a function that reads files, a clock or the network would have to say so with `needs`. None of them does. So a flight is only its chart, its job and its keys, and a saved first ferry has 24 bytes.
+
+The types keep a flight honest: an aircraft is `Docked` on a pad, `Flying` or `Lost` with a cause, and nothing else can be written down. A tick allocates no memory, which a `@budget` in a test checks. One frame for the browser, with all its triangles, takes the engine about 0.06 ms, or 0.2 ms in snow. JavaScript passes them to WebGL 2.
+
+| Folder | Contents |
 | --- | --- |
-| W / X | Thrust / reverse |
-| A / D | Turn left / right |
-| R / F | Rise / lower |
-| S | Brake or charge |
-| E / T | Assist for one leg / change the speed of assistance or replay |
-| C | Cycle cameras. Drag to look around, scroll to zoom |
-| M / Q | Pause for a map / toggle route marks and rings |
-| G | Show or hide the replay aircraft in a race |
-| V | Switch sound on or off |
-| H / Esc | Read the flight guide / pause |
+| [engine](engine) | Terrain, aircraft, jobs, autopilot, models and sound. [What is where](docs/engine.md) |
+| [cli](cli) | The terminal program |
+| [wasm](wasm) | The module for browsers |
+| [web](web), [site](site) | The game’s JavaScript, styles and shaders, the page, and the Blood program that packs them |
+| [tests](tests) | Checks in Node: the module against the terminal program, and the game in Chromium |
 
-Sound starts off. Press V or select the speaker on the board or pause sheet. Two quick taps tell you when braking should bring you inside the circle. An ascending pair signals a stable approach. A descending pair warns of an urgent hazard. Keep checking the gauges as you descend.
+`mise run test` runs the Blood tests, `mise run test-module` compares 21 flights bit by bit, and `mise run test-game` plays the game.
 
-On touch screens hold multiple controls with separate fingers. Release to coast and hold altitude. The clock starts on takeoff and keeps running during deliveries. The white arrow on the landing display shows your position relative to the pad. The hollow dot forecasts your stopping point. Green indicates a good brake or a steady approach. Cross the circle with care. The battery, bank and sink limits still apply.
+## Limits
 
-On the last three jobs the blue arrow shows which way the wind blows relative to your nose. The number beside it is horizontal wind speed. **Aloft** gives the reading 48 metres above the pad. Turn toward **Aim** at cruise to offset drift. On final approach, the bearing changes to the direction of local airflow. Use the brake to steady the ship above the circle.
+- It is a game, not a trainer. Thrust, drag and battery are simplified, the aircraft is one point to the terrain, and trees and buildings are scenery.
+- No gamepad, and no other players: races are against recordings.
+- Scores and the last flight stay in one browser. Save a log to keep a flight.
+- Blood is pre-alpha, and so is this.
 
-Paused and finished flights have a replay timeline, a five-second rewind and **Save log**. To branch from replay, scrub to the moment you want and choose **Take over**. The built-in log keeps the last active flight if local storage is available. Another flight can replace it. Save a separate `.apg` file before switching. **Open log** reads the same files as the command line. Assisted, imported and practice flights leave manual records intact.
+## Close relatives
 
-Run `mise run test-game` with Chromium available as `chromium` or set `CHROMIUM` to its executable. Add `-- --shots` to capture selected screens in `build/screens`. The checks use a disposable profile, local files, a controlled frame clock and real keyboard and pointer events.
-
-## Open a chart
-
-Install [Blood](https://blood-lang.org) and [mise](https://mise.jdx.dev/), then build the program.
-
-```sh
-mise trust
-mise run build
-build/apogee --help
-build/apogee map
-build/apogee pads
-build/apogee profile ash-crane old-chime
-build/apogee clearance ash-crane old-chime 5
-build/apogee route rookstead old-chime
-build/apogee profile spar-quay lark-island --csv
-```
-
-Choose a seed from 0 to 65535. Each chart spans 4.8 km. North is up. The symbols run from lake (~) through low ground (. :) to the highest peaks (^ #). Digits mark the closest printed cells to the landing grounds. Use `pads` for their exact positions.
-
-The first crossing on every chart is 960 metres north from Spar Quay to Lark Island. On chart 27 the run from Ash Crane to Old Chime is 1,375 metres on a bearing of 82 degrees. The highest sample is 433 metres.
-
-## Fly the courier
-
-```sh
-build/apogee fly r50w780s170f260
-build/apogee fly "r50 wr50 wd80 s70" --json
-build/apogee fly r50w350s150f650 --csv
-```
-
-The first flight lifts from Spar Quay for one second, accelerates north for 15.6 seconds, brakes over the island and eases down. Touchdown comes at tick 1232, just over two metres from the centre of the landing circle. The last flight stops too early and lands off the field.
-
-Each group of keys ends in a tick count. There are 50 ticks per second. Use **w** for thrust, **s** for braking, **x** for reverse, **a/d** for left/right and **r/f** for climb/descent. A dot releases the controls. Hold several keys at once with a chord like `wr30`. A script can span up to six minutes.
-
-Raise the collective before trying to move. The flight computer holds altitude in still air and softens descent near the ground. Allow room to brake. Touch down inside a 46-metre circle at up to 10 m/s horizontal speed and 4.5 m/s sink, banked at most 0.42 radians. A landing outside the circle, a water strike or leaving the chart ends the flight. The ceiling is 1,100 metres.
-
-Use `--json` for the final craft state or `--csv` for every frame through first impact. In CSV the `frame` column counts all commands, including time spent parked. The craft counts active flight ticks. Angles are in radians clockwise from north for heading, right bank positive and nose down positive. The engine tracks a point at skid height. The console uses calm air and an empty hold.
-
-## Practise in moving air
-
-```sh
-build/apogee wind squall old-chime 120 90
-build/apogee fly r130.250 --sky crosswind
-build/apogee fly r130s250 --sky crosswind --csv
-```
-
-The first command reports the evening squall at Old Chime, two minutes in and 90 metres above the field. Read wind directions as the bearing the air is moving **toward**. Sky 0 is clear, 1 has a crosswind from the west, 2 brings snow flurries and 3 brings an evening squall.
-
-Take off into the crosswind on chart 27. After climbing for 130 ticks and releasing the controls for another 250, the courier is 52 metres east of its pad. Repeat with the brake held to keep it near the quay. Wind varies with height, location and time. The ground shelters the last few metres of descent. Practice flights carry an empty hold.
-
-## Take a contract
-
-```sh
-build/apogee jobs
-build/apogee post first-ferry r50w780s170f260
-build/apogee post signed-and-sealed r50w780s170f260rd50d51s40w780s170f260
-build/apogee post winter-lens r50w780s170f260 --json
-```
-
-The board lists each itinerary and time limit. Fly to each marked pad in order. Landing elsewhere is a legal stop. The timer keeps running on the ground. Hold **s** while parked at Spar Quay, Rookstead or Blueglass to charge five units a second. A full pack holds 180 units and powers a light hover for three minutes. A laden courier accelerates and climbs more slowly.
-
-The first job ends at Lark Island. The second brings a signed permit back to Spar Quay. **The winter lens** adds a heavy case at Lark Island and an uphill approach to Blueglass. **The bell circuit** visits the other four stations and finishes back at Spar Quay. Include time for charging on the long run. A flat pack away from a charger strands a parked courier. In flight, the rotors spin down and the courier falls.
-
-**Paper kites** takes you north into a crosswind, then east with the air behind you. **Frost line** sends ice picks up the quarry road in driving snow. **Last light** follows the evening squall to Old Chime, then heads west into the wind. Charge at Rookstead before climbing to the bell and at Blueglass before heading home. Try `build/apogee director last-light` to see the last route in full.
-
-A complete contract earns 250 points per delivery, two per second left and a 100-point bonus for beating or matching the board time. Each landing adds up to 100 more. Half the landing score depends on distance from the centre, a quarter on ground speed and a quarter on sink rate. On chart 27 the example return flight earns 891 points.
-
-## Collect sky stamps
-
-Each leg has three optional rings. The striped one is next. Paired chevrons mark the sides of the route. The three dots below the destination show your progress and the number beside them gives the height correction. Q hides the rings and route marks. The game still scores the flight. The best manual badge for each job and chart appears on its ticket.
-
-Ring positions stay fixed if you take a detour. The first forward crossing is final. Pass the centre of your skids through the ring for up to 100 points. A touch on the rim earns 20 and a miss earns zero. All deliveries, elapsed times and regular scores stay the same.
-
-```sh
-build/apogee stamps first-ferry
-build/apogee stamps first-ferry r50w780s170f260
-build/apogee stamps first-ferry r75w780s170f320 --json
-```
-
-On the first crossing the centres are 154 metres above sea level, 34 metres above Spar Quay. The quick ferry earns 225 stamp points and Silver. Spend a little longer climbing for a perfect 300 and Gold. In the cockpit use `stamps` before takeoff for gate positions, or after a crossing for a breakdown with time, rightward error and height error. Try the same command after `resume` to score an old log.
-
-Complete the delivery with at least half the rings collected for Bronze. Average 65 points per ring including misses for Silver. Collect every ring and average 90 for Gold.
-
-## Race a replay
-
-Finish a flight and choose **Race this log**. You can also use **Fly along** to set a target or **Open log** to race a completed `.apg` from another pilot. On takeoff a blue copy follows the recorded inputs. It cannot collide with you. The arrow on the timing panel points toward the ghost relative to your heading. Tap the panel or press G to hide the copy. The map shows its position even when it’s out of view.
-
-Each ring and delivery updates your split. Open the comparison on the pause or results sheet for a breakdown in seconds and stamp points. **Rematch** keeps the original opponent. **Race this log** uses your new flight as the target instead. Seeking and rewinding move both aircraft together. **Continue flight** restores both aircraft when local storage is available. **Save log** exports only your own controls. Keep a copy of the other file to race the same opponent on another device.
-
-```sh
-build/apogee race first-ferry r50w780s170f260 r75w780s170f320
-build/apogee race first-ferry r50w780s170f260 director --json
-build/apogee save quick.apg first-ferry r50w780s170f260
-build/apogee race first-ferry director @quick.apg
-```
-
-Either entry can be a script, a log prefixed with `@`, or `director`. The rival on the right must have completed the same chart and job. The pilot on the left can be partway through. Each row gives the elapsed time at that ring or delivery, the overall lead, time gained or lost since the previous row and the difference in stamp points. A negative time is faster. A positive stamp margin means better aim. Time decides the race, including time on the ground.
-
-In the last example the director is 200 ms behind through the three rings but makes up 1,960 ms on the descent. A miss still counts for timing. You need a successful delivery to win.
-
-## Inspect the flight radio
-
-```sh
-build/apogee radio first-ferry r75w780s170f320
-build/apogee radio last-light r105w140 --json
-```
-
-The first command lists a climb, three centre stamps and a Gold finish. The second reports the flight events and six mixer channels during a squall. Radio times count the simulation tick where a cue becomes available, up to 20 ms after the exact ring crossing. The log lists route events. Approach calls in the cockpit depend on which instrument readings the player has just seen.
-
-Export a single sound with `build/apogee voice centre-stamp centre.wav`. Choose a new filename. The result is a mono 24 kHz, 16-bit RIFF/WAVE file. The two-second loops are `fan`, `air`, `wash`, `shower` and `charger`. The other voices are radio calls.
-
-## Read the wind along a route
-
-```sh
-build/apogee briefing paper-kites
-build/apogee briefing paper-kites --delay 15
-build/apogee briefing frost-line r80w120 --json
-```
-
-The first two briefings compare leaving Spar Quay now with waiting 15 seconds. The third starts in the air. In the cockpit type `weather` to sample the remaining route, or `weather 15` to consider a delay while parked. These queries leave the clock and controls alone.
-
-Five marks span the next crossing at the suggested altitudes. Tail is positive when the wind pushes you forward, cross when it pushes you right. Aim is the compass heading that counters drift at the loaded cruising speed. Plan extra time to turn, climb, slow down and land. The model samples each quarter at the estimated time of arrival using the ground speed at the previous mark.
-
-## Time the approach
-
-`build/apogee forecast first-ferry r50w780 w` projects three more seconds at full thrust. It also checks a separate braking manoeuvre. On this approach, braking now would leave you two metres from the island pad. In the cockpit use `check w`, `check sf` or `check .` to look ahead without changing the flight. The lookout warns of ground, water, boundary and landing hazards.
-
-For a closer look try `build/apogee approach first-ferry r50w780 w` and then `build/apogee approach first-ferry r50w780s170 sf`. Watch the ground speed drop from 683% of the limit to 1%. A good brake forecast leaves you over the circle. Check the sink rate and bank as you come down. Add `--json` for the [landing display](docs/wasm.md#landing-display).
-
-## Fly with the director
-
-```sh
-build/apogee director bell-circuit
-build/apogee director first-ferry --script
-```
-
-The director surveys each remaining leg and flies it using ordinary inputs. See how it banks into a turn, leaves enough room to brake, eases down over a landing circle and tops up before a long stretch without a charger. The compact tape can be flown again with `post`.
-
-In the cockpit, type `route` to see the rest of the approach. Use `auto` to take the next delivery or `demo` for the whole contract. The director tries the route in a copy of the current flight. If the attempt would miss the deadline or hit the terrain, you keep the original position. You can still try a different approach. Use `undo` or `back` to practise the end of a flight yourself.
-
-## Pause between moves
-
-```sh
-build/apogee cockpit first-ferry
-```
-
-At the prompt, try `r50`, then `w780`. Press Enter after each. At 68 m/s with just over 100 metres remaining, brake with `s170`. Use `f260` to descend. The clock stops while you consider the next move. Type `help` for the other controls, `tape` for your replay or `quit` to close the console.
-
-Use `undo` to remove the last continuous chord, `back 50` to rewind a second or `retry` to start over. These also work after a loss. Save any flight with `save ferry.apg`. Each save requires a new file name.
-
-```sh
-build/apogee save inbound.apg first-ferry r50w780
-build/apogee load inbound.apg --script
-build/apogee load inbound.apg s170f260
-build/apogee resume inbound.apg
-```
-
-A flight log stores the chart, job and actual controls up to the last simulated tick. Loading recreates the flight from takeoff. The reader checks the version, lengths, chord combinations, checksum and ending. Both `load` and `resume` keep the original file intact.
-
-## Export and verify
-
-```sh
-build/apogee mesh > kitefall.obj
-```
-
-The Wavefront mesh includes the bed, water plane and six station points. See the [engine guide](docs/engine.md) for units, contact semantics, control masks and the binary format.
-
-## Use the terrain
-
-Call `reach(seed)` to build a region. A point has x east, y elevation, z south in metres. The CSV and pilot's directory print northing, the negative of z. The lake surface is at 24 metres. Valid x and z positions run from −2400 to 2400 inclusive.
-
-Query `node(region, i, j)` for a bed elevation with grid indices 0 through 120. The 40-metre cells split along their northwest to southeast diagonal. `surface(region, x, z)` returns height, slopes and a water flag. It clamps outside queries to the edge. Call `in_bounds(x, z)` separately to test the boundary.
-
-`transect(region, from, to)` samples the direct line between two pad IDs at intervals up to 20 metres. The summary rounds peak samples upward. CSV values round to the nearest metre. Narrow terrain features between samples can be higher. These charts describe a fictional landscape.
-
-## Check a direct crossing
-
-`clearance 27 3 4 5` joins points five metres above each strip. On the way to Old Chime the rising track clips a slope after 1,203 metres. With eleven metres above both strips the line clears the ground.
-
-`sweep(region, p, q)` traverses cell edges and the diagonal dividing each pair of terrain triangles. Its result gives the first contact time as a fraction of the segment, and the lowest clearance anywhere along the line. A graze is a hit. For repeated queries on the same chart, use `sweep_cached(region, mut cell, p, q)` with a `Cell {}` initialized once. Both endpoints must lie inside the chart. The query tracks a single point, so allow room for wings and landing gear.
-
-## Plan a mountain crossing
-
-`route 27 5 4` gives a climb schedule for Rookstead to Old Chime. The planner checks a strip 50 metres wide, keeps 42 metres above the highest ground in each section and begins climbing early enough to clear the next crest. Follow the recommended altitudes from the top of your initial climb until you are ready to land. These are geometric limits. Allow time to turn, slow down and correct for drift.
-
-## Embed the simulator
-
-`mise run wasm` builds an import-free WebAssembly module. The [embedding guide](docs/wasm.md) shows how to step two independent flights, read instruments, measure a route and exchange APG1 logs with the cockpit. Run `mise run test-module` with Node.js to compare its flights and logs with the program, bit by bit.
+[Cartograph](https://github.com/OneNoted/blood-cartograph) is a trading game on seven islands with the same idea of replays. [Fulcrum](https://github.com/OneNoted/blood-fulcrum) is a 2D physics engine with a workshop for machines. They belong to a [collection of programs in Blood](https://github.com/OneNoted/blood-transfusions-boogaloo).

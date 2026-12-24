@@ -146,7 +146,7 @@ To Lark Island
   <div class="columns">
     <p>Time moves in steps of 20 milliseconds, whatever your frame rate is. The mountains, the wind and the snow follow from the chart number and the clock. So a flight is nothing but its keys, and a saved First ferry is a file of 24 bytes.</p>
     <p>The engine is written in <a href="https://blood-lang.org">Blood</a>, a young compiled language. In Blood a function that touches files, the clock or the network has to say so, and the compiler checks it. No function of the engine does, so a replay depends on its keys and on nothing else.</p>
-    <p>In the browser the engine runs as a WebAssembly module of 304 KB that imports nothing. For every frame it moves the aircraft and builds the rings, the fans and the snow as triangles. That takes about 0.05 milliseconds in clear air and 0.17 in snow on a desktop PC. WebGL 2 draws the rest.</p>
+    <p>In the browser the engine runs as a WebAssembly module of 304 KB that imports nothing. For every frame it moves the aircraft and builds the rings, the fans and the snow as triangles. That takes about 0.06 milliseconds in clear air and 0.2 in snow on a desktop PC. WebGL 2 draws the rest.</p>
     <p>The autopilot plans like a careful pilot: it surveys a strip of ground 50 metres wide, keeps 42 metres above its highest point and starts to climb early enough. Tests let it fly every job on 48 charts.</p>
   </div>
   <div class="limits">
