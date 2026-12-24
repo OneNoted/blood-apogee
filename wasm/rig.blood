@@ -38,11 +38,11 @@ pub fn Game.look(mut game: Game, look: Look, seconds: f64) -> Rig {
     rig.pose("eye", lens.pose)
     rig.pose("craft", craft.pose())
     rig.part("lens", [lens.half_width, lens.half_height, lens.near, lens.far])
-    let wind = if look.view == .Map { CALM.clone() } else { flight.wind() }
+    let wind = if look.view == .Map { CALM } else { flight.wind() }
     rig.part("weather", [wind.haze, wind.snow, wind.rain, wind.dusk])
     rig.part("socks", flight.windsocks())
     let pads: Vec<f64> = []
-    for pad in every<Pad>() {
+    for pad in Pad.values() {
         let p = lens.project(flight.terrain.chart.pad(pad))
         pads.append_copy([p.x, p.y, p.z])
     }

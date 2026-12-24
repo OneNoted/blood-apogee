@@ -1,6 +1,6 @@
 namespace apogee
 
-@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json, cli.Value)
+@derive(Copy, Eq, std.Enum, std.Json, cli.Value)
 pub enum Pad {
     @cli.Value(alias: "0") @std.Name(text: "Spar Quay") SparQuay
     @cli.Value(alias: "1") @std.Name(text: "Lark Island") LarkIsland

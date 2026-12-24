@@ -36,7 +36,7 @@ pub fn report(id: u64, mut out: [u8]) -> u32 { with_game(id) { mut game => write
 
 @export("take_off")
 pub fn take_off(id: u64, chart: u32, job_number: u32) -> u32 {
-    let .Some(job) = numbered<Job>(job_number.to_u64()) else { return 0 }
+    let .Some(job) = Job.at(job_number.to_u64()) else { return 0 }
     if chart > 65535 { return 0 }
     order(id) { mut game => game.take_off(chart.to_u16(), job) }
 }
@@ -93,7 +93,7 @@ pub fn save_rival(id: u64, mut out: [u8]) -> u32 {
 pub fn look(
     id: u64, view_number: u32, aspect: f64, yaw: f64, tilt: f64, zoom: f64, inset: f64, seconds: f64, mut out: [f32],
 ) -> u32 {
-    let .Some(view) = numbered<View>(view_number.to_u64()) else { return 0 }
+    let .Some(view) = View.at(view_number.to_u64()) else { return 0 }
     let is_valid = aspect >= 0.2 && aspect <= 6.0 && zoom >= 0.5 && zoom <= 2.0
         && inset >= 0.0 && inset <= 0.5 && yaw.is_finite() && tilt.is_finite() && seconds.is_finite()
     if !is_valid { return 0 }
@@ -105,7 +105,7 @@ pub fn look(
 
 @export("build")
 pub fn build(id: u64, model_number: u32, seconds: f64) -> u32 {
-    let .Some(model) = numbered<Model>(model_number.to_u64()) else { return 0 }
+    let .Some(model) = Model.at(model_number.to_u64()) else { return 0 }
     if !seconds.is_finite() { return 0 }
     with_game(id) { mut game => game.build(model, seconds).to_u32() }
 }
@@ -132,7 +132,7 @@ pub fn listen(id: u64, is_fast: u32, mut out: [f64]) -> u32 {
 
 @export("voice")
 pub fn voice(number: u32, mut out: [f32]) -> u32 {
-    let .Some(voice) = numbered<Voice>(number.to_u64()) else { return 0 }
+    let .Some(voice) = Voice.at(number.to_u64()) else { return 0 }
     let count = voice.samples()
     for i in 0..std.num.min(out.len(), count) { out[i] = voice.sample(i).to_f32() }
     count.to_u32()

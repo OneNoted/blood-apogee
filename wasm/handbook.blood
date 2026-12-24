@@ -47,19 +47,19 @@ pub fn Handbook.new() -> Handbook {
     let game = Game.new()
     let rig = game.look(Look { aspect: 1.0 }, 0.0)
     Handbook {
-        jobs: [job_card(job) for job in every<Job>()],
+        jobs: [job_card(job) for job in Job.values()],
         fields: [
-            FieldCard { id: pad, name: pad.name(), has_charger: pad.has_charger() } for pad in every<Pad>()
+            FieldCard { id: pad, name: pad.name(), has_charger: pad.has_charger() } for pad in Pad.values()
         ],
-        advice: labels(), endings: labels(), losses: labels(), badges: every(), views: every(), models: every(),
-        materials: every(), voices: every(),
+        advice: labels(), endings: labels(), losses: labels(), badges: Badge.values(),
+        views: View.values(), models: Model.values(), materials: Material.values(), voices: Voice.values(),
         rig: std.mem.take(mut rig.parts), ticks_per_second: HZ, sample_rate: SAMPLE_RATE, max_file: MAX_FILE,
     }
 }
 
-priv fn labels<T: std.Name + std.BitFlags + std.arena.Ordinal + std.Copy>() -> Vec<Label<T>> {
+priv fn labels<T: std.Name + std.Variants + std.Copy>() -> Vec<Label<T>> {
     let cards: Vec<Label<T>> = []
-    for id in move every<T>() { cards.push(Label { name: id.name(), id }) }
+    for id in move std.Variants.values<T>() { cards.push(Label { name: id.name(), id }) }
     cards
 }
 

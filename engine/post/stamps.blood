@@ -17,7 +17,7 @@ pub struct Pass {
     pub points: u64
 }
 
-@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json)
+@derive(Copy, Eq, std.Enum, std.Json)
 pub enum Badge {
     @std.Name(text: "Unranked") Unranked
     @std.Name(text: "Bronze") Bronze

@@ -65,7 +65,7 @@ test "a mountain ends the contract with time in reserve" {
 }
 
 test "every contract visits real pads, never twice in a row, and leaves time" {
-    for job in every<Job>() {
+    for job in Job.values() {
         let contract = job.contract()
         assert !contract.legs.is_empty() && contract.par < contract.limit && contract.limit <= MAX_TICKS
         let last = Pad.SparQuay

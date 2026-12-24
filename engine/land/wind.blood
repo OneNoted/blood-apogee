@@ -1,6 +1,6 @@
 namespace apogee
 
-@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json, cli.Value)
+@derive(Copy, Eq, std.Enum, std.Json, cli.Value)
 pub enum Sky {
     @cli.Value(alias: "0") @std.Name(text: "Clear") Clear
     @cli.Value(alias: "1") @std.Name(text: "Crosswind") Crosswind
@@ -8,7 +8,7 @@ pub enum Sky {
     @cli.Value(alias: "3") @std.Name(text: "Evening squall") Squall
 }
 
-@derive(std.Json)
+@derive(Copy, std.Json)
 pub struct Wind {
     pub flow: Vec3
     pub speed: f64
@@ -31,7 +31,7 @@ pub fn Chart.wind(chart: Chart, sky: Sky, tick: u64, p: Vec3) -> Wind {
 
 pub fn Chart.wind_over(chart: Chart, sky: Sky, tick: u64, p: Vec3, floor: f64) -> Wind {
     let (intensity, heading): (f64, f64) = match sky {
-        .Clear => return CALM.clone(),
+        .Clear => return CALM,
         .Crosswind => (0.42, std.f64.PI * 0.5),
         .Flurries => (0.72, std.f64.PI * 1.26),
         .Squall => (1.0, std.f64.PI * 0.73),
@@ -52,7 +52,7 @@ pub fn Chart.wind_over(chart: Chart, sky: Sky, tick: u64, p: Vec3, floor: f64) -
     let flow = vec3(speed * angle.sin(), vertical, -speed * angle.cos())
     let wind = Wind {
         flow, speed, heading: if speed > 0.0 { compass(ZERO.course_to(flow)) } else { 0 }, strength, exposure,
-        ..CALM.clone()
+        ..CALM
     }
     match sky {
         .Clear | .Crosswind => {},

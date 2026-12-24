@@ -1,7 +1,7 @@
 namespace apogee
 
 test "the director completes every job, and its tape flies without it" {
-    for job in every<Job>() {
+    for job in Job.values() {
         let start = Flight.new(27, job)
         let tape = start.direct(5).get()?
         let flight = Flight.replay(27, job, tape)
@@ -23,7 +23,7 @@ test "four calm deliveries keep their reference times and points" {
 
 test "the director finds a line on random charts" (seed: u64) {
     let rng = std.rand.seeded(seed)
-    let job = every<Job>()[seed % 7]
+    let job = Job.values()[seed % 7]
     let flight = Flight.new(rng.below(65536).to_u16(), job)
     let tape = flight.direct(5).get()?
     flight.fly(tape)

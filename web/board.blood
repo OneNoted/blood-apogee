@@ -2,7 +2,7 @@ namespace apogee.web
 
 pub fn job_list() -> str {
     let list = ""
-    for job in move apogee.every<apogee.Job>() {
+    for job in apogee.Job.values() {
         let contract = job.contract()
         let stops = contract.legs.len()
         let seconds = contract.limit / apogee.HZ
@@ -17,7 +17,7 @@ pub fn job_list() -> str {
 
 pub fn routes(chart: apogee.Chart) -> str {
     let drawn = ""
-    for job in move apogee.every<apogee.Job>() {
+    for job in apogee.Job.values() {
         drawn.push("<path id=\"route-${job.index()}\" d=\"M${on_map(chart.pad(.SparQuay), " ")}")
         for leg in job.contract().legs { drawn.push("L${on_map(chart.pad(leg.to), " ")}") }
         drawn.push("\"/>")
@@ -27,7 +27,7 @@ pub fn routes(chart: apogee.Chart) -> str {
 
 pub fn pad_labels(chart: apogee.Chart) -> str {
     let labels = ""
-    for pad in move apogee.every<apogee.Pad>() {
+    for pad in apogee.Pad.values() {
         let at = chart.pad(pad)
         let (left, top) = (percent(at.x), percent(at.z))
         labels.push("<li style=\"left:$left%;top:$top%\"><b>${pad.name()}</b> ${at.y.to_u64()} m</li>\n")

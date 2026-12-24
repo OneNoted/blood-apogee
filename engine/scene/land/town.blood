@@ -1,7 +1,7 @@
 namespace apogee
 
 pub fn Mesh.towns(mut mesh: Mesh, chart: Chart) {
-    for pad in every<Pad>() { mesh.town(chart, pad) }
+    for pad in Pad.values() { mesh.town(chart, pad) }
 }
 
 pub fn Pad.paint(pad: Pad) -> u32 {
@@ -25,7 +25,7 @@ pub fn Chart.windsock(chart: Chart, pad: Pad) -> Vec3 { chart.pad(pad).add(vec3(
 pub fn Flight.windsocks(flight: Flight) -> Vec<f64> {
     let socks: Vec<f64> = []
     let chart = flight.terrain.chart
-    for pad in every<Pad>() {
+    for pad in Pad.values() {
         let p = chart.windsock(pad)
         let wind = chart.wind_over(flight.contract.sky, flight.clock, p.raised(16.4), p.y)
         let is_calm = wind.speed == 0.0

@@ -1,6 +1,6 @@
 namespace apogee
 
-@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json)
+@derive(Copy, Eq, std.Enum, std.Json)
 pub enum Advice {
     @std.Name(text: "Fly toward the beacon") Cruise
     @std.Name(text: "Climb off the pad") Launch

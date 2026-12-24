@@ -3,7 +3,7 @@ namespace apogee
 pub const SAMPLE_RATE: u64 = 24_000
 priv const LOOP: u64 = 2 * SAMPLE_RATE
 
-@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json, cli.Value)
+@derive(Copy, Eq, std.Enum, std.Json, cli.Value)
 pub enum Voice {
     @std.Name(text: "Fan") Fan
     @std.Name(text: "Airflow") Air

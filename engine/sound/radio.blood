@@ -29,15 +29,20 @@ priv fn Flight.closing_call(flight: Flight, ending: Ending) -> Voice {
     }
 }
 
+@derive(Copy, Eq, std.arena.Ordinal)
+pub enum Alert { BrakeNow, LinedUp, Danger }
+
+pub fn Alert.voice(alert: Alert) -> Voice {
+    match alert { .BrakeNow => .BrakeNow, .LinedUp => .LinedUp, .Danger => .Danger }
+}
+
 @derive(Copy)
 pub struct Radio {
     heard: u64 = 0
     stops: u64 = 0
-    alert: Option<Voice> = .None
+    alert: Option<Alert> = .None
     quiet_until: [u64; 3] = [0; 3]
 }
-
-priv fn alert_slot(alert: Voice) -> u64 { alert.index() - Voice.BrakeNow.index() }
 
 pub fn Radio.tune(mut radio: Radio, flight: Flight, approach: Approach) {
     radio = Radio { heard: flight.clock, stops: flight.stops(), alert: flight.alert(approach) }
@@ -57,15 +62,14 @@ pub fn Radio.listen(mut radio: Radio, flight: Flight, approach: Approach, is_fas
     if event.is_some() { event } else { signal }
 }
 
-priv fn Radio.raise(mut radio: Radio, alert: Option<Voice>) -> Option<Voice> {
-    let .Some(voice) = alert else { return .None }
-    let slot = alert_slot(voice)
-    if radio.heard < radio.quiet_until[slot] { return .None }
-    radio.quiet_until[slot] = radio.heard + LOCKOUT
-    alert
+priv fn Radio.raise(mut radio: Radio, alert: Option<Alert>) -> Option<Voice> {
+    let .Some(signal) = alert else { return .None }
+    if radio.heard < radio.quiet_until[signal.index()] { return .None }
+    radio.quiet_until[signal.index()] = radio.heard + LOCKOUT
+    .Some(signal.voice())
 }
 
-pub fn Flight.alert(flight: Flight, approach: Approach) -> Option<Voice> {
+pub fn Flight.alert(flight: Flight, approach: Approach) -> Option<Alert> {
     if !flight.is_active() || flight.craft.status != .Flying { .None }
     else if approach.is_urgent() { .Some(.Danger) }
     else if approach.is_aligned { .Some(.LinedUp) }

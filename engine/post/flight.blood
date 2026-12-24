@@ -2,7 +2,7 @@ namespace apogee
 
 pub const CHARGE_RATE: f64 = 5.0
 
-@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json)
+@derive(Copy, Eq, std.Enum, std.Json)
 pub enum Ending {
     @std.Name(text: "Delivered") Delivered
     @std.Name(text: "Flight lost") Wrecked

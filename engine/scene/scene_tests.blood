@@ -79,7 +79,7 @@ test "the painted ring of a pad is its real landing circle" {
 test "landmarks stand on level ground outside the circle" {
     for seed in SEEDS {
         let chart = Chart.survey(seed)
-        for pad in every<Pad>() {
+        for pad in Pad.values() {
             let site = chart.landmark(pad)
             let range = site.ground_distance(chart.pad(pad))
             assert range > 65.0 && range < 115.0 && chart.ground(site.x, site.z).height() == site.y
@@ -132,7 +132,7 @@ test "rings show for this leg only, and a pass leaves a short burst" {
 
 test "chevrons line the track without covering rings, pads or the pilot" {
     let chart = Chart.survey(27)
-    for pad in every<Pad>() {
+    for pad in Pad.values() {
         if pad == .SparQuay { continue }
         let track = Corridor.plan(chart, chart.pad(.SparQuay), chart.pad(pad), 0.2)
         let mesh = Mesh {}

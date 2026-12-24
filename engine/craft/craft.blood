@@ -9,7 +9,7 @@ pub const MAX_SINK: f64 = 4.5
 pub const MAX_BANK: f64 = 0.42
 pub const MAX_SLIDE: f64 = 10.0
 
-@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Name, std.Json)
+@derive(Copy, Eq, std.Enum, std.Json)
 pub enum Loss {
     @std.Name(text: "Terrain strike") Terrain
     @std.Name(text: "Hard landing") HardLanding

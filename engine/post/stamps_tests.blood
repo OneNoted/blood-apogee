@@ -20,7 +20,7 @@ test "backwards, along the plane and short of it are no passes" {
 
 test "every ring hangs in the cleared corridor, ten metres above the ground" {
     let chart = Chart.survey(27)
-    for job in every<Job>() {
+    for job in Job.values() {
         let legs = job.contract().legs
         let book = StampBook.new(chart, job)
         assert book.rings.len() == 3 * legs.len()

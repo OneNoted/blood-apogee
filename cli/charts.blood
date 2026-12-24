@@ -2,7 +2,7 @@ namespace apogee
 
 priv fn jobs_text() -> str {
     let out = "KITEFALL MOUNTAIN POST    /    Jobs from Spar Quay"
-    for job in every<Job>() {
+    for job in Job.values() {
         let contract = job.contract()
         out.push("\n\n${job.index()}  ${job.name()}    ${cli_name(job)}    ${contract.limit / HZ} s limit    ")
         out.push("${contract.par / HZ} s bonus time    ${contract.sky.name()}\n   Spar Quay")
@@ -42,7 +42,7 @@ priv fn map_text(chart: Chart) -> str {
 }
 
 priv fn pad_in_cell(chart: Chart, column: u64, row: u64) -> Option<Pad> {
-    for pad in every<Pad>() {
+    for pad in Pad.values() {
         let p = chart.pad(pad)
         let east = (grid_position(p.x) + 1.0).floor().to_u64() / 2
         let south = (grid_position(p.z) + 2.0).floor().to_u64() / 4
@@ -59,12 +59,12 @@ priv struct PadCard {
 }
 
 priv fn pad_cards(chart: Chart) -> Vec<PadCard> {
-    [PadCard { pad, position: chart.pad(pad), has_charger: pad.has_charger() } for pad in every<Pad>()]
+    [PadCard { pad, position: chart.pad(pad), has_charger: pad.has_charger() } for pad in Pad.values()]
 }
 
 priv fn pads_text(chart: Chart) -> str {
     let out = "Kitefall ${chart.seed}    /    east, north, elevation in metres"
-    for pad in every<Pad>() {
+    for pad in Pad.values() {
         let p = chart.pad(pad)
         out.push("\n${pad.index()}  ${pad.name()}    ${rounded(p.x)}, ${rounded(-p.z)}, ${rounded(p.y)}    ")
         out.push(pad.district())
@@ -171,7 +171,7 @@ priv fn wavefront(chart: Chart) -> str {
         for x in [-EDGE, EDGE] { out.push("\n${obj_vertex(x, LAKE, z)}") }
     }
     out.push("\n${obj_faces(1 + width * width, 2)}")
-    for pad in every<Pad>() {
+    for pad in Pad.values() {
         let p = chart.pad(pad)
         let point = 1 + grid_position(p.x).to_u64() + width * grid_position(p.z).to_u64()
         out.push("\ng pad_${pad.index()}\np $point")

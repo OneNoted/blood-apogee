@@ -85,7 +85,7 @@ pub fn Game.restart(mut game: Game) {
     game.settle()
 }
 
-@derive(Copy, Eq, std.arena.Ordinal, std.BitFlags, std.Json)
+@derive(Copy, Eq, std.Enum, std.Json)
 pub enum Model { Landscape, Towns, Forest, Clouds, Courier, Ghost, Beacon, Chevrons, Rings, Weather }
 
 pub fn Game.build(mut game: Game, model: Model, seconds: f64) -> u64 {
