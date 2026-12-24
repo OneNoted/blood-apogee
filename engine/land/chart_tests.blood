@@ -25,11 +25,12 @@ test "every landing circle is dry, flat and far from the other pads" {
     }
 }
 
-test "a lake fills the middle, mountains stand around it and every seed differs" {
+test "a lake fills the middle, mountains stand around it and another seed moves them" {
     let chart = Chart.survey(27)
     assert chart.ground(0.0, 0.0).is_water() && chart.ground(0.0, 0.0).height() == LAKE
     assert chart.height(0, 0) > 250.0 && chart.height(5, 37) != Chart.survey(28).height(5, 37)
     assert Chart.survey(27).pads == chart.pads && Chart.survey(0).pads != chart.pads
+    assert Chart.survey(65535).pads == Chart.survey(14).pads && Chart.survey(65520).pads != Chart.survey(14).pads
 }
 
 test "both triangles of a tile meet on the diagonal from northwest to southeast" {

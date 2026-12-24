@@ -10,7 +10,7 @@ Hold R to rise, W to fly, S to brake and F to land. It works with a mouse and on
 
 ## What you can do
 
-- **Fly seven jobs**, from a hop across the lake to a delivery in a squall at dusk. Every chart number from 0 to 65535 makes another mountain range. See the [pilot’s guide](docs/flying.md).
+- **Fly seven jobs**, from a hop across the lake to a delivery in a squall at dusk, over any of 65,521 mountain ranges. The chart number picks one. See the [pilot’s guide](docs/flying.md).
 - **Race a recording** of yourself, a friend or the autopilot. A blue aircraft repeats its keys, and every ring shows who is ahead.
 - **Hand over the controls.** Press E and the autopilot flies the next leg with the keys that you have. Any key takes over again.
 - **Write a flight as text.** `apogee post first-ferry r50w780s170f260` flies it, scores it and gives the same result as the game. See [Apogee in a terminal](docs/terminal.md).

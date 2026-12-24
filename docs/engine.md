@@ -37,7 +37,7 @@ x points east, y up and z south, in metres. A chart is a square from −2400 to 
 
 ## Terrain
 
-`Chart.survey(seed)` places the six pads, and `Chart.height(i, j)` computes one of 121 by 121 grid points. Cells are 40 metres wide and split from northwest to southeast into two triangles. `Chart.ground(x, z)` gives the height and slope at any point, and `Ground.height` includes the lake.
+`Chart.survey(seed)` places the six pads. A seed has 16 bits and the dice count modulo 65521, so charts 65521 to 65535 repeat 0 to 14. `Chart.height(i, j)` computes one of 121 by 121 grid points. Cells are 40 metres wide and split from northwest to southeast into two triangles. `Chart.ground(x, z)` gives the height and slope at any point, and `Ground.height` includes the lake.
 
 `Terrain.sweep(from, to)` follows a straight path from one grid line to the next. Between two lines the distance above a triangle changes linearly, so the first contact and the lowest clearance are exact, not sampled. A graze is a contact. The path is a point: leave room for wings.
 

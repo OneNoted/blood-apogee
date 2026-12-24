@@ -19,6 +19,7 @@
 @media (prefers-reduced-motion: no-preference) { :root { scroll-behavior: smooth } }
 body { background: var(--snow); line-height: 1.55 }
 [data-view=home] .game, [data-view=still] .game { height: calc(100svh - var(--strip)); min-height: 460px; background: #2791ac }
+@media (max-height: 513px) { [data-view=home] .game { height: 100svh; min-height: 330px } }
 .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50% }
 #sky { opacity: 0 }
 [data-ready] #sky { opacity: 1; transition: opacity .3s }

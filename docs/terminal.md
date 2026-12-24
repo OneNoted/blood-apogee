@@ -1,6 +1,6 @@
 # Apogee in a terminal
 
-`apogee` flies the same jobs on the same charts as the game, without pictures. `apogee --help` lists all commands, and `apogee post --help` explains one of them. Most take `--chart N` for another range (0 to 65535, 27 if you say nothing) and `--json` for programs.
+`apogee` flies the same jobs on the same charts as the game, without pictures. `apogee --help` lists all commands, and `apogee post --help` explains one of them. Most take `--chart N` for another range (27 if you say nothing) and `--json` for programs.
 
 ## Scripts
 
