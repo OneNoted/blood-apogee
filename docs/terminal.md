@@ -39,7 +39,7 @@ apogee save quick.apg first-ferry r50w780s170f260
 apogee race first-ferry director @quick.apg
 ```
 
-Each side is a script, a log with `@` in front, or `director`. The second one has to finish the job. Negative times mean that the first pilot gained, positive stamps that they aimed better.
+Each side is a script, a log with `@` in front, or `director`. A log has to be from the same job and chart, and the second one has to finish the job. Negative times mean that the first pilot gained, positive stamps that they aimed better.
 
 ## The cockpit
 
