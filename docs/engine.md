@@ -1,76 +1,85 @@
-# Working with the Kitefall engine
+# The engine
 
-## Coordinates
-
-Build a region with `reach(seed)` using an integer from 0 to 65535. The x axis points east, y up and z south. All positions are in metres. The horizontal domain is the closed square from −2400 to +2400 on each axis. Heading is zero facing north and increases to the right in radians. A positive roll lowers the right wing. Positive pitch tilts the fans forward.
-
-The pickup and delivery points are in `region.pads`. Each pad has a 46-metre landing radius. The sampled ground stays level across the full pad. On the way down, `surface` includes the lake. For an underwater survey read the underlying `bed` field.
-
-## Mesh and sweeps
+The package in `engine/` holds the whole simulation. It reads no files and no clock. Use it from another Blood project:
 
 ```sh
-build/apogee mesh > kitefall.obj
-build/apogee pads --json
+blood pkg add https://github.com/OneNoted/blood-apogee --branch main --path engine --name apogee
 ```
 
-The Wavefront file has a 121 × 121 grid of elevations, 28,800 terrain triangles and two lake triangles. The full water plane at 24 metres passes below the hills. Each `pad_N` group references one terrain vertex as a point. Normals point up. Grid cells split from northwest to southeast.
+```blood
+namespace crossing
 
-`Terrain.sweep(from, to)` tests a straight path against ground and water. A `contact` holds the fraction of the path, the point and the ground at the first touch. A graze counts, and so does a path that starts in the ground. `clearance` is the lowest height above ground along the whole path, `nearest` the fraction where it occurs.
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    let flight = apogee.Flight.new(27, .FirstFerry)
+    let .Some(tape) = flight.direct(1) else { return 1 }
+    flight.fly(tape)
+    let report = flight.stamp_report()
+    std.sys.Stdio.eprintln("${flight.score()} points, ${report.hits} rings, ${flight.clock} ticks")
+    0
+}
+```
 
-The solver advances from one east, south or diagonal grid line to the next. Within each interval the distance above the triangle plane changes linearly. So does the distance above the lake. The earlier of the two zero crossings gives first contact. The lower of two linear functions takes its minimum at an interval endpoint. This also handles a shoreline inside a triangle.
+This prints `523 points, 3 rings, 1144 ticks`.
+
+| Folder | What is in it |
+| --- | --- |
+| [space](../engine/space) | Vectors, poses, interpolation |
+| [land](../engine/land) | Chart, terrain, sweeps, pads, wind |
+| [craft](../engine/craft) | Controls, scripts, the aircraft |
+| [post](../engine/post) | Jobs, flights, stamps, races, recordings, the cockpit with replay and rewind |
+| [pilot](../engine/pilot) | Corridors, autopilot, forecasts, landing display, briefings |
+| [scene](../engine/scene) | Models as triangles, cameras |
+| [sound](../engine/sound) | Mixer, radio calls, synthesizer |
+
+## Space and time
+
+x points east, y up and z south, in metres. A chart is a square from −2400 to 2400 on both axes, and the lake lies at 24 metres. Angles are radians, clockwise from north. One tick is 20 milliseconds.
+
+## Terrain
+
+`Chart.survey(seed)` places the six pads, and `Chart.height(i, j)` computes one of 121 by 121 grid points. Cells are 40 metres wide and split from northwest to southeast into two triangles. `Chart.ground(x, z)` gives the height and slope at any point, and `Ground.height` includes the lake.
+
+`Terrain.sweep(from, to)` follows a straight path from one grid line to the next. Between two lines the distance above a triangle changes linearly, so the first contact and the lowest clearance are exact, not sampled. A graze is a contact. The path is a point: leave room for wings.
 
 ## Flight
 
-`at_pad(region, id)` initializes a craft. Create a fresh `Cell {}` and pass it to `step(region, mut cell, mut craft, controls, air)` with each new input at 50 Hz. The cell caches the last four terrain heights. Set `Axes.drive`, `turn` and `lift` from −1 to 1. Brake overrides thrust and cancels horizontal drift. `Air.flow` is a velocity in world coordinates. `Air.load` ranges from zero to one.
+`Flight.new(seed, job)` puts an aircraft on Spar Quay, and `Flight.tick(controls)` moves everything by one tick: aircraft, wind, battery, rings, deliveries and the end of the job. `Flight.replay(seed, job, tape)` does it for a whole recording. The state cannot contradict itself: `Status` is `Docked` on a pad, `Flying` or `Lost` with a cause, and a flight that is over has an `Ending`.
 
-The flight computer slews yaw rate, bank, fan tilt and collective. Forward motion combines tilt thrust with linear and quadratic drag relative to the air. Banking curves the velocity vector. Collective tends toward hover when lift is released. Near the ground, the controller reduces the requested sink rate. Empty batteries remove power, and the rotor winds down under gravity. Each step integrates position from the average velocity, clips the segment against the chart and ceiling, then tests the remaining path against the terrain and lake. The moving point is the centre of the skid plane. The aircraft states are 0 parked, 1 airborne, 2 terrain, 3 hard landing, 4 water and 5 out of range.
+`Craft.step` turns bank into a curve and fan tilt into thrust, with linear and quadratic drag against the moving air. It slows a descent near the ground. The aircraft is one point in the middle of the skids, and its path in each tick is swept against terrain, lake and ceiling.
 
-Use `new_post(region, job)` and `post_tick(region, mut cell, mut post, mask)` to run a timed contract. The first landing at the requested pad after takeoff records a receipt. The input masks are in the table below. Call `compatible` before using untrusted input. Post results are 0 active, 1 complete, 2 wrecked, 3 late and 4 stranded.
+`Cockpit` adds what a player needs: a tape, seeking, taking over, the autopilot’s plan and a rival.
 
-## APG1 flight log
+## Wind
 
-All multi-byte values are unsigned little-endian integers. The 12-byte header contains the four ASCII bytes APG1, a two-byte chart number, one job byte, a zero byte, a two-byte tick count and a two-byte checksum. Starting at 1, update the checksum as `(257 * sum + byte) % 65521` for every byte in file order except offsets 10 and 11. It detects accidental corruption.
+`Chart.wind(sky, tick, point)` depends on nothing else, so pausing or replaying meets the same gust. It adds a long wave along the valley, a faster one that changes with height, and a slow front. The first 29 metres above the ground are sheltered.
 
-Each following record is one input byte and a two-byte positive repeat count. Identical adjacent records must be combined. Count only simulated frames up to the first result. Each tick can include at most one action per row.
+## Planning
 
-| Action | Masks |
-| --- | --- |
-| Propulsion | 1 thrust, 2 brake, 64 reverse |
-| Steering | 4 left, 8 right |
-| Collective | 16 climb, 32 descend |
+`Corridor.plan(chart, from, to, load)` divides a leg into sections of at most 120 metres, 25 metres to each side, and finds the highest ground in each. It stays 42 metres above that. It climbs at most 0.205 metres per metre, or 0.165 with a full load, and descends at most 0.135. `Flight.direct(legs)` flies these corridors in a copy of the flight and answers with the keys, or with nothing if it does not arrive.
 
-Zero means neutral. The decoder rejects unknown flags, inconsistent lengths and durations beyond the job limit. `pack_flight` and `unpack_flight` implement the envelope. Replay the decoded tape with `run_post` and reject a count that differs from `post.elapsed`, as the native file reader does. This catches extra input beyond a terminal result.
+`Flight.look_ahead(controls)` holds some controls for three seconds in one copy and brakes in another. `Flight.approach` turns that into the landing display.
 
-## Wind and guidance
+## Rings and races
 
-A delivery takes its weather from `manifest(id).sky`. Jobs 0 through 3 always fly in still air. Jobs 4 through 6 use crosswind, flurries and the evening squall respectively. Weather depends on chart, tick and position. Pause, fast-forward and log transfer preserve exactly the same front. Older readers reject the new job numbers.
+`Ring.cross(from, to, tick)` finds where a step passes the plane of a ring from behind, with the fraction of the tick. Points fall from 100 to 20 with the square of the distance. `Race.compare(pilot, rival)` refuses flights on different charts or jobs, and a rival that did not deliver everything. A split has the time gap in milliseconds, negative when the pilot leads.
 
-Use `wind_at(region, sky, tick, point)` for the local reading. Supply a position between ground and ceiling. The field combines a long valley wave, a faster wave with a vertical gradient and a slowly travelling front. Surface shelter fades out over 29 metres for drift and 40 metres for vertical drafts. The vertical component changes both relative drag and lift. The brake uses the ground frame and damps lateral and forward motion independently.
+## Flight logs
 
-`crab_angle(p, q, flow, load)` returns a heading correction in radians. It projects the wind onto a horizontal axis pointing to the right of track and turns the nose into the wind to cancel that component at estimated cruise speed. The director recomputes this angle every tick along the approach. At slow speeds, use the brake over the landing circle to arrest drift. Allow extra charge for headwinds and manoeuvring.
+An `.apg` file has 12 bytes and then 3 for each change of keys. Numbers are little-endian.
 
-## Corridor planning
+| Offset | Size | Content |
+| --- | --- | --- |
+| 0 | 4 | `APG1` |
+| 4 | 2 | Chart |
+| 6 | 1 | Job, 0 to 6 |
+| 7 | 1 | 0 |
+| 8 | 2 | Ticks in total |
+| 10 | 2 | Checksum |
+| 12 | 1 | Keys: 1 thrust, 2 brake, 4 left, 8 right, 16 rise, 32 lower, 64 reverse |
+| 13 | 2 | Ticks to hold them, at least 1 |
 
-Use `route(region, start, end, load)` to plan a direct corridor. Each section covers at most 120 metres along track, with 25 metres either side. The half-width contracts when necessary to stay within the chart. The highest point of a clipped triangle lies on the rectangle boundary or at an interior vertex. The planner sweeps all four boundary edges and visits the enclosed grid points to find the full terrain maximum, including water.
+The checksum starts at 1 and becomes `(257 * sum + byte) % 65521` for each byte except its own two. It finds damage, not forgery. `Recording.decode` also refuses unknown or opposite keys, equal neighbours, wrong totals and flights longer than the job, and `Recording.fly` refuses keys after the end. Logs of all earlier versions still fly.
 
-At each station along the course the floor is the higher of its two neighbouring section maxima, bounded below by the lower of the two terminal surfaces. Start with a 42-metre margin above these floors. A forward pass limits descent to 0.135 metres per horizontal metre and a reverse pass limits climb to 0.205 at zero load or 0.165 fully laden. Linear interpolation between the resulting recommended elevations clears every section. Call `height_at` with metres flown along the route. The initial climb from the pad and the final descent are separate manoeuvres.
+## Sound
 
-## Sky stamps
-
-`filed_rings(region, manifest(id))` builds three rings per leg at one quarter, half and three quarters of its filed length. Their planes are vertical and face along the route from the previous landing ground. Offsets and radii fit inside the surveyed strip. The lowest rim lies at least ten metres above the highest applicable section floor.
-
-`intersect_ring(gate, p, q, tick)` tests whether a segment starts strictly behind the plane and ends on or ahead of it. Interpolate between the two recorded positions by the fraction of total normal displacement needed to reach the plane. The result is a time in ticks and two signed offsets in metres, right and up. A crossing outside the rim consumes the attempt. A later reverse crossing cannot undo it.
-
-Use `run_trial(region, id, tape)` for a full replay or `trial_tick` to update a post and book in place. Points fall from 100 at the centre to 20 on the rim in proportion to squared distance. Only a completed delivery earns a badge. Even an unranked flight can earn a full delivery score.
-
-## Race clocks
-
-Call `compare_trials(pilot, rival)` with two `Trial` values for the same chart and job. The rival must have completed the route. The returned verdict is 0 for racing, 1 for a win, 2 for a loss, 3 for a tie, 4 for an unsuccessful landing or delivery and 5 for an incompatible pair. Only read the first `count` entries of `marks`.
-
-Legs start at one. Gates 1–3 are ring crossings, including misses, rounded to the nearest millisecond. Gate 4 is the delivery tick. Subtract the rival’s clock from the pilot’s at each mark to get `gap_ms`. Its change since the previous mark gives `sector_ms`, with a negative value indicating a gain. The stamp margin counts points earned up to that mark.
-
-## Listening to a flight
-
-For each tick, save `post.elapsed` before calling `trial_tick`. Pass the updated post, updated book and saved tick to `radio_cue`. A zero result means silence. For a text feed, use `cue_name` with a nonzero result. To play the cue, request its full length with `voice_frames` and render consecutive slices with `voice_pcm`. See the [sound bank](wasm.md#sound-bank) for sample formats and voice numbers.
-
-Call `sound_mix(region, post, mask)` with the latest controls to get six channels. Give each channel an independent looping playhead, even the two fans that share the same source. Over one output sample, advance each playhead by `rate × sample_rate() / output_rate` source samples. Wrap at the end of the buffer. Interpolate between adjacent source samples when the playhead lies between them. Smooth gain and pan changes over several output buffers. Pause the mixer on a seek and re-read the levels when the new flight is ready.
+`Flight.sound(controls)` gives six looping channels with gain, rate and pan. `Flight.radio_call(since)` gives the call for what happened after a tick. `Voice.sample(at)` computes one sample.

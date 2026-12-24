@@ -31,12 +31,12 @@ This prints `1232 Delivered 526`. A handle is a BigInt. Calls answer 0 when they
 | --- | --- |
 | `new_game()`, `end_game(game)` | Open and close a game |
 | `take_off(game, chart, job)` | Start a job on a chart from 0 to 65535 |
-| `fly(game, ticks, buttons)` | Hold [buttons](engine.md) for some ticks. Opposite buttons cancel and the brake wins |
+| `fly(game, ticks, buttons)` | Hold [keys](engine.md#flight-logs), as the sum of their numbers, for some ticks. Opposite buttons cancel and the brake wins |
 | `guide(game, legs)` | Plan the next deliveries. `fly` follows the plan until it ends |
 | `take_over(game)` | Drop the plan and everything recorded after this moment |
 | `seek(game, tick)`, `replay(game, ticks)` | Jump within the recording and play it on |
 | `restart(game)` | Start the same job again and keep the rival |
-| `save_log(game, buffer, size)`, `open_log(game, data, length)` | Write and read [APG1 logs](engine.md) |
+| `save_log(game, buffer, size)`, `open_log(game, data, length)` | Write and read [flight logs](engine.md#flight-logs) |
 | `challenge(game)` | Race the flight that was just completed |
 | `open_rival(game, data, length)`, `save_rival(game, buffer, size)` | Race a log from elsewhere and store it |
 
