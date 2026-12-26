@@ -4,7 +4,7 @@ run = "blood check"
 
 [tasks.lint]
 description = "Lint every package"
-run = "blood lint engine cli wasm web"
+run = "blood lint"
 
 [tasks.test]
 description = "Run every test"
