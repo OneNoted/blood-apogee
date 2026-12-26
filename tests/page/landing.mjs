@@ -73,6 +73,7 @@ async function flies(page) {
     assert.equal(await read("#verdict"), "Delivered after 26.08 s, 2 m from the centre. 523 points and gold stamps.")
     await click("#watch")
     assert.equal(await view(), "flight")
+    await settle()
     assert.equal(await evaluate("document.getElementById('seek').max"), "1304")
     await click("#exit-replay")
     assert.equal(await read("#log-title"), "Delivered")
