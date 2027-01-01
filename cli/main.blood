@@ -1,8 +1,6 @@
 namespace apogee
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } { run(std.os.args_bytes()) }
-
-priv fn run(args: [std.bytes.Bytes]) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+fn run(args: [std.bytes.Bytes]) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     let command = try { cli.parse_versioned_bytes<Command>("apogee", VERSION, args)? } catch {
         usage => return cli.report(usage),
     }
